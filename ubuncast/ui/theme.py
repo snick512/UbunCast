@@ -53,15 +53,18 @@ def apply_theme(app, appearance):
         QLabel#liveBadge {{ color: {p['accent']}; border: 1px solid {p['accent']}; border-radius: 10px; padding: 4px 10px; }}
         QPushButton, QToolButton {{ background: {p['surface']}; border: 1px solid {p['border']}; border-radius: 7px; padding: {pad}px 12px; }}
         QPushButton:hover, QToolButton:hover {{ border-color: {p['accent']}; }}
+        QPushButton:focus, QToolButton:focus {{ border: 2px solid {p['accent']}; }}
         QPushButton:checked {{ border-color: {p['accent']}; color: {p['accent']}; }}
         QPushButton:disabled {{ color: {p['muted']}; border-color: {p['border']}; }}
         QPushButton#primary {{ background: {p['accent']}; color: {p['button_text']}; font-weight: 700; border: none; }}
         QPushButton#quiet {{ border: none; color: {p['muted']}; background: transparent; }}
         QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QFontComboBox, QPlainTextEdit {{ background: {p['bg']}; border: 1px solid {p['border']}; border-radius: 6px; padding: 7px; selection-background-color: {p['accent']}; selection-color: #11111a; }}
         QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus {{ border-color: {p['accent']}; }}
+        QSpinBox:focus, QDoubleSpinBox:focus {{ border-color: {p['accent']}; }}
         QComboBox::drop-down {{ border: none; width: 22px; }}
         QComboBox QAbstractItemView {{ background: {p['surface']}; selection-background-color: {p['accent']}; selection-color: #101018; }}
         QListWidget, QTreeWidget, QTableWidget {{ background: {p['surface']}; border: none; outline: none; alternate-background-color: {p['bg']}; }}
+        QTreeWidget:focus, QTableWidget:focus {{ border: 1px solid {p['accent']}; }}
         QListWidget::item {{ padding: 11px 9px; border-radius: 6px; }}
         QListWidget::item:selected, QTreeWidget::item:selected, QTableWidget::item:selected {{ background: {p['border']}; color: {p['accent']}; }}
         QHeaderView::section {{ background: {p['surface']}; color: {p['muted']}; border: none; border-bottom: 1px solid {p['border']}; padding: 8px; }}
@@ -73,9 +76,11 @@ def apply_theme(app, appearance):
         QScrollBar::handle:vertical {{ background: {p['border']}; border-radius: 4px; min-height: 25px; }}
         QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
         QSplitter::handle {{ background: {p['bg']}; width: 8px; height: 8px; }}
-        QCheckBox {{ spacing: 9px; }}
+        QCheckBox {{ spacing: 9px; border: 1px solid transparent; border-radius: 4px; }}
         QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid {p['muted']}; border-radius: 4px; background: {p['bg']}; }}
         QCheckBox::indicator:checked {{ background: {p['accent']}; border-color: {p['accent']}; }}
+        QCheckBox:focus {{ border-color: {p['accent']}; }}
+        QSlider:focus {{ border: 1px solid {p['accent']}; border-radius: 5px; }}
         QSlider::groove:horizontal {{ height: 4px; background: {p['border']}; border-radius: 2px; }}
         QSlider::sub-page:horizontal {{ background: {p['accent']}; border-radius: 2px; }}
         QSlider::handle:horizontal {{ width: 12px; margin: -4px 0; background: {p['text']}; border-radius: 6px; }}

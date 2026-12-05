@@ -165,3 +165,9 @@ for key, action in {
     "save_replay": "save the available replay history", "mute_all": "mute all audio sources",
 }.items():
     FIELD_HELP["shortcuts." + key] = f"Keyboard combination used to {action} while the studio window is focused. Leave blank to disable this shortcut; each shortcut must be different."
+
+for kind in ("rtmp", "icecast"):
+    FIELD_HELP[kind + ".label"] = "A friendly name for this server in Broadcast destinations. Each server has its own connection and status. This name does not change the server address or station metadata."
+    for path, text in list(FIELD_HELP.items()):
+        if path.startswith(kind + "."):
+            FIELD_HELP[path.replace(kind + ".", kind + "_2.", 1)] = text

@@ -2,6 +2,17 @@
 
 ## 0.0.1.1-alpha — 2026-12-04
 
+### Follow-up updates — 2026-12-05
+
+- Added accessible names on actual form inputs, contextual labels for picker / icon buttons, screen-reader-readable help content, focusable validation messages and visible keyboard focus. Added keyboard source / recording activation and preview positioning.
+- Exposed painted audio meters as native read-only peak / RMS text with bounded updates. Added a precise gain editor beside a fader whose native values use real decibels, and stable mute-toggle labels / states.
+- Preserved table / list items and selection during refreshes. Added remote meter semantics, contextual action names, stable polling focus, keyboard tabs, login focus handling and separate status / error live regions.
+- Added two independent RTMP servers and two independent Icecast servers, with saved selections and individual Start / Stop / Configure controls under Broadcast destinations. Added matching mobile-console controls in a separate tab.
+- Preserved existing credentials in Server 1 and made Server 2 opt-in. Added per-server validation and credential redaction, independent cleanup / retry state, aggregate group status and separate connection failure reporting. Sources and voice processing remain shared across outputs.
+- Added keyboard / accessibility, console-rendering and multi-destination integration checks, including simultaneous four-destination encoding alongside recording / replay, program / radio route isolation and failed-server isolation.
+
+### Initial update — 2026-12-04
+
 - Added plain-language explanations for every Production tone and Voice isolation control, including Presence, Body, EQ width, compression, limiting and noise-reduction tradeoffs. Added tooltips and compact, keyboard-accessible expandable help throughout source, studio and file-production settings, styled for dark and light modes.
 - Added **Radio Ready Production**, based on the supplied `prod.sh`: 80 Hz / 14 kHz filtering, presence and body EQ, two compression stages, and a −1.5 dB source ceiling with optional 4× oversampling.
 - Added real-time RNNoise voice isolation with a bundled, integrity-checked voice model. New microphones use this preset; existing sources retain their selected processing until changed.

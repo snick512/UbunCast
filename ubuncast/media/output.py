@@ -88,6 +88,7 @@ def build_output_command(kind, config, audio_fd, video_fd=None, destination=None
 class Output:
     def __init__(self, kind, config, destination=None):
         self.kind, self.config, self.destination = kind, config, destination
+        self.identifier = kind
         self.has_video = kind != "icecast" and not config[
             {"rtmp": "rtmp", "record": "recording", "replay": "replay"}.get(kind, "recording")]["audio_only"]
         self.audio = queue.Queue(maxsize=75)

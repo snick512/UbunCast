@@ -12,6 +12,7 @@ from ..qt import QtCore, QtWidgets as W
 from ..storage import now
 from .forms import CenteredDialog, Form
 from .help_text import FIELD_HELP
+from .accessibility import label_tabs, Message
 
 
 class ProductionDialog(CenteredDialog):
@@ -25,6 +26,7 @@ class ProductionDialog(CenteredDialog):
         self.resize(760, 650)
         layout = W.QVBoxLayout(self)
         tabs = W.QTabWidget()
+        label_tabs(tabs, "Production settings sections")
         layout.addWidget(tabs)
         values = controller.config.snapshot()
         values["job"] = {"input": input_path, "directory": values["recording"]["directory"]}
@@ -44,7 +46,7 @@ class ProductionDialog(CenteredDialog):
         f.add(form, "production.true_peak_db", "Maximum true peak", "float", -9, 0, suffix=" dBTP")
         f.add(form, "production.loudness_range_lu", "Loudness range target", "float", 1, 50, suffix=" LU")
         f.add(form, "production.audio_kbps", "AAC / MP3 bitrate", "int", 32, 320, suffix=" kbps")
-        self.status = W.QLabel("−16 LUFS · −1.5 dBTP · 11 LU · 192 kbps by default. FLAC and WAV copies remain lossless.")
+        self.status = Message("Production export status", "−16 LUFS · −1.5 dBTP · 11 LU · 192 kbps by default. FLAC and WAV copies remain lossless.")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
         buttons = W.QHBoxLayout()
@@ -80,11 +82,11 @@ class ProductionDialog(CenteredDialog):
             self.close_button.setText("Cancel export")
             self.timer.start(100)
         except Exception as exc:
-            self.status.setText(str(exc))
+            self.status.show_message(str(exc), error=True, focus=True)
 
     def poll(self):
         while not self.messages.empty():
-            self.status.setText(self.messages.get())
+            self.status.show_message(self.messages.get())
         if self.future is None or not self.future.done():
             return
         try:
@@ -93,11 +95,11 @@ class ProductionDialog(CenteredDialog):
             self.controller.store.event("production_export", "Created " + Path(result["path"]).name)
             if self.controller.config.values["modules"]["stats"]:
                 self.controller.store.count("production_export")
-            self.status.setText("Saved: " + result["path"] + ("\n" + result["warning"] if result["warning"] else ""))
+            self.status.show_message("Saved: " + result["path"] + ("\n" + result["warning"] if result["warning"] else ""), focus=True)
         except ProductionCancelled as exc:
-            self.status.setText(str(exc))
+            self.status.show_message(str(exc), focus=True)
         except Exception as exc:
-            self.status.setText(str(exc))
+            self.status.show_message(str(exc), error=True, focus=True)
         self.future = None
         self.timer.stop()
         self.start_button.setEnabled(True)
@@ -107,7 +109,7 @@ class ProductionDialog(CenteredDialog):
     def reject(self):
         if self.future is not None:
             self.cancel.set()
-            self.status.setText("Cancelling export…")
+            self.status.show_message("Cancelling export…")
         else:
             super().reject()
 

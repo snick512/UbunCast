@@ -9,7 +9,7 @@ import queue
 import threading
 import time
 
-from .config import AUDIO_KINDS, has_audio, validate
+from .config import AUDIO_KINDS, has_audio, validate, NETWORK_OUTPUTS, destination_ready
 from .security import redact
 
 
@@ -93,11 +93,47 @@ class Controller:
         else:
             kind, verb = action, ""
         if kind in {"record", "rtmp", "icecast", "replay"} and verb in {"start", "stop"}:
-            if verb == "start":
+            if kind in {"rtmp", "icecast"}:
+                identifier = args.get("destination")
+                if identifier is not None and (not isinstance(identifier, str) or NETWORK_OUTPUTS.get(identifier) != kind):
+                    raise ValueError("Choose a destination for this output type.")
+                targets = [identifier] if identifier is not None else [key for key, output in NETWORK_OUTPUTS.items()
+                           if output == kind and (verb == "stop" or self.config.values[key]["selected"])]
+                if verb == "start":
+                    if not targets:
+                        raise ValueError("Select a server in Broadcast destinations first.")
+                    for key in targets:
+                        if not destination_ready(self.config.values, key):
+                            raise ValueError(f"Configure {self.config.values[key]['label']} in Studio settings first.")
+                    failures = []
+                    for key in targets:
+                        with self.engine.lock:
+                            existing = self.engine.outputs.get(key)
+                            running = existing and existing.state in {"starting", "active"}
+                        if running:
+                            continue
+                        try:
+                            self.engine.start_output(key)
+                        except Exception as exc:
+                            failures.append(self.config.values[key]["label"] + ": " + redact(exc, self.config.values))
+                    if failures:
+                        self.refresh_status()
+                        raise ValueError("; ".join(failures))
+                else:
+                    for key in targets:
+                        self.engine.stop_output(key)
+            elif verb == "start":
                 self.engine.start_output(kind)
             else:
                 self.engine.stop_output(kind)
             self.store.event(action, f"{kind.title()} {verb} requested")
+        elif action == "destination.select":
+            identifier = args.get("id")
+            if not isinstance(identifier, str) or identifier not in NETWORK_OUTPUTS or type(args.get("value")) is not bool:
+                raise ValueError("Choose a destination and use true or false for its selection.")
+            values = self.config.snapshot()
+            values[identifier]["selected"] = args["value"]
+            self.apply_settings(values)
         elif action == "replay.save":
             self.engine.save_replay()
         elif action in {"source.mute", "source.gain", "source.visible"}:
@@ -155,16 +191,28 @@ class Controller:
 
     def refresh_status(self):
         with self.engine.lock:
-            output_states = {k: self.engine.outputs[k].status() if k in self.engine.outputs else {"state": "stopped", "elapsed": 0, "error": ""}
-                             for k in ("rtmp", "icecast", "record", "replay")}
+            actual = {key: self.engine.outputs[key].status() if key in self.engine.outputs else {"state": "stopped", "elapsed": 0, "error": ""}
+                      for key in (*NETWORK_OUTPUTS, "record", "replay")}
             measured = copy.deepcopy(self.engine.source_levels)
             master = dict(self.engine.master_levels)
+        destinations = [{"id": key, "kind": kind, "name": self.config.values[key]["label"],
+                         "selected": self.config.values[key]["selected"], "configured": destination_ready(self.config.values, key),
+                         **actual[key]} for key, kind in NETWORK_OUTPUTS.items()]
+        output_states = {key: actual[key] for key in ("record", "replay")}
+        for kind in ("rtmp", "icecast"):
+            members = [d for d in destinations if d["kind"] == kind and (d["selected"] or d["state"] in {"starting", "active", "stopping"})]
+            phases = {d["state"] for d in members}
+            phase = next((value for value in ("active", "starting", "stopping", "failed") if value in phases), "stopped")
+            output_states[kind] = {"state": phase, "elapsed": max((d["elapsed"] for d in members), default=0),
+                                   "error": "; ".join(d["name"] + ": " + d["error"] for d in members if d["error"]),
+                                   "active_count": sum(d["state"] == "active" for d in members),
+                                   "selected_count": sum(d["selected"] for d in destinations if d["kind"] == kind)}
         sources = []
         for source in self.store.sources(self.scene_id):
             sources.append({key: source[key] for key in ("id", "name", "kind", "muted", "visible", "gain_db")})
             sources[-1]["levels"] = measured.get(source["id"], {"peak": -90, "rms": -90})
             sources[-1]["has_audio"] = has_audio(source)
-        state = {"outputs": output_states, "scene_id": self.scene_id, "scenes": self.store.scenes(),
+        state = {"outputs": output_states, "destinations": destinations, "scene_id": self.scene_id, "scenes": self.store.scenes(),
                  "sources": sources, "master": master,
                  "replay": self.engine.replay.status() if self.engine.replay else {"seconds": 0, "megabytes": 0, "segments": 0},
                  "exporting": self.engine.exporting, "modules": dict(self.config.values["modules"]),
@@ -180,8 +228,10 @@ class Controller:
     def apply_settings(self, values):
         candidate = validate(values)
         old = self.config.snapshot()
-        capture_keys = ("video", "encoder", "rtmp", "icecast", "recording", "replay", "modules", "database")
-        changed_capture = any(old[k] != candidate[k] for k in capture_keys)
+        capture_keys = ("video", "encoder", "recording", "replay", "modules", "database")
+        changed_capture = any(old[k] != candidate[k] for k in capture_keys) or any(
+            {key: value for key, value in old[section].items() if key != "selected"} !=
+            {key: value for key, value in candidate[section].items() if key != "selected"} for section in NETWORK_OUTPUTS)
         if changed_capture and self.engine.is_busy():
             raise ValueError("Stop outputs and finish replay exports before changing capture, output, module or database settings.")
         old_store = self.store

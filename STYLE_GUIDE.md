@@ -31,6 +31,9 @@ Semantic signal colors remain green / yellow / red regardless of the accent. Met
 - Center dialogs within the available screen. Keep long forms scrollable, group them by purpose, and preserve a visible save / cancel area.
 - Put detailed capture and encoder errors in Activity / tooltips; keep dashboard notices short and actionable. Never display stream keys, source passwords or database passwords in diagnostics.
 - Persist user choices. Changes to live faders, source mute and layer position should not restart unrelated devices or outputs.
+- Give every input an accessible name on its actual focus target. Associate visible labels with that input; name chooser buttons and icon-only actions by purpose. Keep password controls protected. Expose native checked / disabled states and readable numeric units.
+- Preserve table items and keyboard focus during refreshes. Supply keyboard alternatives for preview dragging and double-click actions. Keep focus indicators visible in dark and light modes. Announce meaningful transitions and errors, not every meter or clock update.
+- Keep broadcast server selections and per-server controls in Broadcast destinations, with separate RTMP / Icecast pages. Main output cards remain aggregate controls.
 
 ## Mobile console
 

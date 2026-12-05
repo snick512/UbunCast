@@ -17,6 +17,8 @@
 | `screen_capture.py` | Qt / PipeWire desktop picker on the GUI thread |
 | `console.py`, `security.py`, `web/` | HTTP remote, scrypt sessions, request protection, responsive controls |
 | `ui/` | Desktop administrator dashboard and configuration dialogs |
+| `ui/accessibility.py` | Native control labels, readable messages and stable table updates |
+| `ui/destinations.py` | Separate RTMP / Icecast destination selections and per-server controls |
 
 ## Signal path
 
@@ -36,11 +38,17 @@ Queues and decoder frame stores are bounded. Latest-frame video capture is retai
 
 An output moves through starting, active, stopping and stopped, or failed. Active status requires FFmpeg progress. Stops drain bounded queues, close the raw input pipes and wait for FFmpeg to write its trailer; termination is a fallback and incomplete recordings are cataloged as such. File completion and failure events return to the controller through a queue. Shutdown finalizes outputs before stopping the shared clocks and closing capture processes.
 
+Network outputs have independent identifiers (`rtmp`, `rtmp_2`, `icecast`, `icecast_2`) and retain their base protocol as `Output.kind`. Thus both Icecast encoders receive the radio bus, while RTMP encoders receive the program bus and shared composed frames. Finalization, failure reporting and retries use the unique identifier. A failed instance must finish cleanup before replacement. Original credentials remain under their legacy JSON keys, and the secondary profiles default to unselected.
+
+Group commands operate on selected servers for starts and all servers of that protocol for stops. A command may also target one destination. Controller snapshots aggregate group state and expose a separate sanitized destination roster. Selection changes can persist during a broadcast; connection / encoder edits retain the existing stopped-output requirement.
+
 Replay is a dedicated segment encoder. Its small rolling CSV manifest reports closed segments, so pruning never deletes the file currently being written. Export snapshots copy closed segments under a lock, then remux in a background worker. The active segment and temporary export copies sit outside the closed-segment limit. Saved exports live outside the disposable cache.
 
 ## Remote control
 
 The GUI thread owns controller commands. HTTP threads enqueue bounded requests with deadlines and wait for a result; expired requests are not executed later. State is copied into a locked public snapshot, omitting credentials and arbitrary settings. The HTTP server has bounded concurrent request slots and socket timeouts.
+
+Native forms label the actual input or focus proxy rather than its layout wrapper. The painted audio meter is also a native read-only text control; its text updates at a bounded rate. Source, recording, activity and statistics items are updated in place. The web console similarly preserves DOM controls across polls, exposes meter values with units, and announces connection transitions separately from continuously changing levels / timers.
 
 LAN mode requires a password. The remote uses salted scrypt, random HttpOnly / SameSite cookies, bounded expiring in-memory sessions, rate-limited login, CSRF tokens, strict Origin checks, private-IP / localhost Host validation, no CORS, and a restrictive content policy. Password / listener changes restart the console and invalidate sessions. This is an HTTP trusted-network console; transport encryption requires external deployment configuration.
 

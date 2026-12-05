@@ -2,6 +2,7 @@ import copy
 
 from ..qt import Qt, QtCore, QtGui, QtWidgets as W
 from .help_text import FIELD_HELP
+from .accessibility import identify
 
 
 def center(dialog):
@@ -21,8 +22,8 @@ class CenteredDialog(W.QDialog):
         center(self)
 
 
-def file_picker(parent, directory=False, current=""):
-    dialog = W.QFileDialog(parent, "Choose folder" if directory else "Choose media", current)
+def file_picker(parent, directory=False, current="", title=None):
+    dialog = W.QFileDialog(parent, title or ("Choose folder" if directory else "Choose media"), current)
     dialog.setOption(W.QFileDialog.Option.DontUseNativeDialog)
     if directory:
         dialog.setFileMode(W.QFileDialog.FileMode.Directory)
@@ -63,13 +64,15 @@ class Form:
 
     def add_row(self, form, label, widget, hint=""):
         """Keep explanations readable inline, discoverable on hover and keyboard-accessible."""
+        target = widget.focusProxy() or widget
+        identify(target, label, hint)
+        title = W.QLabel(label)
+        title.setBuddy(target)
         if not hint:
-            form.addRow(label, widget)
+            form.addRow(title, widget)
             return
         widget.setToolTip(hint)
         widget.setAccessibleDescription(hint)
-        title = W.QLabel(label)
-        title.setBuddy(widget)
         title.setToolTip(hint)
         heading = W.QWidget()
         row = W.QHBoxLayout(heading)
@@ -85,7 +88,7 @@ class Form:
         toggle.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         toggle.setToolTip(hint)
         toggle.setAccessibleName("Explain " + label)
-        toggle.setAccessibleDescription("Show or hide this setting's explanation.")
+        toggle.setAccessibleDescription("Show or hide this setting's explanation. Checked means the explanation is visible.")
         row.addWidget(toggle)
         row.addStretch()
         field = W.QWidget()
@@ -105,11 +108,12 @@ class Form:
         explanation.setObjectName("fieldHelpText")
         explanation.setTextFormat(Qt.TextFormat.PlainText)
         explanation.setWordWrap(True)
-        explanation.setAccessibleName(label + " explanation")
+        explanation.setAccessibleName(f"Help for {label}. {hint}")
         explanation.setVisible(toggle.isChecked())
         toggle.toggled.connect(explanation.setVisible)
         column.addWidget(explanation)
         form.addRow(heading, field)
+        W.QWidget.setTabOrder(target, toggle)
 
     def value(self, path):
         value = self.values
@@ -153,17 +157,21 @@ class Form:
                 layout = W.QHBoxLayout(wrapper)
                 layout.setContentsMargins(0, 0, 0, 0)
                 layout.addWidget(widget)
+                wrapper.setFocusProxy(widget)
                 button = W.QPushButton("Choose…")
+                identify(button, "Choose " + label, "Opens a picker for " + label + ".")
+                button.setToolTip("Choose " + label)
                 button.setMaximumWidth(100)
                 def choose(checked=False, edit=widget, field_kind=kind):
                     if field_kind == "color":
                         dialog = W.QColorDialog(QtGui.QColor(edit.text() or "#ff4da6"), wrapper)
+                        dialog.setWindowTitle("Choose " + label)
                         dialog.setOption(W.QColorDialog.ColorDialogOption.DontUseNativeDialog)
                         QtCore.QTimer.singleShot(0, lambda: center(dialog))
                         if dialog.exec():
                             edit.setText(dialog.selectedColor().name())
                     else:
-                        selected = file_picker(wrapper, field_kind == "directory", edit.text())
+                        selected = file_picker(wrapper, field_kind == "directory", edit.text(), "Choose " + label)
                         if selected:
                             edit.setText(selected)
                 button.clicked.connect(choose)

@@ -16,6 +16,8 @@ from .settings import SettingsDialog
 from .source_dialog import SourceDialog
 from .theme import apply_theme
 from .widgets import Meter, MixerStrip, Preview
+from .accessibility import identify, label_tabs, announce, sync_tree, Message
+from .destinations import DestinationsPage
 
 
 def label(text, name=None):
@@ -26,8 +28,9 @@ def label(text, name=None):
     return widget
 
 
-def button(text, callback, name=None):
+def button(text, callback, name=None, *, accessible_name=None, description=""):
     widget = W.QPushButton(text)
+    identify(widget, accessible_name or text, description)
     widget.clicked.connect(callback)
     if name:
         widget.setObjectName(name)
@@ -59,6 +62,8 @@ class Window(W.QMainWindow):
         self.last_source_signature = self.last_scene_signature = ""
         self.last_details = 0
         self.seen_errors = set()
+        self.last_output_phases = {}
+        self.last_destination_phases = {}
         self.closing = False
         self.captures = ScreenCaptures(self.engine, self)
         self.build()
@@ -76,14 +81,16 @@ class Window(W.QMainWindow):
         layout.setContentsMargins(22, 18, 22, 10)
         layout.setSpacing(16)
         header = W.QHBoxLayout()
-        header.addWidget(label("◉  UbunCast", "brand"))
+        header.addWidget(identify(label("◉  UbunCast", "brand"), "UbunCast"))
         header.addSpacing(16)
         header.addWidget(label("YOUR BROADCAST STUDIO", "eyebrow"))
         header.addStretch()
         self.badge = label("STANDBY", "liveBadge")
         header.addWidget(self.badge)
         header.addSpacing(8)
-        header.addWidget(button("◐", self.toggle_theme, "quiet"))
+        self.theme_toggle = button("◐", self.toggle_theme, "quiet", accessible_name="Light mode", description="Checked means light mode is enabled. Activate to switch the studio appearance.")
+        self.theme_toggle.setCheckable(True)
+        header.addWidget(self.theme_toggle)
         header.addWidget(button("Studio settings", self.settings))
         layout.addLayout(header)
         self.splitter = W.QSplitter(Qt.Orientation.Horizontal)
@@ -92,13 +99,14 @@ class Window(W.QMainWindow):
         self.build_center()
         self.build_outputs()
         self.splitter.setSizes([250, 830, 285])
-        self.notice = label("Add a microphone or camera to begin. Your first scene is ready.", "muted")
+        self.notice = Message("Studio notice", "Add a microphone or camera to begin. Your first scene is ready.")
+        self.notice.setObjectName("muted")
         self.notice.setWordWrap(True)
         layout.addWidget(self.notice)
         self.status = label("", "muted")
         self.statusBar().addWidget(self.status, 1)
         self.remote = label("Mobile console off", "muted")
-        self.remote.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.remote.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         self.statusBar().addPermanentWidget(self.remote)
 
     def build_sources(self):
@@ -106,35 +114,37 @@ class Window(W.QMainWindow):
         widget.setMinimumWidth(210)
         layout.addWidget(label("SCENES", "eyebrow"))
         self.scenes = W.QComboBox()
+        identify(self.scenes, "Active scene", "Choose which scene is sent to the program. Use the adjacent buttons to add, rename or delete scenes.")
         self.scenes.currentIndexChanged.connect(self.select_scene)
         layout.addWidget(self.scenes)
         row = W.QHBoxLayout()
-        row.addWidget(button("+ Scene", self.add_scene))
-        row.addWidget(button("Rename", self.rename_scene, "quiet"))
-        row.addWidget(button("−", self.delete_scene, "quiet"))
+        row.addWidget(button("+ Scene", self.add_scene, accessible_name="Add scene"))
+        row.addWidget(button("Rename", self.rename_scene, "quiet", accessible_name="Rename active scene"))
+        row.addWidget(button("−", self.delete_scene, "quiet", accessible_name="Delete active scene"))
         layout.addLayout(row)
         layout.addSpacing(22)
         layout.addWidget(label("SOURCES", "eyebrow"))
         self.source_list = W.QTreeWidget()
+        identify(self.source_list, "Sources in active scene", "Select with Up and Down. Enter edits the selected source. Space toggles a visual source's visibility. Use Move source up or down to change layer order.")
         self.source_list.setHeaderHidden(True)
         self.source_list.setColumnCount(1)
         self.source_list.setRootIsDecorated(False)
         self.source_list.setIndentation(0)
         self.source_list.itemSelectionChanged.connect(self.selected_source)
-        self.source_list.itemDoubleClicked.connect(lambda *_: self.edit_source())
+        self.source_list.itemActivated.connect(lambda *_: self.edit_source())
         self.source_list.itemChanged.connect(self.visibility_changed)
         layout.addWidget(self.source_list, 1)
         self.empty_sources = label("Build your scene.\nAdd a microphone, camera,\nscreen, media, or text.", "muted")
         self.empty_sources.setWordWrap(True)
         layout.addWidget(self.empty_sources)
         row = W.QHBoxLayout()
-        row.addWidget(button("+ Add source", self.add_source, "primary"), 1)
-        row.addWidget(button("−", self.delete_source))
+        row.addWidget(button("+ Add source", self.add_source, "primary", accessible_name="Add source"), 1)
+        row.addWidget(button("−", self.delete_source, accessible_name="Delete selected source"))
         layout.addLayout(row)
         row = W.QHBoxLayout()
-        row.addWidget(button("Edit", self.edit_source), 1)
-        row.addWidget(button("↑", lambda: self.reorder(-1)))
-        row.addWidget(button("↓", lambda: self.reorder(1)))
+        row.addWidget(button("Edit", self.edit_source, accessible_name="Edit selected source"), 1)
+        row.addWidget(button("↑", lambda: self.reorder(-1), accessible_name="Move selected source up", description="Moves this layer toward the front of the picture."))
+        row.addWidget(button("↓", lambda: self.reorder(1), accessible_name="Move selected source down", description="Moves this layer toward the back of the picture."))
         layout.addLayout(row)
         layout.addWidget(label("Top sources appear in front.", "muted"))
         self.splitter.addWidget(widget)
@@ -154,6 +164,7 @@ class Window(W.QMainWindow):
         self.center_splitter.addWidget(preview_panel)
         bottom, bottom_layout = panel()
         self.tabs = W.QTabWidget()
+        label_tabs(self.tabs, "Studio sections")
         bottom_layout.addWidget(self.tabs)
         self.mixer_page = W.QWidget()
         self.mixer_layout = W.QVBoxLayout(self.mixer_page)
@@ -167,15 +178,19 @@ class Window(W.QMainWindow):
         self.tabs.addTab(mixer_scroll, "Audio mixer")
         self.build_recordings()
         self.activity = W.QTreeWidget()
+        identify(self.activity, "Studio activity", "Recent notices and errors. Select a row to read its time and full detail.")
         self.activity.setHeaderLabels(["Time", "Activity"])
         self.activity.setRootIsDecorated(False)
         self.activity.header().setSectionResizeMode(1, W.QHeaderView.ResizeMode.Stretch)
         self.tabs.addTab(self.activity, "Activity")
         self.stats_table = W.QTreeWidget()
+        identify(self.stats_table, "Local usage statistics")
         self.stats_table.setHeaderLabels(["Local usage", "Count"])
         self.stats_table.setRootIsDecorated(False)
         self.stats_table.header().setSectionResizeMode(0, W.QHeaderView.ResizeMode.Stretch)
         self.tabs.addTab(self.stats_table, "Statistics")
+        self.destinations = DestinationsPage(self.command, self.settings)
+        self.tabs.addTab(self.destinations, "Broadcast destinations")
         self.center_splitter.addWidget(bottom)
         self.center_splitter.setSizes([430, 310])
         self.splitter.addWidget(self.center_splitter)
@@ -185,6 +200,7 @@ class Window(W.QMainWindow):
         layout = W.QVBoxLayout(widget)
         row = W.QHBoxLayout()
         self.recording_search = W.QLineEdit()
+        identify(self.recording_search, "Search recordings", "Filters the recordings list by filename.")
         self.recording_search.setPlaceholderText("Search recordings…")
         self.recording_search.textChanged.connect(self.load_recordings)
         row.addWidget(self.recording_search, 1)
@@ -192,11 +208,12 @@ class Window(W.QMainWindow):
         row.addWidget(button("Open folder", self.open_recordings))
         layout.addLayout(row)
         self.recordings = W.QTreeWidget()
+        identify(self.recordings, "Saved recordings", "Select with Up and Down. Enter opens a recording. Radio Ready Production creates a new finished copy of the selected recording.")
         self.recordings.setHeaderLabels(["Recording", "Type", "Size", "Saved"])
         self.recordings.setRootIsDecorated(False)
         self.recordings.setAlternatingRowColors(True)
         self.recordings.header().setSectionResizeMode(0, W.QHeaderView.ResizeMode.Stretch)
-        self.recordings.itemDoubleClicked.connect(lambda item, _: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(item.data(0, Qt.ItemDataRole.UserRole))))
+        self.recordings.itemActivated.connect(lambda item, _: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(item.data(0, Qt.ItemDataRole.UserRole))))
         layout.addWidget(self.recordings)
         self.tabs.addTab(widget, "Recordings")
 
@@ -215,10 +232,11 @@ class Window(W.QMainWindow):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(content)
         outer.addWidget(scroll, 1)
-        definitions = [("rtmp", "Video stream", "Start stream"), ("icecast", "Radio stream", "Start radio"),
+        definitions = [("rtmp", "RTMP streams", "Start selected RTMP"), ("icecast", "Icecast streams", "Start selected Icecast"),
                        ("record", "Local recording", "Start recording"), ("replay", "Replay buffer", "Start buffer")]
         for key, title, initial in definitions:
             group = W.QWidget()
+            identify(group, title + " output")
             inner = W.QVBoxLayout(group)
             inner.setContentsMargins(0, 5, 0, 5)
             inner.setSpacing(6)
@@ -244,6 +262,8 @@ class Window(W.QMainWindow):
         row.addWidget(self.master_db)
         layout.addLayout(row)
         self.left_meter, self.right_meter = Meter(large=True), Meter(large=True)
+        identify(self.left_meter, "Program left channel audio level", self.left_meter.accessibleDescription())
+        identify(self.right_meter, "Program right channel audio level", self.right_meter.accessibleDescription())
         layout.addWidget(self.left_meter)
         layout.addWidget(self.right_meter)
         self.monitor = W.QCheckBox("Headphone monitor")
@@ -271,8 +291,10 @@ class Window(W.QMainWindow):
         except Exception as exc:
             self.show_notice(str(exc), True)
 
-    def settings(self):
+    def settings(self, section=None):
         dialog = SettingsDialog(self.controller, self)
+        if isinstance(section, str):
+            dialog.select_destination(section)
         dialog.applied.connect(self.apply_appearance)
         dialog.exec()
 
@@ -286,6 +308,7 @@ class Window(W.QMainWindow):
     def apply_appearance(self):
         config = self.controller.config.values
         apply_theme(W.QApplication.instance(), config["appearance"])
+        self.theme_toggle.setChecked(config["appearance"]["mode"] == "light")
         self.preview.setVisible(config["appearance"]["show_preview"])
         self.canvas_label.setText(f"{config['video']['width']} × {config['video']['height']}  ·  {config['video']['fps']} fps")
         self.monitor.blockSignals(True)
@@ -365,6 +388,7 @@ class Window(W.QMainWindow):
 
     def selected_source(self):
         self.preview.selected = self.current_source_id()
+        self.preview.describe()
         self.preview.update()
 
     def add_source(self):
@@ -415,6 +439,11 @@ class Window(W.QMainWindow):
             source["settings"].update(x=max(-7680, min(7680, x)), y=max(-7680, min(7680, y)))
             self.controller.store.save_source(source)
             self.engine.update_mix(source)
+            for visible in self.preview.sources:
+                if visible["id"] == identifier:
+                    visible["settings"].update(x=source["settings"]["x"], y=source["settings"]["y"])
+            self.preview.describe()
+            self.preview.update()
         except Exception as exc:
             self.show_notice(str(exc), True)
 
@@ -425,20 +454,18 @@ class Window(W.QMainWindow):
         self.last_source_signature = signature
         selected = self.current_source_id()
         self.source_list.blockSignals(True)
-        self.source_list.clear()
+        rows = [(s["id"], [s["name"] + "\n" + s["kind"].replace("_", " ")]) for s in definitions]
+        items = sync_tree(self.source_list, rows)
         for source in definitions:
-            item = W.QTreeWidgetItem([source["name"] + "\n" + source["kind"].replace("_", " ")])
-            item.setData(0, Qt.ItemDataRole.UserRole, source["id"])
+            item = items[source["id"]]
             if source["kind"] not in AUDIO_KINDS:
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(0, Qt.CheckState.Checked if source["visible"] else Qt.CheckState.Unchecked)
-            self.source_list.addTopLevelItem(item)
-            if source["id"] == selected:
-                self.source_list.setCurrentItem(item)
         self.source_list.blockSignals(False)
         self.empty_sources.setVisible(not definitions)
         self.preview.sources = definitions
-        self.preview.selected = selected
+        self.preview.selected = self.current_source_id()
+        self.preview.describe()
         audio_sources = [s for s in definitions if has_audio(s)]
         ids = {s["id"] for s in audio_sources}
         for identifier in set(self.strips) - ids:
@@ -459,15 +486,14 @@ class Window(W.QMainWindow):
         QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(path)))
 
     def load_recordings(self):
-        self.recordings.clear()
-        for record in self.controller.store.recordings(self.recording_search.text()):
-            item = W.QTreeWidgetItem([Path(record["path"]).name, record["kind"], f"{record['bytes']/1024/1024:.1f} MB", record["started_at"][:19].replace("T", " ") + " UTC"])
-            item.setData(0, Qt.ItemDataRole.UserRole, record["path"])
+        records = self.controller.store.recordings(self.recording_search.text())
+        items = sync_tree(self.recordings, [(record["path"], [Path(record["path"]).name, record["kind"], f"{record['bytes']/1024/1024:.1f} MB", record["started_at"][:19].replace("T", " ") + " UTC"]) for record in records])
+        for record in records:
+            item = items[record["path"]]
             item.setToolTip(0, record["path"])
-            self.recordings.addTopLevelItem(item)
 
     def show_notice(self, text, error=False):
-        self.notice.setText(text)
+        self.notice.show_message(text, error=error)
         self.notice.setStyleSheet("color: #ff596d" if error else "")
 
     def tick(self):
@@ -477,6 +503,12 @@ class Window(W.QMainWindow):
             self.controller.tick()
             self.captures.sync()
             state = self.controller.status()
+            self.destinations.update_state(state)
+            for destination in state["destinations"]:
+                key, phase = destination["id"], destination["state"]
+                if key in self.last_destination_phases and self.last_destination_phases[key] != phase:
+                    self.show_notice(destination["name"] + ": " + phase + "." + (" " + destination["error"] if phase == "failed" else ""), error=phase == "failed")
+                self.last_destination_phases[key] = phase
             scene_signature = json.dumps(state["scenes"])
             if self.last_scene_signature != scene_signature or self.scenes.currentData() != state["scene_id"]:
                 self.last_scene_signature = scene_signature
@@ -496,14 +528,23 @@ class Window(W.QMainWindow):
                 output = state["outputs"][key]
                 phase = output["state"]
                 active = phase in {"active", "starting"}
+                title = group.accessibleName().removesuffix(" output")
                 status.setText(elapsed(output["elapsed"]) if phase == "active" else {"starting": "Connecting…", "stopping": "Finalizing…", "failed": "Failed", "stopped": "Ready"}.get(phase, phase))
+                if key in {"rtmp", "icecast"} and phase == "active":
+                    status.setText(f"{output['active_count']} active · " + elapsed(output["elapsed"]))
+                identify(status, f"{title} status: {phase}", output["error"] or "Current state of this output.")
                 status.setToolTip(output["error"])
                 toggle.setText("Stop" if active else "Finishing…" if phase == "stopping" else initial)
+                identify(toggle, f"Stop {title.lower()}" if active else f"Finishing {title.lower()}" if phase == "stopping" else initial)
                 toggle.setEnabled(phase != "stopping")
                 toggle.setProperty("active", active)
+                if key in self.last_output_phases and self.last_output_phases[key] != phase:
+                    self.show_notice(f"{title}: {phase}." + (" " + output["error"] if phase == "failed" else ""), error=phase == "failed")
+                self.last_output_phases[key] = phase
                 if key in {"rtmp", "icecast"} and phase == "active":
                     live.append(key)
             self.badge.setText("ON AIR" if live else "RECORDING" if state["outputs"]["record"]["state"] == "active" else "STANDBY")
+            identify(self.badge, "Broadcast status: " + self.badge.text().capitalize())
             self.save_replay.setEnabled(state["modules"]["replay"] and state["replay"]["segments"] > 0 and not state["exporting"] and state["outputs"]["replay"]["state"] in {"active", "starting"})
             self.replay_size.setText("Saving replay…" if state["exporting"] else f"{state['replay']['seconds']:.1f} s  ·  {state['replay']['megabytes']:.1f} MB")
             self.master_db.setText("−∞ dBFS" if state["master"]["peak"] <= -89 else f"{state['master']['peak']:.1f} dBFS")
@@ -513,7 +554,7 @@ class Window(W.QMainWindow):
                 if source["id"] in self.strips:
                     strip = self.strips[source["id"]]
                     strip.update_source(source)
-                    strip.meter.set_level(-90 if source["muted"] else source["levels"]["peak"], source["levels"]["rms"])
+                    strip.meter.set_level(-90 if source["muted"] else source["levels"]["peak"], -90 if source["muted"] else source["levels"]["rms"])
             self.status.setText(f"48 kHz stereo  ·  Late frames {state['late_frames']}  ·  Audio gaps {state['underruns']}")
             urls = self.controller.console.urls() if self.controller.console else []
             self.remote.setText("Mobile: " + (urls[-1] if urls else "off"))
@@ -528,17 +569,15 @@ class Window(W.QMainWindow):
             self.show_notice(redact(exc, self.controller.config.values), True)
 
     def load_details(self):
-        self.activity.clear()
-        for event in self.controller.store.events():
-            item = W.QTreeWidgetItem([event["at"][11:19] + " UTC", event["detail"]])
+        events = self.controller.store.events()
+        items = sync_tree(self.activity, [(event["id"], [event["at"][11:19] + " UTC", event["detail"]]) for event in events])
+        for event in events:
+            item = items[event["id"]]
             item.setToolTip(1, event["detail"])
-            self.activity.addTopLevelItem(item)
         if self.tabs.currentIndex() == 1:
             self.load_recordings()
         if self.tabs.currentIndex() == 3:
-            self.stats_table.clear()
-            for stat in self.controller.store.stats():
-                self.stats_table.addTopLevelItem(W.QTreeWidgetItem([stat["metric"].replace("_", " ").capitalize(), str(stat["total"])]))
+            sync_tree(self.stats_table, [(stat["metric"], [stat["metric"].replace("_", " ").capitalize(), str(stat["total"])]) for stat in self.controller.store.stats()])
         for identifier, state in self.engine.source_status().items():
             warning = state.get("warning", "")
             if warning and (identifier, warning) not in self.seen_errors:

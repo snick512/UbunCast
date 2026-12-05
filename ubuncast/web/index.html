@@ -4,16 +4,21 @@
 <meta name="color-scheme" content="dark light"><title>UbunCast · Remote</title>
 <link rel="stylesheet" href="/console.css"><script src="/console.js" defer></script></head>
 <body><main>
-<header><a class="brand" href="/">◉ <strong>UbunCast</strong><span>REMOTE STUDIO</span></a><button id="theme" class="quiet" aria-label="Toggle light mode">◐</button></header>
+<header><a class="brand" href="/" aria-label="UbunCast remote studio home"><span aria-hidden="true">◉</span> <strong>UbunCast</strong><span>REMOTE STUDIO</span></a><button id="theme" class="quiet" aria-label="Light mode" aria-pressed="false">◐</button></header>
 <section id="login" class="card"><p class="eyebrow">YOUR STUDIO, WITHIN REACH</p><h1>Ready when you are.</h1><p class="muted">Connect to your desktop to control the broadcast.</p>
-<form id="login-form"><label id="password-label">Console password<input id="password" type="password" autocomplete="current-password" maxlength="256"></label><button class="primary" type="submit">Connect to studio</button></form></section>
+<form id="login-form"><label id="password-label" for="password">Console password<input id="password" type="password" autocomplete="current-password" maxlength="256"></label><button id="connect" class="primary" type="submit">Connect to studio</button></form></section>
 <div id="studio" hidden>
-<section class="on-air"><div><p class="eyebrow">PROGRAM</p><h1 id="scene-title">Main studio</h1></div><span id="connection" class="pill">Connected</span></section>
-<section class="card meter-card"><div class="row"><strong>Program level</strong><span id="level-text" class="muted">−∞ dBFS</span></div><div class="meter"><div id="master-level"></div></div><div class="scale"><span>−60</span><span>−24</span><span>−12</span><span>0 dBFS</span></div></section>
-<div id="outputs" class="outputs"></div>
+<section class="on-air"><div><p class="eyebrow">PROGRAM</p><h1 id="scene-title" tabindex="-1">Main studio</h1></div><span id="connection" class="pill" role="status" aria-live="polite">Connected</span></section>
+<div class="view-tabs" role="tablist" aria-label="Remote studio views"><button id="tab-studio" role="tab" aria-selected="true" aria-controls="studio-panel">Studio</button><button id="tab-destinations" role="tab" aria-selected="false" aria-controls="destinations-panel" tabindex="-1">Broadcast destinations</button></div>
+<div id="studio-panel" role="tabpanel" aria-labelledby="tab-studio">
+<section class="card meter-card"><div class="row"><strong id="program-level-label">Program level</strong><span id="level-text" class="muted">−∞ dBFS</span></div><div id="program-meter" class="meter" role="meter" aria-labelledby="program-level-label" aria-valuemin="-90" aria-valuemax="0" aria-valuenow="-90" aria-valuetext="Silence, below -89 dBFS"><div id="master-level"></div></div><div class="scale" aria-hidden="true"><span>−60</span><span>−24</span><span>−12</span><span>0 dBFS</span></div></section>
+<div id="outputs" class="outputs" role="group" aria-label="Broadcast outputs"></div>
 <section class="card" id="replay-card"><div class="row"><h2>Replay buffer</h2><span id="replay-status" class="muted"></span></div><button id="save-replay" class="primary">Save last moments</button></section>
-<section class="card"><label>Scene<select id="scenes"></select></label></section>
-<section class="card"><div class="row"><h2>Sources</h2><button id="mute-all" class="quiet">Mute all audio</button></div><div id="sources"></div></section>
+<section class="card"><label for="scenes">Scene<select id="scenes"></select></label></section>
+<section class="card"><div class="row"><h2 id="sources-title" tabindex="-1">Sources</h2><button id="mute-all" class="quiet">Mute all audio</button></div><div id="sources"></div></section>
+</div><section id="destinations-panel" role="tabpanel" aria-labelledby="tab-destinations" hidden><h2>Broadcast destinations</h2><p class="muted">Select servers for group starts, or control each connection independently. Configure server addresses and credentials in Studio settings on the desktop.</p><div id="destinations"></div></section>
 <footer><span>Controls follow the desktop studio.</span><button id="logout" class="quiet">Disconnect</button></footer>
-</div><p id="notice" role="status" aria-live="polite"></p>
+</div><p id="notice"></p>
+<p id="announcements" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+<p id="errors" class="sr-only" role="alert" aria-atomic="true"></p>
 </main></body></html>

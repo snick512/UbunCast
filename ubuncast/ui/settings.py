@@ -1,8 +1,9 @@
-from ..config import ACCENTS
+from ..config import ACCENTS, NETWORK_OUTPUTS
 from ..qt import QtGui, QtWidgets as W, Signal
 from ..security import hash_password, redact
 from .forms import CenteredDialog, Form
 from .help_text import FIELD_HELP
+from .accessibility import label_tabs, Message
 
 
 class SettingsDialog(CenteredDialog):
@@ -19,11 +20,13 @@ class SettingsDialog(CenteredDialog):
         help_hint.setWordWrap(True)
         layout.addWidget(help_hint)
         self.tabs = W.QTabWidget()
+        label_tabs(self.tabs, "Studio settings sections")
         self.tabs.setUsesScrollButtons(True)
         layout.addWidget(self.tabs)
         self.form = Form(controller.config.snapshot())
+        self.destination_tabs = {}
         self.build()
-        self.error = W.QLabel()
+        self.error = Message("Studio settings error")
         self.error.setWordWrap(True)
         self.error.setStyleSheet("color: #ff596d")
         layout.addWidget(self.error)
@@ -62,23 +65,30 @@ class SettingsDialog(CenteredDialog):
         for binary in ("ffmpeg", "ffprobe", "ffplay"):
             f.add(form, f"encoder.{binary}", f"{binary} executable", "text")
 
-        form = f.page(tabs, "RTMP", "Enter the server and private stream key supplied by Twitch, YouTube, or another RTMP service. Start this output independently from radio and recording.")
-        f.add(form, "rtmp.url", "Server URL")
-        f.add(form, "rtmp.key", "Stream key", "password")
-        f.add(form, "rtmp.audio_only", "Send audio only", "bool", hint="Use a destination that accepts audio-only FLV. Some video platforms require a video track.")
-
-        form = f.page(tabs, "Icecast", "A separate radio output with its own source routing. Use a source password, not your server's administrator login.")
-        f.add(form, "icecast.host", "Hostname / IPv4 address")
-        f.add(form, "icecast.port", "Port", "int", 1, 65535)
-        f.add(form, "icecast.mount", "Mount point")
-        f.add(form, "icecast.username", "Source username")
-        f.add(form, "icecast.password", "Source password", "password")
-        f.add(form, "icecast.tls", "Use TLS", "bool")
-        f.add(form, "icecast.codec", "Audio format", "combo", choices=[("MP3", "mp3"), ("Opus / Ogg", "opus"), ("AAC / ADTS", "aac")])
-        f.add(form, "icecast.bitrate_kbps", "Radio bitrate", "int", 32, 320, suffix=" kbps")
-        for field, label in (("name", "Station name"), ("description", "Description"), ("genre", "Genre"), ("website", "Website")):
-            f.add(form, "icecast." + field, label)
-        f.add(form, "icecast.public", "Public station listing", "bool")
+        for kind in ("rtmp", "icecast"):
+            server_tabs = W.QTabWidget()
+            label_tabs(server_tabs, "RTMP servers" if kind == "rtmp" else "Icecast servers")
+            tabs.addTab(server_tabs, "RTMP" if kind == "rtmp" else "Icecast")
+            for index, key in enumerate(key for key, value in NETWORK_OUTPUTS.items() if value == kind):
+                form = f.page(server_tabs, f"Server {index + 1}", "Configure this server independently. Select which servers to use in the dashboard's Broadcast destinations tab. RTMP receives the program mix; Icecast receives the radio mix.")
+                self.destination_tabs[key] = (server_tabs, index)
+                f.add(form, key + ".label", "Destination name")
+                if kind == "rtmp":
+                    f.add(form, key + ".url", "Server URL")
+                    f.add(form, key + ".key", "Stream key", "password")
+                    f.add(form, key + ".audio_only", "Send audio only", "bool")
+                else:
+                    f.add(form, key + ".host", "Hostname / IPv4 address")
+                    f.add(form, key + ".port", "Port", "int", 1, 65535)
+                    f.add(form, key + ".mount", "Mount point")
+                    f.add(form, key + ".username", "Source username")
+                    f.add(form, key + ".password", "Source password", "password")
+                    f.add(form, key + ".tls", "Use TLS", "bool")
+                    f.add(form, key + ".codec", "Audio format", "combo", choices=[("MP3", "mp3"), ("Opus / Ogg", "opus"), ("AAC / ADTS", "aac")])
+                    f.add(form, key + ".bitrate_kbps", "Radio bitrate", "int", 32, 320, suffix=" kbps")
+                    for field, caption in (("name", "Station name"), ("description", "Description"), ("genre", "Genre"), ("website", "Website")):
+                        f.add(form, key + "." + field, caption)
+                    f.add(form, key + ".public", "Public station listing", "bool")
 
         form = f.page(tabs, "Recording & replay", "Record and keep a rolling replay independently. Replay uses completed segments; its disk use can exceed the limit by one segment while that segment is being written. Saved replays stay in your recordings folder.")
         f.add(form, "recording.directory", "Recordings folder", "directory")
@@ -124,6 +134,8 @@ class SettingsDialog(CenteredDialog):
 
     def read(self):
         values = self.form.read()
+        for key in NETWORK_OUTPUTS:
+            values[key]["selected"] = self.controller.config.values[key]["selected"]
         if self.remove_password.isChecked():
             values["console"]["password_hash"] = ""
         if self.password.text():
@@ -138,6 +150,11 @@ class SettingsDialog(CenteredDialog):
             used.add(sequence.toString())
         return values
 
+    def select_destination(self, identifier):
+        server_tabs, index = self.destination_tabs[identifier]
+        self.tabs.setCurrentWidget(server_tabs)
+        server_tabs.setCurrentIndex(index)
+
     def save(self, close):
         try:
             self.controller.apply_settings(self.read())
@@ -150,4 +167,4 @@ class SettingsDialog(CenteredDialog):
             if close:
                 self.accept()
         except Exception as exc:
-            self.error.setText(redact(exc, self.controller.config.values))
+            self.error.show_message(redact(exc, self.controller.config.values), error=True, focus=True)

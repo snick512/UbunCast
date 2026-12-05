@@ -4,6 +4,7 @@ from ..config import AUDIO_KINDS, PRESETS, source_defaults, validate_source
 from ..devices import audio_devices, camera_devices
 from ..qt import QtWidgets as W
 from .forms import CenteredDialog, Form
+from .accessibility import identify, label_tabs, Message
 
 
 KINDS = [("USB / system microphone", "microphone"), ("Desktop audio", "desktop_audio"),
@@ -22,7 +23,9 @@ class SourceDialog(CenteredDialog):
         layout = W.QVBoxLayout(self)
         header = W.QFormLayout()
         self.name = W.QLineEdit(source["name"] if source else "Microphone")
+        identify(self.name, "Source name")
         self.kind = W.QComboBox()
+        identify(self.kind, "Source type")
         for label, data in KINDS:
             self.kind.addItem(label, data)
         if source:
@@ -38,8 +41,9 @@ class SourceDialog(CenteredDialog):
         self.name.setToolTip("The label shown in the source list and mixer. It does not rename the media file.")
         self.kind.setToolTip("Chooses what this source captures or displays. An existing source keeps its type.")
         self.tabs = W.QTabWidget()
+        label_tabs(self.tabs, "Source settings sections")
         layout.addWidget(self.tabs)
-        self.error = W.QLabel()
+        self.error = Message("Source settings error")
         self.error.setWordWrap(True)
         self.error.setStyleSheet("color: #ff596d")
         layout.addWidget(self.error)
@@ -69,6 +73,7 @@ class SourceDialog(CenteredDialog):
         form = f.page(self.tabs, "Source", "Changes to capture or processing restart only this source. Live mute and faders are on the main dashboard.")
         if kind in {"microphone", "desktop_audio", "camera"}:
             picker = W.QComboBox()
+            identify(picker, "Detected capture devices")
             picker.setToolTip("Select a detected input to fill in the device name and audio system below.")
             picker.addItem("Choose a detected device…", None)
             for device in (camera_devices() if kind == "camera" else audio_devices()):
@@ -221,4 +226,4 @@ class SourceDialog(CenteredDialog):
             self.result_source = source
             self.accept()
         except Exception as exc:
-            self.error.setText(str(exc))
+            self.error.show_message(str(exc), error=True, focus=True)

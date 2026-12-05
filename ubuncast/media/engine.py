@@ -15,7 +15,7 @@ import uuid
 
 import numpy as np
 
-from ..config import AUDIO_KINDS, has_audio
+from ..config import AUDIO_KINDS, has_audio, output_kind
 from ..qt import Qt, QtCore, QtGui
 from ..storage import now
 from .dsp import amplitude, ceiling, levels
@@ -256,11 +256,18 @@ class Engine:
                 self.late_frames += 1
             self.stop_event.wait(max(0, deadline - time.monotonic()))
 
-    def start_output(self, kind):
+    def start_output(self, identifier):
+        kind = output_kind(identifier)
         with self.lock:
-            if kind in self.finalizing or (kind in self.outputs and self.outputs[kind].state in {"starting", "active", "stopping"}):
+            if identifier in self.finalizing or (identifier in self.outputs and self.outputs[identifier].state in {"starting", "active", "stopping"}):
                 raise ValueError("This output is already running or finishing.")
+            previous = self.outputs.get(identifier)
+            if previous and not getattr(previous, "finalized", False):
+                self.stop_output(identifier)
+                raise ValueError("This output is still finishing. Retry after cleanup completes.")
             config = copy.deepcopy(self.config)
+            if identifier in {"rtmp_2", "icecast_2"}:
+                config[kind] = copy.deepcopy(config[identifier])
             if not config["modules"].get(kind, False):
                 raise ValueError("Enable this module in Settings first.")
             destination = None
@@ -275,7 +282,8 @@ class Engine:
                 destination = self.directory / "replay-cache" / f"session-{uuid.uuid4().hex}"
                 self.replay = ReplayRing(destination, config["replay"])
             output = Output(kind, config, destination)
-            self.outputs[kind] = output
+            output.identifier = identifier
+            self.outputs[identifier] = output
             output.record_started = now()
         try:
             output.start()
@@ -304,17 +312,17 @@ class Engine:
             self.replay.cleanup()
         with self.lock:
             output.finalized = True
-            self.finalizing.discard(output.kind)
+            self.finalizing.discard(output.identifier)
 
     def poll(self):
         with self.lock:
             outputs = list(self.outputs.values())
             replay = self.replay
         for output in outputs:
-            if output.state == "failed" and output.kind not in self.finalizing and not getattr(output, "reported", False):
+            if output.state == "failed" and output.identifier not in self.finalizing and not getattr(output, "reported", False):
                 output.reported = True
-                self.completions.put(("error", output.kind, output.error, False))
-                self.stop_output(output.kind)
+                self.completions.put(("error", output.identifier, output.error, False))
+                self.stop_output(output.identifier)
         if replay:
             replay.refresh()
 

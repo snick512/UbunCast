@@ -34,11 +34,11 @@ DEFAULTS = {
                 "crf": 20, "keyframe_seconds": 2},
     "modules": {"rtmp": True, "icecast": True, "record": True, "replay": True,
                 "console": True, "stats": True},
-    "rtmp": {"url": "", "key": "", "audio_only": False},
+    "rtmp": {"url": "", "key": "", "audio_only": False, "label": "RTMP 1", "selected": True},
     "icecast": {"host": "", "port": 8000, "mount": "/live.mp3", "username": "source",
                 "password": "", "tls": False, "codec": "mp3", "bitrate_kbps": 192,
                 "name": "UbunCast Radio", "description": "", "genre": "",
-                "website": "", "public": False},
+                "website": "", "public": False, "label": "Icecast 1", "selected": True},
     "recording": {"directory": "", "audio_only": False, "format": "mkv",
                   "audio_format": "flac"},
     "production": {"apply_voice_chain": False, "normalize": True, "target_lufs": -16.0,
@@ -52,6 +52,29 @@ DEFAULTS = {
     "shortcuts": {"record": "Ctrl+R", "rtmp": "Ctrl+Shift+S", "icecast": "Ctrl+I",
                   "replay": "Ctrl+B", "save_replay": "F9", "mute_all": "Ctrl+M"},
 }
+
+# The first profiles retain the original keys so existing installations migrate
+# without moving credentials. Secondary outputs are opt-in and independent.
+DEFAULTS["rtmp_2"] = {**DEFAULTS["rtmp"], "label": "RTMP 2", "selected": False}
+DEFAULTS["icecast_2"] = {**DEFAULTS["icecast"], "label": "Icecast 2", "selected": False}
+NETWORK_OUTPUTS = {"rtmp": "rtmp", "rtmp_2": "rtmp", "icecast": "icecast", "icecast_2": "icecast"}
+
+
+def output_kind(identifier):
+    if identifier in NETWORK_OUTPUTS:
+        return NETWORK_OUTPUTS[identifier]
+    if identifier in {"record", "replay"}:
+        return identifier
+    raise ValueError("Unknown output destination.")
+
+
+def destination_ready(config, identifier):
+    kind = output_kind(identifier)
+    if kind == "rtmp":
+        return bool(config[identifier]["url"])
+    if kind == "icecast":
+        return bool(config[identifier]["host"] and config[identifier]["password"])
+    return True
 
 RADIO_VOICE = {"preset": "Radio voice", "enabled": True, "input_gain_db": 3.0,
                "highpass_hz": 80, "lowpass_hz": 16000, "gate_db": -48.0,
@@ -153,7 +176,7 @@ def validate(config: dict) -> dict:
     number(c["audio"]["master_gain_db"], -60, 18, "Master gain")
     number(c["audio"]["monitor_gain_db"], -60, 6, "Monitor gain")
     number(c["audio"]["limiter_db"], -12, 0, "Master ceiling")
-    for section in ("console", "database", "icecast"):
+    for section in ("console", "database", "icecast", "icecast_2"):
         number(c[section]["port"], 1024 if section == "console" else 1, 65535, f"{section} port", True)
     if c["console"]["host"] not in {"127.0.0.1", "0.0.0.0"}:
         raise ValueError("Console bind address must be 127.0.0.1 or 0.0.0.0.")
@@ -179,16 +202,21 @@ def validate(config: dict) -> dict:
     number(c["production"]["true_peak_db"], -9, 0, "Production true-peak target")
     number(c["production"]["loudness_range_lu"], 1, 50, "Production loudness range")
     number(c["production"]["audio_kbps"], 32, 320, "Production AAC bitrate", True)
-    choice("icecast", "codec", {"mp3", "opus", "aac"})
-    number(c["icecast"]["bitrate_kbps"], 32, 320, "Icecast bitrate", True)
-    if c["icecast"]["host"] and (not re.fullmatch(r"[a-zA-Z0-9.\-]+", c["icecast"]["host"])):
-        raise ValueError("Use an Icecast hostname or IPv4 address without a URL or port.")
-    if not c["icecast"]["mount"].startswith("/") or any(x in c["icecast"]["mount"] for x in ("?", "#", "@")):
-        raise ValueError("Icecast mount must start with / and have no query string.")
-    if c["rtmp"]["url"]:
-        parsed = urlsplit(c["rtmp"]["url"])
-        if parsed.scheme not in {"rtmp", "rtmps"} or not parsed.hostname or parsed.username or parsed.query or parsed.fragment:
-            raise ValueError("RTMP server must be an rtmp:// or rtmps:// URL without credentials or query parameters; put the key below.")
+    for section, kind in NETWORK_OUTPUTS.items():
+        single_line(c[section]["label"], "Destination name", 80)
+        if not c[section]["label"].strip():
+            raise ValueError("Give each broadcast destination a name.")
+        if kind == "icecast":
+            choice(section, "codec", {"mp3", "opus", "aac"})
+            number(c[section]["bitrate_kbps"], 32, 320, "Icecast bitrate", True)
+            if c[section]["host"] and not re.fullmatch(r"[a-zA-Z0-9.\-]+", c[section]["host"]):
+                raise ValueError(f"{c[section]['label']}: use an Icecast hostname or IPv4 address without a URL or port.")
+            if not c[section]["mount"].startswith("/") or any(x in c[section]["mount"] for x in ("?", "#", "@")):
+                raise ValueError(f"{c[section]['label']}: Icecast mount must start with / and have no query string.")
+        elif c[section]["url"]:
+            parsed = urlsplit(c[section]["url"])
+            if parsed.scheme not in {"rtmp", "rtmps"} or not parsed.hostname or parsed.username or parsed.query or parsed.fragment:
+                raise ValueError(f"{c[section]['label']}: RTMP server must be an rtmp:// or rtmps:// URL without credentials or query parameters; put the key below.")
     choice("recording", "format", {"mkv", "mp4"})
     choice("recording", "audio_format", {"flac", "wav", "mp3"})
     choice("replay", "mode", {"seconds", "megabytes", "both"})

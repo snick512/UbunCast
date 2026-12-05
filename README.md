@@ -42,8 +42,8 @@ The demo adds a title, background, and quiet test tone only if the scene is empt
 2. Leave **Radio Ready Production** enabled in the source editor. New microphones start with CPU-based neural voice isolation, 80 Hz high-pass, 14 kHz low-pass, a gentle gate, voice EQ, two compressors, and a −1.5 dB oversampled limiter. Use **Voice isolation** to choose processing power and strength; every effect has its own switch. Existing microphones keep their saved settings: select the new preset to upgrade them.
 3. Speak and watch the real meters. Set the microphone's physical gain to avoid clipping; the preset cannot repair an already clipped microphone signal. Use a fader for the mix level. The final master has a separate configurable sample-peak safety ceiling.
 4. Add a **Camera**, **Screen / window share**, image, video, or text. Double-click a source for capture and placement settings. Check / uncheck a visual source to show / hide it. Move sources up and down to change layer order; select a visual source and drag in the preview to reposition it.
-5. Open **Studio settings → RTMP**, paste the service's server URL and private stream key, and choose your bitrate, frame rate and canvas in **Video & audio**. Click **Start stream**. The clock begins after FFmpeg starts producing output. Audio-only RTMP is available for destinations that accept audio-only FLV; video services may require a video track.
-6. Configure Icecast separately, if wanted, then click **Start radio**. You can stream video, run radio, record, and keep a replay buffer at the same time.
+5. Open **Studio settings → RTMP → Server 1 / Server 2**, supply each service's URL and private key, and choose shared bitrate, frame rate and canvas settings in **Video & audio**. Select servers in **Broadcast destinations → RTMP servers**, then click **Start selected RTMP**. The clock begins after FFmpeg produces output. Each RTMP server can send audio only if its service accepts audio-only FLV.
+6. Configure **Icecast → Server 1 / Server 2** separately, select them in **Broadcast destinations → Icecast servers**, then click **Start selected Icecast**. Two RTMP streams, two radio streams, recording and replay can run together.
 
 **Clean** bypasses source processing. **Radio voice** and **Gentle voice** remain available. Voice presets are useful starting settings; microphone position and physical input gain still matter.
 
@@ -156,6 +156,19 @@ Use a matching mount extension for your selected codec. MP3 is the compatibility
 
 Protocol details: [FFmpeg Icecast and RTMP documentation](https://ffmpeg.org/ffmpeg-protocols.html).
 
+## Multiple broadcast destinations
+
+The dashboard's **Broadcast destinations** tab holds server selections and individual controls, with separate **RTMP servers** and **Icecast servers** pages. There are two independently configured destinations of each type. The existing server settings remain in Server 1; Server 2 starts unselected with empty credentials.
+
+- **Configure…** opens the corresponding server's settings. Each has a friendly name and its own credentials. Icecast destinations also have independent codec, mount, TLS, bitrate and station metadata. RTMP destinations share video encoder settings and each has an audio-only switch.
+- **Use …** saves whether a server participates in the main Start selected button. Changing selection does not start or stop a connection already running.
+- A server's own **Start / Stop** button controls that connection regardless of its selection. The main Stop button stops all connections of that type, including any running server you subsequently unchecked.
+- State and errors are independent. An unreachable server does not tear down healthy destinations, recordings or replay. Stop a failed connection before retrying if it is still finishing cleanup.
+
+All destinations share the same captures and source processing. RTMP uses the program audio bus; both Icecast servers use the radio bus. Each destination has its own encoder and bounded queues, so total upload bandwidth and encoding CPU increase with the number of destinations. Check the intended resolution and frame rate on the broadcast machine.
+
+The mobile console has its own **Broadcast destinations** tab with the same selections and individual controls. Server addresses and credentials remain editable only in the desktop settings and are omitted from the console's state response.
+
 ## Recording and replay
 
 **Local recording** supports H.264 / AAC in MKV or MP4, and audio-only FLAC, 24-bit WAV, or MP3. Set the folder in **Recording & replay**. MKV is the default for video. Stop recording and allow finalization before opening the file; MP4 especially depends on a clean finish.
@@ -174,11 +187,30 @@ Recordings and replay exports appear in the searchable **Recordings** tab. Doubl
 1. Open **Studio settings → Mobile console**.
 2. Enable the console. Choose **Mobile / LAN**, set a password of at least eight characters, and leave the single port at **8787** or select another port.
 3. Apply settings. The desktop footer shows the console address. On your phone, open `http://YOUR-COMPUTER-LAN-IP:8787` while connected to the same network.
-4. Connect using the console password. Start / stop RTMP, radio, recording or replay, save a replay, switch scenes, or mute / unmute sources. Meters and buttons follow the desktop's actual state.
+4. Connect using the console password. Start / stop the selected RTMP or radio destinations, record, keep a replay, switch scenes, or mute sources. Use **Broadcast destinations** to select or control individual servers. Meters and buttons follow the desktop's actual state.
 
 If hostname discovery cannot find your LAN IP, use the address shown by your system's network settings. Permit the chosen TCP port through your local firewall if needed. This is a trusted-LAN HTTP remote; passwords and cookies are not encrypted in transit. Do not expose the port directly to the public internet. A local-only console may run without a password.
 
 Passwords are stored as salted scrypt hashes. Sessions expire, password / bind changes revoke sessions, login attempts are limited, and commands require a CSRF token and matching origin. The console cannot edit credentials or arbitrary files. Usage statistics count successful console visits and actions without storing visitor IP addresses.
+
+## Screen readers and keyboard access
+
+Source, studio and production settings give the actual input controls accessible names and descriptions, including file / color chooser buttons and expandable help. Icon-only dashboard buttons have meaningful names. Mixer mute buttons expose their checked state, and the gain controls report real decibels: the fader steps by 1 dB and the adjacent editor allows 0.1 dB adjustment.
+
+Audio meters retain their visual bars and expose read-only peak / RMS text with dBFS units. The text updates at most once a second and refreshes when focused. Tables retain their items and selection across polling. Notices and errors have readable text; invalid dialog settings move focus to the error. Desktop announcements use Qt's announcement API when available, with native status-bar / focus fallbacks for other Qt bindings.
+
+| Keyboard action | Behavior |
+| --- | --- |
+| Tab / Shift+Tab | Move through controls, including help buttons and meters |
+| Enter on a selected source / recording | Edit the source / open the file |
+| Space on a visual source checkbox | Show or hide it |
+| Arrow keys in the program preview | Move the selected visual source one canvas pixel |
+| Shift+arrow in the preview | Move ten canvas pixels |
+| Space on a **?** button | Show / hide that setting's explanation |
+
+The remote console supplies labelled actions and meters, native checkbox selections, keyboard-operated tabs, and separate status / error announcements. Ordinary polling keeps focus on the current control. Login and session expiry move focus into the appropriate view; meter polling is not a live announcement stream.
+
+Linux screen readers use Qt's AT-SPI bridge. If Qt does not detect an active accessibility service on your desktop, try `QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 ./run.sh`. See [accessibility validation](docs/accessibility-and-destinations.md) for the checks performed and the remaining desktop / live-server checks.
 
 ## Appearance, modules, and keyboard controls
 
@@ -235,6 +267,6 @@ Source / encoder failures appear in **Activity**, source tooltips and the footer
 
 ## Project scope
 
-This is an OBS-inspired initial studio, with CPU composition / H.264 encoding and one RTMP destination plus one Icecast destination. It does not yet include OBS plugins, browser sources, GPU encoders, transitions, automatic network reconnect, media transport / seeking controls, or per-source A/V delay correction. Capture adapters target Linux. See [ARCHITECTURE.md](ARCHITECTURE.md), [STYLE_GUIDE.md](STYLE_GUIDE.md), and [CHANGELOG.md](CHANGELOG.md).
+This is an OBS-inspired initial studio, with CPU composition / H.264 encoding, two RTMP destinations and two Icecast destinations. It does not yet include OBS plugins, browser sources, GPU encoders, transitions, automatic network reconnect, media transport / seeking controls, or per-source A/V delay correction. Capture adapters target Linux. See [ARCHITECTURE.md](ARCHITECTURE.md), [STYLE_GUIDE.md](STYLE_GUIDE.md), and [CHANGELOG.md](CHANGELOG.md).
 
 Application source is MIT licensed, © 2026 Tyeme Clifford. External Qt bindings, FFmpeg and other dependencies retain their own licenses.
