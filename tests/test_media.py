@@ -22,7 +22,7 @@ if QT_AVAILABLE:
     from ubuncast.media.engine import Engine
     from ubuncast.controller import Controller
 
-from ubuncast.config import Config, DEFAULTS, RADIO_VOICE, source_defaults
+from ubuncast.config import Config, DEFAULTS, RADIO_VOICE, RADIO_READY, source_defaults
 from ubuncast.media.dsp import radio_filter
 from ubuncast.media.output import build_output_command
 from ubuncast.storage import Store
@@ -223,6 +223,40 @@ class StudioIntegrationTests(unittest.TestCase):
         self.assertEqual(self.engine.outputs["record"].state, "active")
         self.engine.stop_output("record")
         self.wait_for(lambda: self.engine.outputs["record"].state == "stopped")
+
+    def test_radio_ready_suppression_reaches_recording_and_radio_from_one_decoder(self):
+        source_path = self.directory / "room-noise.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "anoisesrc=d=4:r=48000:a=0.03:s=42", str(source_path)],
+                       capture_output=True, timeout=10, check=True)
+        settings = source_defaults("audio_file")
+        settings.update(path=str(source_path), processing=copy.deepcopy(RADIO_READY))
+        self.engine.set_sources([{"id": "voice", "name": "Room noise", "kind": "audio_file", "settings": settings,
+                                  "scene_id": self.scene_id, "muted": False, "visible": True, "gain_db": 0}]).result(timeout=10)
+        self.wait_for(lambda: "voice" in self.engine.decoders and self.engine.decoders["voice"].state == "active")
+        pid = self.engine.decoders["voice"].process.pid
+        self.engine.config["recording"].update(audio_only=True, audio_format="flac")
+        self.engine.config["icecast"].update(host="example.invalid", password="test")
+        radio_path = self.directory / "processed-radio.mp3"
+        def local_builder(*args, **kwargs):
+            command = build_output_command(*args, **kwargs)
+            if args[0] == "icecast":
+                command[-1] = str(radio_path)
+            return command
+        with patch("ubuncast.media.output.build_output_command", side_effect=local_builder):
+            self.engine.start_output("record")
+            self.engine.start_output("icecast")
+        self.wait_for(lambda: all(self.engine.outputs[k].state == "active" for k in ("record", "icecast")))
+        self.run_for(1)
+        self.assertEqual(self.engine.decoders["voice"].process.pid, pid)
+        for key in ("record", "icecast"):
+            self.engine.stop_output(key)
+        self.wait_for(lambda: all(self.engine.outputs[k].state == "stopped" for k in ("record", "icecast")))
+        for path in (self.engine.outputs["record"].destination, radio_path):
+            result = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ar", "48000", "-ac", "1", "-f", "f32le", "-"],
+                                    capture_output=True, timeout=10, check=True)
+            samples = np.frombuffer(result.stdout, dtype="<f4")
+            self.assertGreater(len(samples), 12000)
+            self.assertLess(float(np.sqrt(np.mean(samples[12000:] ** 2))), .004)
 
 
 if __name__ == "__main__":

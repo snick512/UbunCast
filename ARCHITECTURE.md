@@ -9,6 +9,8 @@
 | `controller.py` | Shared commands, persistence, remote command queue, public state snapshots |
 | `media/sources.py` | Bounded FFmpeg capture / decoder readers |
 | `media/dsp.py` | Radio filter graph, live mix gain, measurement, master safety ceiling |
+| `media/isolation.py` | Cached FFmpeg / model checks, CPU speech suppression, explicit FFT fallback |
+| `media/production.py` | Cancellable two-pass completed-file mastering, safe new copies and CPU benchmark |
 | `media/engine.py` | Audio clock, video compositor, source reconciliation, output lifecycle |
 | `media/output.py` | Independent encoders / muxers and bounded nonblocking input queues |
 | `media/replay.py` | Completed segment tracking, oldest-first pruning, protected export snapshots |
@@ -18,7 +20,11 @@
 
 ## Signal path
 
-Capture opens each audio input once. FFmpeg converts it to stereo 48 kHz float PCM and applies its configured source processing. The mixer consumes 960-frame blocks on a 20 ms clock, applies live faders / mute, sums the enabled program, radio and monitor routes, applies master gain and a sample-peak ceiling, then publishes measurements and audio.
+Capture opens each audio input once. FFmpeg applies the configured source processing and outputs stereo 48 kHz float PCM. Radio Ready Production downmixes voice to mono for one RNNoise inference path before the decoder duplicates it into the stereo mix. Suppression precedes the gate, EQ, dual compressors and optional oversampled source limiter. Economy uses FFT reduction; Increased adds a mild FFT residual pass to RNNoise. The source worker checks capabilities and model loading once per cached binary / model revision, and records an explicit fallback warning. It does not run model checks on the audio clock.
+
+The mixer consumes 960-frame blocks on a 20 ms clock, applies live faders / mute, sums the enabled program, radio and monitor routes, applies master gain and a sample-peak ceiling, then publishes measurements and audio. Adding a destination never adds another suppression instance. Existing processing dictionaries receive legacy-compatible defaults rather than silently receiving the new preset.
+
+File production is a separate worker on the output executor. It measures a completed file, then encodes a new normalized copy using those measurements, with optional source processing. Video packets are copied. Cancellation terminates the FFmpeg process and removes its temporary file; publication never overwrites an existing destination. Live capture does not run a two-pass analysis or dynamic loudnorm. Production preferences are private JSON; finished copies and usage counters enter the existing SQL repositories.
 
 The compositor runs at the configured frame rate on a worker thread. It paints QImages, decoded frames, portal frames and text into one RGB canvas. Each encoder receives that same composed video and its selected audio bus. NumPy and Qt are the only mandatory Python dependencies beyond the standard library; FFmpeg / ffprobe are external programs and ffplay provides optional monitoring.
 

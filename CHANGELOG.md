@@ -1,6 +1,21 @@
 # Changelog
 
-## 0.1.0 — 2026-12-04
+## 0.0.1.1-alpha — 2026-12-04
+
+- Added **Radio Ready Production**, based on the supplied `prod.sh`: 80 Hz / 14 kHz filtering, presence and body EQ, two compression stages, and a −1.5 dB source ceiling with optional 4× oversampling.
+- Added real-time RNNoise voice isolation with a bundled, integrity-checked voice model. New microphones use this preset; existing sources retain their selected processing until changed.
+- Added configurable Economy (FFT), Balanced (RNNoise), and Increased (RNNoise plus residual FFT) CPU modes. Missing RNNoise support or an invalid model falls back explicitly to Economy; missing suppression support reports an error.
+- Exposed per-effect switches, mono processing, neural strength, custom FFmpeg-compatible models, FFT reduction / floor / tracking / smoothing, EQ frequencies / gains / Q, gate timing / range, both compressors, and limiter timing in the source editor.
+- Shared the processed source across RTMP, Icecast, local recording, replay and monitor routes, without opening a second microphone or running suppression per destination.
+- Added **Recordings → Radio Ready Production** for cancellable, non-destructive two-pass file mastering. Configurable defaults follow the script: −16 LUFS, −1.5 dBTP, 11 LU and 192 kbps AAC. Video packets are copied; FLAC / WAV exports remain lossless.
+- Kept two-pass loudness analysis outside the live signal path. Production copies can optionally apply the voice chain to raw files; already-processed recordings default to loudness-only finishing.
+- Added `prod.sh`, `--master-file`, `--master-output`, `--apply-voice-chain`, `--benchmark-audio`, and voice-isolation diagnostics. No GPU, cloud service, extra Python package, or runtime model download is required.
+- Fixed preset loading to update controls together without re-entering preset callbacks. Inactive effect settings now follow their toggles.
+- Established one release version in `ubuncast.__version__`, used by packaging, `--version`, diagnostics, and the desktop title. Python packaging normalizes this release to `0.0.1.1a0`.
+- Confirmed the MIT license and **Copyright (c) 2026 Tyeme Clifford**; package metadata now references the license file. Added model provenance and third-party notices.
+- Added tests for speech preservation, noise reduction with the gate disabled, model / fallback behavior, unusual model paths, recorded and radio output cleanup, mastering targets, video packet preservation, cancellation, settings persistence, and legacy source compatibility.
+
+## 0.0.1-alpha — 2026-12-04
 
 - Built the initial Python / Qt desktop administrator dashboard with source layers, scenes, a live program preview, drag positioning and persistent settings.
 - Added USB / system microphones, desktop audio, V4L2 cameras, desktop picker / Wayland portal and X11 screen capture, video / audio files, images, text, color layers and synthetic test sources.

@@ -87,7 +87,7 @@ class Form:
             widget.setValue(value)
             widget.setSuffix(suffix)
             if kind == "float":
-                widget.setDecimals(2 if maximum <= 1 else 1)
+                widget.setDecimals(2 if maximum <= 1 or minimum < .1 else 1)
                 widget.setSingleStep(0.05 if maximum <= 1 else 0.5)
         elif kind == "multiline":
             widget = W.QPlainTextEdit(value)
@@ -148,6 +148,7 @@ class Form:
         self.values = copy.deepcopy(values)
         for path, (widget, kind) in self.fields.items():
             value = self.value(path)
+            blocked = widget.blockSignals(True)
             if kind == "bool":
                 widget.setChecked(value)
             elif kind == "combo":
@@ -160,3 +161,4 @@ class Form:
                 widget.setPlainText(value)
             else:
                 widget.setText(str(value))
+            widget.blockSignals(blocked)

@@ -54,7 +54,7 @@ class SourceDialog(CenteredDialog):
             self.tabs.removeTab(0)
             widget.deleteLater()
         kind = self.kind.currentData()
-        settings = copy.deepcopy(self.source["settings"]) if self.source else source_defaults(kind)
+        settings = validate_source(kind, self.source["settings"]) if self.source else source_defaults(kind)
         if not self.source:
             settings.update(width=self.video["width"], height=self.video["height"])
             if kind == "desktop_audio":
@@ -114,25 +114,89 @@ class SourceDialog(CenteredDialog):
             form = f.page(self.tabs, "Audio routes", "Program feeds RTMP, recording and replay. Radio feeds Icecast independently. Monitoring plays through the system's default output when headphone monitoring is enabled.")
             for field, label in (("program", "Send to program"), ("radio", "Send to radio / Icecast"), ("monitor", "Send to headphone monitor")):
                 f.add(form, "settings." + field, label, "bool")
-            form = f.page(self.tabs, "Audio processing", "Radio voice is ready to use. Set physical microphone gain so normal speech stays clear, then adjust processing here. The mixer meter measures dBFS; clipping is near 0 dBFS.")
+            form = f.page(self.tabs, "Audio processing", "Radio Ready Production isolates speech before shaping its tone and level. It feeds streams, recordings, replay and headphones from one shared source. Set physical microphone gain to avoid clipping.")
             preset = f.add(form, "settings.processing.preset", "Starting preset", "combo", choices=[*PRESETS, "Custom"])
             f.add(form, "settings.processing.enabled", "Enable radio processing", "bool")
+            f.add(form, "settings.processing.mono", "Mono voice (lower CPU)", "bool", hint="Downmix this source before processing, then send the same voice to both output channels. Leave off for stereo music.")
+            f.add(form, "settings.processing.highpass_enabled", "Remove low rumble", "bool")
+            f.add(form, "settings.processing.lowpass_enabled", "Remove high hiss", "bool")
+            f.add(form, "settings.processing.gate_enabled", "Enable gentle noise gate", "bool")
+            f.add(form, "settings.processing.compressor_enabled", "Enable compressor", "bool")
             for field, label, low, high, suffix in (
                 ("input_gain_db", "Input gain", -30, 30, " dB"), ("highpass_hz", "High-pass", 20, 500, " Hz"),
                 ("lowpass_hz", "Low-pass", 3000, 22000, " Hz"), ("gate_db", "Gate threshold", -80, -10, " dBFS"),
                 ("gate_ratio", "Gate ratio", 1, 10, ":1"), ("compressor_db", "Compressor threshold", -60, 0, " dBFS"),
                 ("ratio", "Compressor ratio", 1, 20, ":1"), ("attack_ms", "Attack", .1, 100, " ms"),
                 ("release_ms", "Release", 10, 2000, " ms"), ("makeup_db", "Makeup gain", 0, 24, " dB"),
-                ("limiter_db", "Limiter ceiling", -12, 0, " dBFS")):
+                ("knee", "Compressor knee", 1, 8, ""),
+                ("gate_attack_ms", "Gate attack", .1, 100, " ms"),
+                ("gate_release_ms", "Gate release", 10, 2000, " ms"),
+                ("gate_range_db", "Gate minimum gain", -80, 0, " dB")):
                 f.add(form, "settings.processing." + field, label, "float", low, high, suffix=suffix)
-            f.add(form, "settings.processing.denoise", "FFT noise reduction", "bool")
+
+            form = f.page(self.tabs, "Voice isolation", "Balanced uses the bundled RNNoise voice model on the CPU. Increased adds a mild FFT pass for residual steady noise. Economy uses FFT alone; adjust its noise floor to your room, or enable automatic tracking. Neural suppression falls back visibly to Economy if FFmpeg or the model cannot support it. No audio is uploaded.")
+            f.add(form, "settings.processing.denoise", "Suppress background noise", "bool")
+            f.add(form, "settings.processing.noise_mode", "Processing power", "combo", choices=[("Economy · FFT noise reduction", "economy"), ("Balanced · RNNoise voice isolation", "balanced"), ("Increased · RNNoise + residual FFT", "increased")])
+            f.add(form, "settings.processing.noise_mix", "Neural suppression strength", "float", 0, 1, hint="1 = fully isolated; lower values blend original sound back in. Does not apply to Economy.")
+            f.add(form, "settings.processing.noise_model", "Custom RNNoise model", "file", hint="Blank uses the bundled voice model. Custom files must use FFmpeg's .rnnn format; modern RNNoise binary weights are incompatible.")
+            f.add(form, "settings.processing.noise_reduction_db", "FFT noise reduction", "float", .01, 40, suffix=" dB")
+            f.add(form, "settings.processing.noise_floor_db", "Initial FFT noise floor", "float", -80, -20, suffix=" dBFS")
+            f.add(form, "settings.processing.noise_tracking", "Track changing noise floor", "bool")
+            f.add(form, "settings.processing.noise_smoothing", "FFT smoothing", "int", 0, 50)
+
+            form = f.page(self.tabs, "Production tone", "The production preset follows prod.sh: +3 dB at 3 kHz, −2 dB at 150 Hz, two compressors and a −1.5 dB ceiling. Oversampled limiting reduces inter-sample overshoot; exact two-pass LUFS / true-peak mastering is available in Recordings → Radio Ready Production.")
+            f.add(form, "settings.processing.eq_enabled", "Enable voice EQ", "bool")
+            for field, label, low, high, suffix in (
+                ("presence_hz", "Presence frequency", 500, 10000, " Hz"),
+                ("presence_db", "Presence gain", -12, 12, " dB"),
+                ("body_hz", "Body frequency", 40, 1000, " Hz"),
+                ("body_db", "Body gain", -12, 12, " dB"), ("eq_q", "EQ width (Q)", .1, 10, "")):
+                f.add(form, "settings.processing." + field, label, "float", low, high, suffix=suffix)
+            f.add(form, "settings.processing.compressor2_enabled", "Enable second compressor", "bool")
+            for field, label, low, high, suffix in (
+                ("compressor2_db", "Second threshold", -60, 0, " dBFS"), ("ratio2", "Second ratio", 1, 20, ":1"),
+                ("attack2_ms", "Second attack", .1, 100, " ms"), ("release2_ms", "Second release", 10, 2000, " ms"),
+                ("knee2", "Second knee", 1, 8, ""), ("makeup2_db", "Second makeup gain", 0, 24, " dB")):
+                f.add(form, "settings.processing." + field, label, "float", low, high, suffix=suffix)
+            f.add(form, "settings.processing.limiter_enabled", "Enable source limiter", "bool")
+            f.add(form, "settings.processing.oversample_limiter", "Oversampled peak limiting", "bool", hint="4× oversampling at 192 kHz uses more CPU. The master bus retains its independent sample-peak ceiling.")
+            for field, label, low, high, suffix in (
+                ("limiter_db", "Limiter ceiling", -12, 0, " dBFS"),
+                ("limiter_attack_ms", "Limiter look-ahead", .1, 80, " ms"),
+                ("limiter_release_ms", "Limiter release", 1, 2000, " ms")):
+                f.add(form, "settings.processing." + field, label, "float", low, high, suffix=suffix)
             def load_preset():
                 name = preset.currentData()
                 if name in PRESETS:
                     values = f.read()
                     values["settings"]["processing"] = copy.deepcopy(PRESETS[name])
                     f.set_values(values)
+                    self.processing_controls()
             preset.currentIndexChanged.connect(load_preset)
+            for key in ("enabled", "denoise", "noise_mode", "highpass_enabled", "lowpass_enabled", "gate_enabled", "compressor_enabled", "eq_enabled", "compressor2_enabled", "limiter_enabled"):
+                widget, field_kind = f.fields["settings.processing." + key]
+                (widget.currentIndexChanged if field_kind == "combo" else widget.toggled).connect(self.processing_controls)
+            self.processing_controls()
+
+    def processing_controls(self, *_):
+        p = self.form.read()["settings"]["processing"]
+        groups = {"highpass_enabled": ("highpass_hz",), "lowpass_enabled": ("lowpass_hz",),
+                  "gate_enabled": ("gate_db", "gate_ratio", "gate_attack_ms", "gate_release_ms", "gate_range_db"),
+                  "compressor_enabled": ("compressor_db", "ratio", "attack_ms", "release_ms", "makeup_db", "knee"),
+                  "eq_enabled": ("presence_hz", "presence_db", "body_hz", "body_db", "eq_q"),
+                  "compressor2_enabled": ("compressor2_db", "ratio2", "attack2_ms", "release2_ms", "makeup2_db", "knee2"),
+                  "limiter_enabled": ("limiter_db", "limiter_attack_ms", "limiter_release_ms", "oversample_limiter"),
+                  "denoise": ("noise_mode", "noise_mix", "noise_model", "noise_reduction_db", "noise_floor_db", "noise_tracking", "noise_smoothing")}
+        for path, (widget, _) in self.form.fields.items():
+            key = path.removeprefix("settings.processing.")
+            if key == path or key in {"enabled", "preset"}:
+                continue
+            enabled = p["enabled"] and all(p[toggle] for toggle, fields in groups.items() if key in fields)
+            if key in {"noise_mix", "noise_model"}:
+                enabled = enabled and p["noise_mode"] != "economy"
+            if key in {"noise_reduction_db", "noise_floor_db", "noise_tracking", "noise_smoothing"}:
+                enabled = enabled and p["noise_mode"] != "balanced"
+            widget.setEnabled(enabled)
 
     def save(self):
         try:

@@ -18,6 +18,7 @@ if QT_AVAILABLE:
     from ubuncast.storage import Store
     from ubuncast.ui.settings import SettingsDialog
     from ubuncast.ui.source_dialog import SourceDialog
+    from ubuncast.ui.production import ProductionDialog
     from ubuncast.ui.window import Window
 
 
@@ -79,6 +80,50 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(self.config.values, original)
         self.assertEqual(Config(self.directory).values, original)
         self.assertIsNone(self.console.server)
+
+    def test_voice_presets_and_effect_toggles_round_trip(self):
+        dialog = SourceDialog(self.controller.scene_id, self.config.values["video"])
+        fields = dialog.form.fields
+        preset = fields["settings.processing.preset"][0]
+        preset.setCurrentIndex(preset.findData("Clean"))
+        self.assertFalse(fields["settings.processing.noise_mode"][0].isEnabled())
+        preset.setCurrentIndex(preset.findData("Radio Ready Production"))
+        mode = fields["settings.processing.noise_mode"][0]
+        self.assertTrue(mode.isEnabled())
+        self.assertEqual(mode.currentData(), "balanced")
+        self.assertTrue(fields["settings.processing.compressor2_enabled"][0].isChecked())
+        self.assertFalse(fields["settings.processing.noise_floor_db"][0].isEnabled())
+        mode.setCurrentIndex(mode.findData("increased"))
+        self.assertTrue(fields["settings.processing.noise_floor_db"][0].isEnabled())
+        fields["settings.processing.eq_enabled"][0].setChecked(False)
+        self.assertFalse(fields["settings.processing.presence_db"][0].isEnabled())
+        dialog.save()
+        self.assertEqual(dialog.error.text(), "")
+        identifier = self.store.save_source(dialog.result_source)
+        reopened = SourceDialog(self.controller.scene_id, self.config.values["video"], self.store.source(identifier))
+        self.assertEqual(reopened.form.read()["settings"]["processing"]["noise_mode"], "increased")
+        self.assertFalse(reopened.form.read()["settings"]["processing"]["eq_enabled"])
+
+    @unittest.skipUnless(__import__("shutil").which("ffmpeg"), "FFmpeg required")
+    def test_production_dialog_saves_preferences_and_catalogs_completed_copy(self):
+        import subprocess
+        source = self.directory / "input.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=4:r=48000", str(source)],
+                       capture_output=True, timeout=10, check=True)
+        dialog = ProductionDialog(self.controller, str(source))
+        dialog.form.fields["job.directory"][0].setText(str(self.directory))
+        dialog.form.fields["production.target_lufs"][0].setValue(-18)
+        dialog.start()
+        self.assertIsNotNone(dialog.future, dialog.status.text())
+        deadline = time.monotonic() + 10
+        while dialog.future is not None and time.monotonic() < deadline:
+            self.app.processEvents()
+            dialog.poll()
+            time.sleep(.025)
+        self.assertIsNone(dialog.future, dialog.status.text())
+        self.assertTrue(dialog.status.text().startswith("Saved:"), dialog.status.text())
+        self.assertEqual(Config(self.directory).values["production"]["target_lufs"], -18)
+        self.assertEqual(self.store.recordings()[0]["kind"], "production")
 
     def test_expired_remote_commands_never_start_an_output(self):
         request = Request("record.start", {}, time.monotonic() - 1)

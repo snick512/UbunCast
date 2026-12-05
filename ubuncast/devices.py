@@ -43,10 +43,19 @@ def camera_devices():
 
 
 def capabilities(config):
+    from . import __version__
+    from .config import RADIO_READY
+    from .media.isolation import isolation_plan
     binary = config["encoder"]["ffmpeg"]
     codecs = run([binary, "-hide_banner", "-encoders"])
     devices = run([binary, "-hide_banner", "-devices"])
-    return {"ffmpeg": bool(shutil.which(binary)), "ffprobe": bool(shutil.which(config["encoder"]["ffprobe"])),
+    try:
+        isolation = isolation_plan(RADIO_READY, binary)
+        isolation = {key: value for key, value in isolation.items() if key != "model"}
+    except ValueError as exc:
+        isolation = {"backend": "unavailable", "warning": str(exc)}
+    return {"version": __version__, "voice_isolation": isolation,
+            "ffmpeg": bool(shutil.which(binary)), "ffprobe": bool(shutil.which(config["encoder"]["ffprobe"])),
             "ffplay": bool(shutil.which(config["encoder"]["ffplay"])),
             "h264": "libx264" in codecs, "mp3": "libmp3lame" in codecs,
             "opus": "libopus" in codecs, "pulse": "pulse" in devices,

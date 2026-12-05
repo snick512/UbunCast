@@ -39,7 +39,7 @@ def base_command(config):
             "-threads", "2", "-filter_threads", "1"]
 
 
-def audio_command(source, config):
+def audio_command(source, config, plan=None):
     s, kind = source["settings"], source["kind"]
     command = base_command(config)
     if kind in {"microphone", "desktop_audio"}:
@@ -50,7 +50,7 @@ def audio_command(source, config):
         command += ["-re"] + (["-stream_loop", "-1"] if s["loop"] else []) + ["-i", s["path"]]
     else:
         raise ValueError("Not an audio source.")
-    return command + ["-vn", "-af", radio_filter(s["processing"]), "-ar", "48000", "-ac", "2",
+    return command + ["-vn", "-af", radio_filter(s["processing"], config["encoder"]["ffmpeg"], plan), "-ar", "48000", "-ac", "2",
                       "-c:a", "pcm_f32le", "-flush_packets", "1", "-f", "f32le", "pipe:1"]
 
 

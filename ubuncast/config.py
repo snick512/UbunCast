@@ -41,6 +41,8 @@ DEFAULTS = {
                 "website": "", "public": False},
     "recording": {"directory": "", "audio_only": False, "format": "mkv",
                   "audio_format": "flac"},
+    "production": {"apply_voice_chain": False, "normalize": True, "target_lufs": -16.0,
+                   "true_peak_db": -1.5, "loudness_range_lu": 11.0, "audio_kbps": 192},
     "replay": {"mode": "both", "seconds": 120, "megabytes": 256,
                "segment_seconds": 2, "audio_only": False},
     "console": {"enabled": False, "host": "127.0.0.1", "port": 8787,
@@ -55,11 +57,29 @@ RADIO_VOICE = {"preset": "Radio voice", "enabled": True, "input_gain_db": 3.0,
                "highpass_hz": 80, "lowpass_hz": 16000, "gate_db": -48.0,
                "gate_ratio": 2.0, "compressor_db": -18.0, "ratio": 3.0,
                "attack_ms": 5.0, "release_ms": 120.0, "makeup_db": 4.0,
-               "limiter_db": -1.0, "denoise": False}
+               "limiter_db": -1.0, "denoise": False,
+               "mono": False, "highpass_enabled": True, "lowpass_enabled": True,
+               "gate_enabled": True, "gate_attack_ms": 10.0, "gate_release_ms": 180.0,
+               "gate_range_db": -20.0, "compressor_enabled": True, "knee": 2.8284,
+               "eq_enabled": False, "presence_hz": 3000, "presence_db": 3.0,
+               "body_hz": 150, "body_db": -2.0, "eq_q": 1.0,
+               "compressor2_enabled": False, "compressor2_db": -12.0, "ratio2": 2.0,
+               "attack2_ms": 15.0, "release2_ms": 120.0, "knee2": 2.0,
+               "makeup2_db": 20 * math.log10(1.2), "limiter_enabled": True,
+               "limiter_attack_ms": 5.0, "limiter_release_ms": 50.0,
+               "oversample_limiter": False, "noise_mode": "economy", "noise_model": "",
+               "noise_mix": 1.0, "noise_reduction_db": 18.0, "noise_floor_db": -40.0,
+               "noise_tracking": False, "noise_smoothing": 6}
 CLEAN_AUDIO = {**RADIO_VOICE, "preset": "Clean", "enabled": False, "input_gain_db": 0.0}
 GENTLE_VOICE = {**RADIO_VOICE, "preset": "Gentle voice", "ratio": 2.0, "makeup_db": 2.0,
                 "compressor_db": -14.0, "input_gain_db": 1.0}
-PRESETS = {"Radio voice": RADIO_VOICE, "Gentle voice": GENTLE_VOICE, "Clean": CLEAN_AUDIO}
+RADIO_READY = {**RADIO_VOICE, "preset": "Radio Ready Production", "input_gain_db": 0.0,
+               "lowpass_hz": 14000, "release_ms": 60.0, "knee": 3.0,
+               "makeup_db": 20 * math.log10(1.5), "denoise": True, "noise_mode": "balanced",
+               "mono": True, "eq_enabled": True, "compressor2_enabled": True,
+               "limiter_db": -1.5, "oversample_limiter": True}
+PRESETS = {"Radio Ready Production": RADIO_READY, "Radio voice": RADIO_VOICE,
+           "Gentle voice": GENTLE_VOICE, "Clean": CLEAN_AUDIO}
 AUDIO_KINDS = {"microphone", "desktop_audio", "audio_file", "tone"}
 VIDEO_KINDS = {"camera", "screen", "video_file", "image", "text", "color", "test_pattern"}
 
@@ -155,6 +175,10 @@ def validate(config: dict) -> dict:
     number(c["encoder"]["audio_kbps"], 32, 320, "Audio bitrate", True)
     number(c["encoder"]["crf"], 10, 35, "Recording CRF", True)
     number(c["encoder"]["keyframe_seconds"], 1, 4, "Keyframe interval", True)
+    number(c["production"]["target_lufs"], -70, -5, "Production loudness target")
+    number(c["production"]["true_peak_db"], -9, 0, "Production true-peak target")
+    number(c["production"]["loudness_range_lu"], 1, 50, "Production loudness range")
+    number(c["production"]["audio_kbps"], 32, 320, "Production AAC bitrate", True)
     choice("icecast", "codec", {"mp3", "opus", "aac"})
     number(c["icecast"]["bitrate_kbps"], 32, 320, "Icecast bitrate", True)
     if c["icecast"]["host"] and (not re.fullmatch(r"[a-zA-Z0-9.\-]+", c["icecast"]["host"])):
@@ -183,13 +207,22 @@ def source_defaults(kind: str) -> dict:
             "capture_x": 0, "capture_y": 0, "frequency": 440,
             "text": "UbunCast", "font_family": "Sans Serif", "font_size": 60,
             "color": "#ff4da6", "program": True, "radio": True, "monitor": True,
-            "processing": copy.deepcopy(RADIO_VOICE if kind == "microphone" else CLEAN_AUDIO)}
+            "processing": copy.deepcopy(RADIO_READY if kind == "microphone" else CLEAN_AUDIO)}
+
+
+def processing_settings(values):
+    """Fill legacy fields without silently applying the new microphone preset."""
+    if not isinstance(values, dict):
+        raise ValueError("Processing settings must be an object.")
+    return merged(RADIO_VOICE, values)
 
 
 def validate_source(kind, settings):
     if kind not in AUDIO_KINDS | VIDEO_KINDS:
         raise ValueError("Unknown source type.")
     c = merged(source_defaults(kind), settings)
+    if "processing" in settings:
+        c["processing"] = processing_settings(settings["processing"])
     for field in ("device", "path", "display", "font_family"):
         single_line(c[field], field)
     if not isinstance(c["text"], str) or len(c["text"]) > 10000:
@@ -210,14 +243,30 @@ def validate_source(kind, settings):
     if not re.fullmatch(r"#[a-fA-F0-9]{6}", c["color"]):
         raise ValueError("Source color must be #RRGGBB.")
     p = c["processing"]
-    if not isinstance(p, dict) or type(p.get("enabled")) is not bool or type(p.get("denoise")) is not bool:
-        raise ValueError("Invalid processing settings.")
+    for key, value in RADIO_VOICE.items():
+        if isinstance(value, bool) and type(p[key]) is not bool:
+            raise ValueError(f"{key} must be true or false.")
+    single_line(p["preset"], "Processing preset", 100)
+    single_line(p["noise_model"], "RNNoise model path")
+    single_line(p["noise_mode"], "Voice isolation mode", 30)
+    if p["noise_mode"] not in {"economy", "balanced", "increased"}:
+        raise ValueError("Choose Economy, Balanced or Increased voice isolation.")
     for key, low, high in (("input_gain_db", -30, 30), ("highpass_hz", 20, 500),
                           ("lowpass_hz", 3000, 22000), ("gate_db", -80, -10),
                           ("gate_ratio", 1, 10), ("compressor_db", -60, 0),
                           ("ratio", 1, 20), ("attack_ms", 0.1, 100),
-                          ("release_ms", 10, 2000), ("makeup_db", 0, 24), ("limiter_db", -12, 0)):
+                          ("release_ms", 10, 2000), ("makeup_db", 0, 24), ("limiter_db", -12, 0),
+                          ("gate_attack_ms", 0.1, 100), ("gate_release_ms", 10, 2000),
+                          ("gate_range_db", -80, 0), ("knee", 1, 8), ("knee2", 1, 8),
+                          ("presence_hz", 500, 10000), ("presence_db", -12, 12),
+                          ("body_hz", 40, 1000), ("body_db", -12, 12), ("eq_q", 0.1, 10),
+                          ("compressor2_db", -60, 0), ("ratio2", 1, 20), ("attack2_ms", .1, 100),
+                          ("release2_ms", 10, 2000), ("makeup2_db", 0, 24),
+                          ("limiter_attack_ms", .1, 80), ("limiter_release_ms", 1, 2000),
+                          ("noise_mix", 0, 1), ("noise_reduction_db", .01, 40),
+                          ("noise_floor_db", -80, -20)):
         number(p[key], low, high, key)
+    number(p["noise_smoothing"], 0, 50, "Noise smoothing", True)
     return c
 
 

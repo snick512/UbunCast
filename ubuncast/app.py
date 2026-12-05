@@ -18,6 +18,7 @@ from .media.engine import Engine
 from .qt import QtCore, QtGui, QtWidgets as W
 from .security import redact
 from .storage import Store
+from . import __version__
 
 
 def demo(store, scene_id, video):
@@ -38,6 +39,11 @@ def demo(store, scene_id, video):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="UbunCast desktop video and radio studio")
+    parser.add_argument("--version", action="version", version=f"UbunCast {__version__}")
+    parser.add_argument("--benchmark-audio", action="store_true", help="Measure CPU cost of the three live voice processing modes")
+    parser.add_argument("--master-file", type=Path, help="Create a Radio Ready Production copy of a completed file")
+    parser.add_argument("--master-output", type=Path, help="New production output filename; never overwrites")
+    parser.add_argument("--apply-voice-chain", action="store_true", help="Apply Radio Ready Production isolation / EQ / compression to a raw file")
     parser.add_argument("--data-dir", type=Path, help="Override the private configuration and database directory")
     parser.add_argument("--demo", action="store_true", help="Add a demo scene on an empty installation")
     parser.add_argument("--diagnose", action="store_true", help="Print FFmpeg / capture capabilities and exit")
@@ -48,6 +54,18 @@ def main(argv=None):
     lock = None
     store = engine = controller = console = window = None
     try:
+        if args.benchmark_audio or args.master_file:
+            from .media.production import benchmark_audio, master_file, suggested_suffix
+            path = (args.data_dir or data_directory()) / "config.json"
+            values = validate(json.loads(path.read_text()) if path.exists() else {})
+            if args.benchmark_audio:
+                print(json.dumps(benchmark_audio(ffmpeg=values["encoder"]["ffmpeg"]), indent=2))
+            else:
+                if args.apply_voice_chain:
+                    values["production"]["apply_voice_chain"] = True
+                target = args.master_output or args.master_file.with_name(args.master_file.stem + "-RadioReady" + suggested_suffix(args.master_file))
+                print(json.dumps(master_file(args.master_file, target, values), indent=2))
+            return 0
         if args.diagnose:
             path = (args.data_dir or data_directory()) / "config.json"
             values = validate(json.loads(path.read_text()) if path.exists() else DEFAULTS)
@@ -62,6 +80,7 @@ def main(argv=None):
             return 1
         app = W.QApplication([sys.argv[0]])
         app.setApplicationName("UbunCast")
+        app.setApplicationVersion(__version__)
         app.setOrganizationName("Clifford")
         app.setStyle("Fusion")
         app.setQuitOnLastWindowClosed(not args.headless)

@@ -7,6 +7,7 @@ import queue
 import time
 
 from ..config import AUDIO_KINDS, has_audio
+from .. import __version__
 from ..qt import Qt, QtCore, QtGui, QtWidgets as W
 from ..screen_capture import ScreenCaptures
 from ..security import redact
@@ -50,7 +51,7 @@ class Window(W.QMainWindow):
     def __init__(self, controller):
         super().__init__()
         self.controller, self.engine = controller, controller.engine
-        self.setWindowTitle("UbunCast · Broadcast studio")
+        self.setWindowTitle(f"UbunCast {__version__} · Broadcast studio")
         self.setWindowIcon(QtGui.QIcon(str(Path(__file__).parents[1] / "assets" / "ubuncast.svg")))
         self.resize(1420, 900)
         self.setMinimumSize(900, 600)
@@ -187,6 +188,7 @@ class Window(W.QMainWindow):
         self.recording_search.setPlaceholderText("Search recordings…")
         self.recording_search.textChanged.connect(self.load_recordings)
         row.addWidget(self.recording_search, 1)
+        row.addWidget(button("Radio Ready Production", self.production))
         row.addWidget(button("Open folder", self.open_recordings))
         layout.addLayout(row)
         self.recordings = W.QTreeWidget()
@@ -273,6 +275,13 @@ class Window(W.QMainWindow):
         dialog = SettingsDialog(self.controller, self)
         dialog.applied.connect(self.apply_appearance)
         dialog.exec()
+
+    def production(self):
+        from .production import ProductionDialog
+        item = self.recordings.currentItem()
+        path = item.data(0, Qt.ItemDataRole.UserRole) if item else ""
+        ProductionDialog(self.controller, path, self).exec()
+        self.load_recordings()
 
     def apply_appearance(self):
         config = self.controller.config.values
@@ -531,6 +540,13 @@ class Window(W.QMainWindow):
             for stat in self.controller.store.stats():
                 self.stats_table.addTopLevelItem(W.QTreeWidgetItem([stat["metric"].replace("_", " ").capitalize(), str(stat["total"])]))
         for identifier, state in self.engine.source_status().items():
+            warning = state.get("warning", "")
+            if warning and (identifier, warning) not in self.seen_errors:
+                if len(self.seen_errors) >= 256:
+                    self.seen_errors.pop()
+                self.seen_errors.add((identifier, warning))
+                self.controller.store.event("audio_processing", warning)
+                self.show_notice(warning)
             if state["error"]:
                 error = redact(state["error"], self.controller.config.values)
                 if (identifier, error) not in self.seen_errors:
@@ -542,7 +558,7 @@ class Window(W.QMainWindow):
             items = self.source_list.findItems("*", Qt.MatchFlag.MatchWildcard)
             for item in items:
                 if item.data(0, Qt.ItemDataRole.UserRole) == identifier:
-                    item.setToolTip(0, state["state"] + ("\n" + redact(state["error"], self.controller.config.values) if state["error"] else ""))
+                    item.setToolTip(0, "\n".join(value for value in (state["state"], state.get("processing"), warning, redact(state["error"], self.controller.config.values)) if value))
         if self.engine.monitor_error:
             self.show_notice("Headphone monitor: " + self.engine.monitor_error, True)
 

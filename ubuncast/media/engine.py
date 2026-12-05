@@ -19,6 +19,7 @@ from ..config import AUDIO_KINDS, has_audio
 from ..qt import Qt, QtCore, QtGui
 from ..storage import now
 from .dsp import amplitude, ceiling, levels
+from .isolation import isolation_plan
 from .output import Output
 from .replay import ReplayRing
 from .sources import Decoder, audio_command, video_command, stop_process
@@ -111,7 +112,9 @@ class Engine:
                 continue
             try:
                 if kind in AUDIO_KINDS:
-                    decoder = Decoder(audio_command(source, config), 960 * 2 * 4, audio=True)
+                    plan = isolation_plan(s["processing"], config["encoder"]["ffmpeg"])
+                    decoder = Decoder(audio_command(source, config, plan), 960 * 2 * 4, audio=True)
+                    decoder.processing = plan
                 elif kind in {"camera", "video_file", "test_pattern"} or (kind == "screen" and s["screen_backend"] == "x11"):
                     command, width, height = video_command(source, config)
                     decoder = Decoder(command, width * height * 3)
@@ -398,7 +401,11 @@ class Engine:
                 error = self.source_errors.get(identifier, decoder.error if decoder and decoder.state == "failed" else "")
                 if companion and companion.state == "failed":
                     error = error or "Soundtrack: " + companion.error
-                result[identifier] = {"state": state, "error": error}
+                audio_decoder = companion or decoder
+                processing = getattr(audio_decoder, "processing", {})
+                result[identifier] = {"state": state, "error": error,
+                                      "processing": processing.get("label", ""),
+                                      "warning": processing.get("warning", "")}
             return result
 
     def shutdown(self):
