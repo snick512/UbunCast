@@ -43,6 +43,10 @@ def apply_theme(app, appearance):
         QGroupBox {{ margin-top: 15px; padding: 15px 10px 10px; }}
         QGroupBox::title {{ subcontrol-origin: margin; left: 12px; padding: 0 5px; color: {p['muted']}; }}
         QLabel#muted {{ color: {p['muted']}; }}
+        QLabel#fieldHelpText {{ color: {p['muted']}; font-size: {12*scale:g}px; }}
+        QToolButton#fieldHelpButton {{ background: transparent; color: {p['muted']}; border: 1px solid transparent; border-radius: 11px; padding: 0; }}
+        QToolButton#fieldHelpButton:hover, QToolButton#fieldHelpButton:checked {{ color: {p['accent']}; border-color: {p['border']}; }}
+        QToolButton#fieldHelpButton:focus {{ color: {p['accent']}; border-color: {p['accent']}; }}
         QLabel#eyebrow {{ color: {p['accent']}; font-size: {10*scale:g}px; font-weight: 700; letter-spacing: 2px; }}
         QLabel#title {{ font-size: {23*scale:g}px; font-weight: 700; }}
         QLabel#brand {{ font-size: {22*scale:g}px; font-weight: 700; }}

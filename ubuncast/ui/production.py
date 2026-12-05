@@ -11,6 +11,7 @@ from ..media.production import master_file, suggested_suffix, ProductionCancelle
 from ..qt import QtCore, QtWidgets as W
 from ..storage import now
 from .forms import CenteredDialog, Form
+from .help_text import FIELD_HELP
 
 
 class ProductionDialog(CenteredDialog):
@@ -28,7 +29,7 @@ class ProductionDialog(CenteredDialog):
         values = controller.config.snapshot()
         values["job"] = {"input": input_path, "directory": values["recording"]["directory"]}
         self.form = f = Form(values)
-        form = f.page(tabs, "Production copy", "Master a completed file using prod.sh's two-pass loudness method. The original is kept and video is copied. Live streams and recordings already receive source processing; leave Apply voice processing off to avoid processing them twice.")
+        form = f.page(tabs, "Production copy", "Finish a completed file while keeping the original and copying its video. Leave Apply voice processing off for recordings that already contain the live voice chain. Hover a setting or select ? to learn what it does.")
         f.add(form, "job.input", "Input file", "file")
         f.add(form, "job.directory", "Save copy in", "directory")
         self.voices = W.QComboBox()
@@ -36,7 +37,7 @@ class ProductionDialog(CenteredDialog):
         for source in controller.store.sources(controller.scene_id):
             if has_audio(source):
                 self.voices.addItem(source["name"] + " · current source settings", source["settings"]["processing"])
-        form.addRow("Voice settings", self.voices)
+        f.add_row(form, "Voice settings", self.voices, FIELD_HELP["production.voice_settings"])
         f.add(form, "production.apply_voice_chain", "Apply voice processing", "bool", hint="Enable for raw speech files. Uses the preset or source selected above, including its individual effect toggles.")
         f.add(form, "production.normalize", "Two-pass loudness normalization", "bool")
         f.add(form, "production.target_lufs", "Integrated loudness", "float", -70, -5, suffix=" LUFS")

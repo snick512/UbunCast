@@ -1,6 +1,7 @@
 import copy
 
 from ..qt import Qt, QtCore, QtGui, QtWidgets as W
+from .help_text import FIELD_HELP
 
 
 def center(dialog):
@@ -38,7 +39,7 @@ class Form:
         self.values = copy.deepcopy(values)
         self.fields = {}
 
-    def page(self, tabs, title, description=""):
+    def page(self, tabs, title, description="", *, inline_help=False):
         container = W.QWidget()
         outer = W.QVBoxLayout(container)
         outer.setContentsMargins(20, 18, 20, 18)
@@ -48,6 +49,7 @@ class Form:
             label.setWordWrap(True)
             outer.addWidget(label)
         form = W.QFormLayout()
+        form.setProperty("inlineHelp", inline_help)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
         form.setFieldGrowthPolicy(W.QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
         form.setVerticalSpacing(13)
@@ -58,6 +60,56 @@ class Form:
         scroll.setWidget(container)
         tabs.addTab(scroll, title)
         return form
+
+    def add_row(self, form, label, widget, hint=""):
+        """Keep explanations readable inline, discoverable on hover and keyboard-accessible."""
+        if not hint:
+            form.addRow(label, widget)
+            return
+        widget.setToolTip(hint)
+        widget.setAccessibleDescription(hint)
+        title = W.QLabel(label)
+        title.setBuddy(widget)
+        title.setToolTip(hint)
+        heading = W.QWidget()
+        row = W.QHBoxLayout(heading)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        row.addWidget(title)
+        toggle = W.QToolButton()
+        toggle.setText("?")
+        toggle.setObjectName("fieldHelpButton")
+        toggle.setFixedSize(22, 22)
+        toggle.setCheckable(True)
+        toggle.setChecked(bool(form.property("inlineHelp")))
+        toggle.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        toggle.setToolTip(hint)
+        toggle.setAccessibleName("Explain " + label)
+        toggle.setAccessibleDescription("Show or hide this setting's explanation.")
+        row.addWidget(toggle)
+        row.addStretch()
+        field = W.QWidget()
+        policy = W.QSizePolicy(W.QSizePolicy.Policy.Expanding, W.QSizePolicy.Policy.Preferred)
+        policy.setHeightForWidth(True)
+        field.setSizePolicy(policy)
+        column = W.QVBoxLayout(field)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(4)
+        # Numeric controls and switches keep their compact size; text fields
+        # and pickers use the available width above their wrapped explanation.
+        if isinstance(widget, (W.QAbstractSpinBox, W.QCheckBox)):
+            column.addWidget(widget, 0, Qt.AlignmentFlag.AlignLeft)
+        else:
+            column.addWidget(widget)
+        explanation = W.QLabel(hint)
+        explanation.setObjectName("fieldHelpText")
+        explanation.setTextFormat(Qt.TextFormat.PlainText)
+        explanation.setWordWrap(True)
+        explanation.setAccessibleName(label + " explanation")
+        explanation.setVisible(toggle.isChecked())
+        toggle.toggled.connect(explanation.setVisible)
+        column.addWidget(explanation)
+        form.addRow(heading, field)
 
     def value(self, path):
         value = self.values
@@ -116,9 +168,11 @@ class Form:
                             edit.setText(selected)
                 button.clicked.connect(choose)
                 layout.addWidget(button)
-        if hint:
-            widget.setToolTip(hint)
-        form.addRow(label, wrapper or widget)
+        help_text = FIELD_HELP.get(path, hint)
+        if help_text:
+            widget.setToolTip(help_text)
+            widget.setAccessibleDescription(help_text)
+        self.add_row(form, label, wrapper or widget, help_text)
         self.fields[path] = (widget, kind)
         return widget
 

@@ -27,6 +27,7 @@ Semantic signal colors remain green / yellow / red regardless of the accent. Met
 - Put sources on the left, the program and mixer in the center, and output controls on the right. Splitters and scroll areas adapt to smaller displays.
 - Use restrained panel borders, 12 px panel corners, small eyebrow labels and one prominent stream action.
 - Use the common form builder for spacing, numeric bounds, color pickers, file selection and font selection.
+- Give settings plain-language tooltips and a small, keyboard-accessible ? button that expands an inline explanation. Keep help in the secondary text color and wrap it within the form width. Show explanations initially in Production tone and Voice isolation; keep other forms compact until help is requested. Explain what a control changes, which way to adjust it and any relevant sound-quality tradeoff.
 - Center dialogs within the available screen. Keep long forms scrollable, group them by purpose, and preserve a visible save / cancel area.
 - Put detailed capture and encoder errors in Activity / tooltips; keep dashboard notices short and actionable. Never display stream keys, source passwords or database passwords in diagnostics.
 - Persist user choices. Changes to live faders, source mute and layer position should not restart unrelated devices or outputs.

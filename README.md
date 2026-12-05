@@ -65,6 +65,8 @@ In the source editor:
 - **Voice isolation:** suppression switch, power level, neural wet strength, model, FFT reduction, noise floor, optional floor tracking and smoothing. Tracking is optional because a fixed, adjusted floor can remove steady noise more predictably.
 - **Production tone:** voice EQ switch and frequencies / gains / Q, second compressor switch and controls, source limiter switch, ceiling / look-ahead / release and optional oversampling.
 
+Production tone and Voice isolation show plain-language explanations below each setting, including what changes when you raise or lower a value. Hover controls or labels for tooltips, or select the small **?** button to show or hide help. The same expandable help is available throughout Audio processing, Studio settings and production-copy settings.
+
 The tone settings follow the supplied production script:
 
 | Stage | Production defaults |

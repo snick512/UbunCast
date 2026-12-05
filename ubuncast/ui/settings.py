@@ -2,6 +2,7 @@ from ..config import ACCENTS
 from ..qt import QtGui, QtWidgets as W, Signal
 from ..security import hash_password, redact
 from .forms import CenteredDialog, Form
+from .help_text import FIELD_HELP
 
 
 class SettingsDialog(CenteredDialog):
@@ -13,6 +14,10 @@ class SettingsDialog(CenteredDialog):
         self.setWindowTitle("UbunCast · Studio settings")
         self.resize(900, 690)
         layout = W.QVBoxLayout(self)
+        help_hint = W.QLabel("Hover a setting for help, or select ? to keep its explanation open.")
+        help_hint.setObjectName("muted")
+        help_hint.setWordWrap(True)
+        layout.addWidget(help_hint)
         self.tabs = W.QTabWidget()
         self.tabs.setUsesScrollButtons(True)
         layout.addWidget(self.tabs)
@@ -94,9 +99,9 @@ class SettingsDialog(CenteredDialog):
         self.password = W.QLineEdit()
         self.password.setEchoMode(W.QLineEdit.EchoMode.Password)
         self.password.setPlaceholderText("Leave blank to keep the current password")
-        form.addRow("Set / change password", self.password)
+        f.add_row(form, "Set / change password", self.password, FIELD_HELP["console.new_password"])
         self.remove_password = W.QCheckBox("Remove password (local access only)")
-        form.addRow("", self.remove_password)
+        f.add_row(form, "Password removal", self.remove_password, FIELD_HELP["console.remove_password"])
         self.password_status = W.QLabel("Password is set" if f.values["console"]["password_hash"] else "No password set")
         self.password_status.setObjectName("muted")
         form.addRow("Protection", self.password_status)

@@ -31,6 +31,12 @@ class SourceDialog(CenteredDialog):
         header.addRow("Name", self.name)
         header.addRow("Source type", self.kind)
         layout.addLayout(header)
+        help_hint = W.QLabel("Hover a setting for help, or select ? to show its explanation.")
+        help_hint.setObjectName("muted")
+        help_hint.setWordWrap(True)
+        layout.addWidget(help_hint)
+        self.name.setToolTip("The label shown in the source list and mixer. It does not rename the media file.")
+        self.kind.setToolTip("Chooses what this source captures or displays. An existing source keeps its type.")
         self.tabs = W.QTabWidget()
         layout.addWidget(self.tabs)
         self.error = W.QLabel()
@@ -63,6 +69,7 @@ class SourceDialog(CenteredDialog):
         form = f.page(self.tabs, "Source", "Changes to capture or processing restart only this source. Live mute and faders are on the main dashboard.")
         if kind in {"microphone", "desktop_audio", "camera"}:
             picker = W.QComboBox()
+            picker.setToolTip("Select a detected input to fill in the device name and audio system below.")
             picker.addItem("Choose a detected device…", None)
             for device in (camera_devices() if kind == "camera" else audio_devices()):
                 picker.addItem(device["label"], device)
@@ -134,7 +141,7 @@ class SourceDialog(CenteredDialog):
                 ("gate_range_db", "Gate minimum gain", -80, 0, " dB")):
                 f.add(form, "settings.processing." + field, label, "float", low, high, suffix=suffix)
 
-            form = f.page(self.tabs, "Voice isolation", "Balanced uses the bundled RNNoise voice model on the CPU. Increased adds a mild FFT pass for residual steady noise. Economy uses FFT alone; adjust its noise floor to your room, or enable automatic tracking. Neural suppression falls back visibly to Economy if FFmpeg or the model cannot support it. No audio is uploaded.")
+            form = f.page(self.tabs, "Voice isolation", "Reduce background sound while keeping speech natural. Balanced is a good starting point. Settings that do not apply to your selected mode are dimmed; all processing stays on this computer.", inline_help=True)
             f.add(form, "settings.processing.denoise", "Suppress background noise", "bool")
             f.add(form, "settings.processing.noise_mode", "Processing power", "combo", choices=[("Economy · FFT noise reduction", "economy"), ("Balanced · RNNoise voice isolation", "balanced"), ("Increased · RNNoise + residual FFT", "increased")])
             f.add(form, "settings.processing.noise_mix", "Neural suppression strength", "float", 0, 1, hint="1 = fully isolated; lower values blend original sound back in. Does not apply to Economy.")
@@ -144,7 +151,7 @@ class SourceDialog(CenteredDialog):
             f.add(form, "settings.processing.noise_tracking", "Track changing noise floor", "bool")
             f.add(form, "settings.processing.noise_smoothing", "FFT smoothing", "int", 0, 50)
 
-            form = f.page(self.tabs, "Production tone", "The production preset follows prod.sh: +3 dB at 3 kHz, −2 dB at 150 Hz, two compressors and a −1.5 dB ceiling. Oversampled limiting reduces inter-sample overshoot; exact two-pass LUFS / true-peak mastering is available in Recordings → Radio Ready Production.")
+            form = f.page(self.tabs, "Production tone", "Shape clarity, warmth and level after voice isolation. Presence brings consonants forward; Body shapes fullness. Make small changes while listening, and select ? to hide or show each explanation.", inline_help=True)
             f.add(form, "settings.processing.eq_enabled", "Enable voice EQ", "bool")
             for field, label, low, high, suffix in (
                 ("presence_hz", "Presence frequency", 500, 10000, " Hz"),
