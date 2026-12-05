@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=UbunCast
+Comment=Desktop video and radio broadcast studio
+Exec=ubuncast
+Icon=ubuncast
+Terminal=false
+Categories=AudioVideo;Audio;Video;Recorder;
+StartupWMClass=UbunCast

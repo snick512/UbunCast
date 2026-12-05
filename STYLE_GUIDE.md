@@ -1,0 +1,38 @@
+# UbunCast style guide
+
+## Direction
+
+Keep attention on the program, source signals and output state. The dashboard is the administrator area; configuration belongs in focused source and studio dialogs. Operational controls stay visible and do not move when their state changes.
+
+Use plain action labels: **Start stream**, **Stop**, **Mute**, **Unmute**, **Save replay**. Do not label a stream “on air” until FFmpeg has reported output progress. Show failed or finalizing outputs explicitly.
+
+## Color and typography
+
+| Token | Dark default | Light default |
+| --- | --- | --- |
+| Background | `#000000` | `#f3f4f9` |
+| Panel | `#14141d` | `#ffffff` |
+| Main text | `#f1eff8` | `#191923` |
+| Secondary text | `#9693ac` | `#68687c` |
+| Border | `#282735` | `#dcdde8` |
+| Pink accent | `#ff4da6` | `#a83278` |
+
+Green, purple, blue, red and orange are selectable alternatives. The default type size is **10.5 pt** with a system sans-serif family. Font family and size are application-wide preferences; source text has independent typography. Every named palette color has an optional custom override. Custom background / text selections derive readable companion colors unless those are also explicitly overridden.
+
+Semantic signal colors remain green / yellow / red regardless of the accent. Meter color represents level, never decorative activity. Use text, state and accessible control labels alongside color.
+
+## Desktop components
+
+- Use the shared theme in `ubuncast/ui/theme.py`; avoid per-dialog copies of the palette.
+- Put sources on the left, the program and mixer in the center, and output controls on the right. Splitters and scroll areas adapt to smaller displays.
+- Use restrained panel borders, 12 px panel corners, small eyebrow labels and one prominent stream action.
+- Use the common form builder for spacing, numeric bounds, color pickers, file selection and font selection.
+- Center dialogs within the available screen. Keep long forms scrollable, group them by purpose, and preserve a visible save / cancel area.
+- Put detailed capture and encoder errors in Activity / tooltips; keep dashboard notices short and actionable. Never display stream keys, source passwords or database passwords in diagnostics.
+- Persist user choices. Changes to live faders, source mute and layer position should not restart unrelated devices or outputs.
+
+## Mobile console
+
+Use semantic HTML, real buttons and labels, a 44 px minimum button height, keyboard focus styles and a layout that fits a phone without horizontal scrolling. Reuse the desktop appearance preferences with system font fallbacks and a local dark / light toggle. Use `textContent` for dynamic source / scene names and errors.
+
+Controls reflect authoritative studio state. Show connection loss visibly, allow reconnection, and report command errors. The remote is an operational console; service credentials and arbitrary filesystem settings belong in the desktop administrator dialogs.

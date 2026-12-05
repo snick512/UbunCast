@@ -1,0 +1,140 @@
+from ..qt import Qt, QtCore, QtGui, QtWidgets as W, Signal
+from .theme import palette
+
+
+class Meter(W.QWidget):
+    def __init__(self, parent=None, large=False):
+        super().__init__(parent)
+        self.peak, self.rms, self.hold = -90.0, -90.0, -90.0
+        self.large = large
+        self.setMinimumHeight(33 if large else 9)
+        self.setToolTip("Sample peak / RMS in dBFS. Leave headroom below 0 dBFS.")
+
+    def set_level(self, peak, rms=None):
+        self.peak, self.rms = peak, peak if rms is None else rms
+        self.hold = max(peak, self.hold - 1.2)
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        width, height = self.width(), 10 if self.large else max(5, self.height() - 2)
+        rect = QtCore.QRectF(0, 1, width, height)
+        painter.fillRect(rect, QtGui.QColor("#242330"))
+        gradient = QtGui.QLinearGradient(0, 0, width, 0)
+        gradient.setColorAt(0, QtGui.QColor("#65f59b"))
+        gradient.setColorAt(.75, QtGui.QColor("#e3e668"))
+        gradient.setColorAt(1, QtGui.QColor("#ff596d"))
+        fraction = lambda db: max(0.0, min(1.0, (db + 60) / 60))
+        painter.fillRect(QtCore.QRectF(0, 1, width * fraction(self.peak), height), gradient)
+        painter.fillRect(QtCore.QRectF(width * fraction(self.hold), 0, 2, height + 2), QtGui.QColor("#f5f5fa"))
+        if self.large:
+            font = painter.font()
+            font.setPointSizeF(7)
+            painter.setFont(font)
+            painter.setPen(QtGui.QColor("#8d8b9e"))
+            for db in (-60, -36, -24, -12, 0):
+                x = int(width * fraction(db))
+                painter.drawText(max(0, min(width - 25, x - 9)), 28, str(db))
+        painter.end()
+
+
+class Preview(W.QWidget):
+    moved = Signal(str, int, int)
+
+    def __init__(self, engine, parent=None):
+        super().__init__(parent)
+        self.engine, self.selected, self.sources = engine, None, []
+        self.target = QtCore.QRectF()
+        self.drag_start = None
+        self.original = None
+        self.setMinimumSize(240, 150)
+        self.setSizePolicy(W.QSizePolicy.Policy.Expanding, W.QSizePolicy.Policy.Expanding)
+        self.setToolTip("Select a visual source, then drag it in the preview to position it. Double-click the source to edit its size and properties.")
+
+    def paintEvent(self, event):
+        painter = QtGui.QPainter(self)
+        painter.fillRect(self.rect(), QtGui.QColor("#050508"))
+        with self.engine.lock:
+            image = self.engine.preview
+        if image and not image.isNull():
+            size = image.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
+            self.target = QtCore.QRectF((self.width() - size.width()) / 2, (self.height() - size.height()) / 2, size.width(), size.height())
+            painter.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform)
+            painter.drawImage(self.target, image)
+            source = next((s for s in self.sources if s["id"] == self.selected), None)
+            if source and source["visible"] and source["kind"] not in {"microphone", "audio_file", "desktop_audio", "tone"}:
+                s = source["settings"]
+                scale = self.target.width() / image.width()
+                rect = QtCore.QRectF(self.target.x() + s["x"] * scale, self.target.y() + s["y"] * scale, s["width"] * scale, s["height"] * scale)
+                painter.setPen(QtGui.QPen(QtGui.QColor(palette(self.engine.config["appearance"])["accent"]), 1.5))
+                painter.drawRect(rect)
+        else:
+            painter.setPen(QtGui.QColor("#9693ac"))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Your program preview")
+        painter.end()
+
+    def mousePressEvent(self, event):
+        source = next((s for s in self.sources if s["id"] == self.selected), None)
+        if source and source["kind"] not in {"microphone", "audio_file", "desktop_audio", "tone"} and self.target.width():
+            self.drag_start = event.position()
+            self.original = source["settings"]["x"], source["settings"]["y"]
+
+    def mouseReleaseEvent(self, event):
+        if self.drag_start is None:
+            return
+        scale = self.engine.config["video"]["width"] / self.target.width()
+        delta = event.position() - self.drag_start
+        self.moved.emit(self.selected, int(self.original[0] + delta.x() * scale), int(self.original[1] + delta.y() * scale))
+        self.drag_start = None
+
+
+class MixerStrip(W.QWidget):
+    mute_changed = Signal(str, bool)
+    gain_changed = Signal(str, float)
+
+    def __init__(self, source, parent=None):
+        super().__init__(parent)
+        self.identifier = source["id"]
+        layout = W.QVBoxLayout(self)
+        layout.setContentsMargins(0, 10, 0, 10)
+        row = W.QHBoxLayout()
+        self.name = W.QLabel(source["name"])
+        self.name.setWordWrap(True)
+        row.addWidget(self.name, 1)
+        self.mute = W.QPushButton("Mute")
+        self.mute.setCheckable(True)
+        self.mute.setMaximumWidth(85)
+        self.mute.toggled.connect(lambda muted: self.mute_changed.emit(self.identifier, muted))
+        row.addWidget(self.mute)
+        layout.addLayout(row)
+        self.meter = Meter()
+        layout.addWidget(self.meter)
+        row = W.QHBoxLayout()
+        self.slider = W.QSlider(Qt.Orientation.Horizontal)
+        self.slider.setRange(-600, 180)
+        self.slider.setValue(int(source["gain_db"] * 10))
+        self.gain = W.QLabel()
+        self.gain.setObjectName("muted")
+        self.gain.setMinimumWidth(65)
+        self.slider.valueChanged.connect(lambda value: self.gain.setText(f"{value/10:+.1f} dB"))
+        self.slider.sliderReleased.connect(lambda: self.gain_changed.emit(self.identifier, self.slider.value() / 10))
+        self.slider.actionTriggered.connect(self._keyboard_gain)
+        row.addWidget(self.slider, 1)
+        row.addWidget(self.gain)
+        layout.addLayout(row)
+        self.update_source(source)
+
+    def _keyboard_gain(self, action):
+        if not self.slider.isSliderDown():
+            QtCore.QTimer.singleShot(0, lambda: self.gain_changed.emit(self.identifier, self.slider.value() / 10))
+
+    def update_source(self, source):
+        self.name.setText(source["name"])
+        self.mute.blockSignals(True)
+        self.mute.setChecked(source["muted"])
+        self.mute.setText("Unmute" if source["muted"] else "Mute")
+        self.mute.blockSignals(False)
+        if not self.slider.isSliderDown():
+            self.slider.setValue(int(source["gain_db"] * 10))
+            self.gain.setText(f"{source['gain_db']:+.1f} dB")

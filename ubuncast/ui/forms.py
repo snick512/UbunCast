@@ -1,0 +1,162 @@
+import copy
+
+from ..qt import Qt, QtCore, QtGui, QtWidgets as W
+
+
+def center(dialog):
+    screen = dialog.parentWidget().screen() if dialog.parentWidget() else W.QApplication.primaryScreen()
+    if not screen:
+        return
+    available = screen.availableGeometry()
+    dialog.resize(min(dialog.width(), available.width() - 30), min(dialog.height(), available.height() - 50))
+    frame = dialog.frameGeometry()
+    frame.moveCenter(available.center())
+    dialog.move(frame.topLeft())
+
+
+class CenteredDialog(W.QDialog):
+    def showEvent(self, event):
+        super().showEvent(event)
+        center(self)
+
+
+def file_picker(parent, directory=False, current=""):
+    dialog = W.QFileDialog(parent, "Choose folder" if directory else "Choose media", current)
+    dialog.setOption(W.QFileDialog.Option.DontUseNativeDialog)
+    if directory:
+        dialog.setFileMode(W.QFileDialog.FileMode.Directory)
+        dialog.setOption(W.QFileDialog.Option.ShowDirsOnly)
+    else:
+        dialog.setFileMode(W.QFileDialog.FileMode.ExistingFile)
+    dialog.resize(760, 480)
+    QtCore.QTimer.singleShot(0, lambda: center(dialog))
+    return dialog.selectedFiles()[0] if dialog.exec() else None
+
+
+class Form:
+    def __init__(self, values):
+        self.values = copy.deepcopy(values)
+        self.fields = {}
+
+    def page(self, tabs, title, description=""):
+        container = W.QWidget()
+        outer = W.QVBoxLayout(container)
+        outer.setContentsMargins(20, 18, 20, 18)
+        if description:
+            label = W.QLabel(description)
+            label.setObjectName("muted")
+            label.setWordWrap(True)
+            outer.addWidget(label)
+        form = W.QFormLayout()
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
+        form.setFieldGrowthPolicy(W.QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+        form.setVerticalSpacing(13)
+        outer.addLayout(form)
+        outer.addStretch()
+        scroll = W.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(container)
+        tabs.addTab(scroll, title)
+        return form
+
+    def value(self, path):
+        value = self.values
+        for key in path.split("."):
+            value = value[key]
+        return value
+
+    def add(self, form, path, label, kind="text", minimum=0, maximum=100, choices=None, suffix="", hint=""):
+        value = self.value(path)
+        wrapper = None
+        if kind == "bool":
+            widget = W.QCheckBox()
+            widget.setChecked(value)
+        elif kind == "combo":
+            widget = W.QComboBox()
+            for entry in choices:
+                text, data = entry if isinstance(entry, tuple) else (str(entry), entry)
+                widget.addItem(text, data)
+            widget.setCurrentIndex(max(0, widget.findData(value)))
+        elif kind == "font":
+            widget = W.QFontComboBox()
+            if value:
+                widget.setCurrentFont(QtGui.QFont(value))
+        elif kind in {"int", "float"}:
+            widget = W.QSpinBox() if kind == "int" else W.QDoubleSpinBox()
+            widget.setRange(minimum, maximum)
+            widget.setValue(value)
+            widget.setSuffix(suffix)
+            if kind == "float":
+                widget.setDecimals(2 if maximum <= 1 else 1)
+                widget.setSingleStep(0.05 if maximum <= 1 else 0.5)
+        elif kind == "multiline":
+            widget = W.QPlainTextEdit(value)
+            widget.setMinimumHeight(100)
+        else:
+            widget = W.QLineEdit(str(value))
+            if kind == "password":
+                widget.setEchoMode(W.QLineEdit.EchoMode.Password)
+            if kind in {"file", "directory", "color"}:
+                wrapper = W.QWidget()
+                layout = W.QHBoxLayout(wrapper)
+                layout.setContentsMargins(0, 0, 0, 0)
+                layout.addWidget(widget)
+                button = W.QPushButton("Choose…")
+                button.setMaximumWidth(100)
+                def choose(checked=False, edit=widget, field_kind=kind):
+                    if field_kind == "color":
+                        dialog = W.QColorDialog(QtGui.QColor(edit.text() or "#ff4da6"), wrapper)
+                        dialog.setOption(W.QColorDialog.ColorDialogOption.DontUseNativeDialog)
+                        QtCore.QTimer.singleShot(0, lambda: center(dialog))
+                        if dialog.exec():
+                            edit.setText(dialog.selectedColor().name())
+                    else:
+                        selected = file_picker(wrapper, field_kind == "directory", edit.text())
+                        if selected:
+                            edit.setText(selected)
+                button.clicked.connect(choose)
+                layout.addWidget(button)
+        if hint:
+            widget.setToolTip(hint)
+        form.addRow(label, wrapper or widget)
+        self.fields[path] = (widget, kind)
+        return widget
+
+    def read(self):
+        result = copy.deepcopy(self.values)
+        for path, (widget, kind) in self.fields.items():
+            parts = path.split(".")
+            target = result
+            for part in parts[:-1]:
+                target = target[part]
+            if kind == "bool":
+                value = widget.isChecked()
+            elif kind == "combo":
+                value = widget.currentData()
+            elif kind == "font":
+                value = widget.currentFont().family()
+            elif kind in {"int", "float"}:
+                value = widget.value()
+            elif kind == "multiline":
+                value = widget.toPlainText()
+            else:
+                value = widget.text()
+            target[parts[-1]] = value
+        return result
+
+    def set_values(self, values):
+        self.values = copy.deepcopy(values)
+        for path, (widget, kind) in self.fields.items():
+            value = self.value(path)
+            if kind == "bool":
+                widget.setChecked(value)
+            elif kind == "combo":
+                widget.setCurrentIndex(widget.findData(value))
+            elif kind in {"int", "float"}:
+                widget.setValue(value)
+            elif kind == "font":
+                widget.setCurrentFont(QtGui.QFont(value))
+            elif kind == "multiline":
+                widget.setPlainText(value)
+            else:
+                widget.setText(str(value))

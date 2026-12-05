@@ -1,0 +1,224 @@
+"""Independent FFmpeg encoders fed by the shared live mixer and compositor."""
+
+from __future__ import annotations
+
+from collections import deque
+import os
+from pathlib import Path
+import queue
+import subprocess
+import threading
+import time
+from urllib.parse import quote
+
+from .sources import base_command, stop_process
+from ..security import redact
+
+
+def input_arguments(config, audio_fd, video_fd=None):
+    v = config["video"]
+    arguments = []
+    if video_fd is not None:
+        arguments += ["-thread_queue_size", "16", "-probesize", "32", "-analyzeduration", "0",
+                      "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{v['width']}x{v['height']}",
+                      "-framerate", str(v["fps"]), "-i", f"pipe:{video_fd}"]
+    arguments += ["-thread_queue_size", "64", "-probesize", "32", "-analyzeduration", "0",
+                  "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", f"pipe:{audio_fd}"]
+    if video_fd is not None:
+        arguments += ["-map", "0:v:0", "-map", "1:a:0"]
+    else:
+        arguments += ["-map", "0:a:0", "-vn"]
+    return arguments
+
+
+def video_encoder(config, live=False, replay=False):
+    e, fps = config["encoder"], config["video"]["fps"]
+    gop = fps * (config["replay"]["segment_seconds"] if replay else e["keyframe_seconds"])
+    command = ["-c:v", "libx264", "-threads", "2", "-preset", e["preset"], "-tune", "zerolatency",
+               "-pix_fmt", "yuv420p", "-g", str(gop), "-keyint_min", str(gop), "-sc_threshold", "0"]
+    if live:
+        bitrate = str(e["video_kbps"]) + "k"
+        command += ["-b:v", bitrate, "-maxrate", bitrate, "-bufsize", str(e["video_kbps"] * 2) + "k"]
+    else:
+        command += ["-crf", str(e["crf"])]
+    return command
+
+
+def build_output_command(kind, config, audio_fd, video_fd=None, destination=None):
+    command = base_command(config) + ["-y"] + input_arguments(config, audio_fd, video_fd)
+    e = config["encoder"]
+    if kind in {"rtmp", "replay", "record"} and video_fd is not None:
+        command += video_encoder(config, live=kind == "rtmp", replay=kind == "replay")
+    if kind == "icecast":
+        c = config["icecast"]
+        codec, fmt, content = {"mp3": ("libmp3lame", "mp3", "audio/mpeg"),
+                               "opus": ("libopus", "ogg", "audio/ogg"),
+                               "aac": ("aac", "adts", "audio/aac")}[c["codec"]]
+        url = f"icecast://{quote(c['username'], safe='')}:{quote(c['password'], safe='')}@{c['host']}:{c['port']}/{quote(c['mount'].lstrip('/'), safe='/')}"
+        command += ["-c:a", codec, "-b:a", f"{c['bitrate_kbps']}k", "-content_type", content,
+                    "-ice_name", c["name"], "-ice_description", c["description"], "-ice_genre", c["genre"],
+                    "-ice_url", c["website"], "-ice_public", str(int(c["public"])),
+                    "-tls", str(int(c["tls"])), "-rw_timeout", "10000000", "-f", fmt, url]
+    elif kind == "record" and video_fd is None:
+        codec = {"flac": "flac", "wav": "pcm_s24le", "mp3": "libmp3lame"}[config["recording"]["audio_format"]]
+        command += ["-c:a", codec]
+        if codec == "libmp3lame":
+            command += ["-b:a", f"{e['audio_kbps']}k"]
+        command += [str(destination)]
+    else:
+        command += ["-c:a", "aac", "-b:a", f"{e['audio_kbps']}k", "-ar", "48000"]
+        if kind == "rtmp":
+            r = config["rtmp"]
+            url = r["url"].rstrip("/") + ("/" + r["key"].lstrip("/") if r["key"] else "")
+            command += ["-rw_timeout", "10000000", "-f", "flv", "-flvflags", "no_duration_filesize", url]
+        elif kind == "replay":
+            directory = Path(destination)
+            command += ["-f", "segment", "-segment_time", str(config["replay"]["segment_seconds"]),
+                        "-reset_timestamps", "1", "-segment_format", "mpegts", "-segment_list_type", "csv",
+                        "-segment_list_size", "8", "-segment_list_flags", "+live",
+                        "-segment_list", str(directory / "index.csv"), str(directory / "part-%09d.ts")]
+        else:
+            if config["recording"]["format"] == "mp4":
+                command += ["-movflags", "+faststart"]
+            command += [str(destination)]
+    # Options apply to the output immediately before its URL.
+    return command[:-1] + ["-progress", "pipe:1", "-stats_period", "0.5"] + command[-1:]
+
+
+class Output:
+    def __init__(self, kind, config, destination=None):
+        self.kind, self.config, self.destination = kind, config, destination
+        self.has_video = kind != "icecast" and not config[
+            {"rtmp": "rtmp", "record": "recording", "replay": "replay"}.get(kind, "recording")]["audio_only"]
+        self.audio = queue.Queue(maxsize=75)
+        self.video = queue.Queue(maxsize=8)
+        self.errors = deque(maxlen=12)
+        self.state = "starting"
+        self.process = None
+        self.stopping = threading.Event()
+        self.finished = threading.Event()
+        self.writers = []
+        self.readers = []
+        self.elapsed = 0.0
+        self.started_at = time.monotonic()
+        self.failure = ""
+
+    def start(self):
+        audio_r, audio_w = os.pipe()
+        video_r, video_w = os.pipe() if self.has_video else (None, None)
+        read_fds = [audio_r] + ([video_r] if self.has_video else [])
+        write_fds = [audio_w] + ([video_w] if self.has_video else [])
+        try:
+            command = build_output_command(self.kind, self.config, audio_r, video_r, self.destination)
+            self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                            stderr=subprocess.PIPE, pass_fds=read_fds, bufsize=0, start_new_session=True)
+        except Exception:
+            for fd in write_fds:
+                os.close(fd)
+            self.state = "failed"
+            self.finished.set()
+            raise
+        finally:
+            for fd in read_fds:
+                os.close(fd)
+        for fd, data_queue in [(audio_w, self.audio)] + ([(video_w, self.video)] if self.has_video else []):
+            thread = threading.Thread(target=self._write, args=(fd, data_queue), daemon=True, name=f"{self.kind}-pipe")
+            self.writers.append(thread)
+            thread.start()
+        for target, name in ((self._diagnostics, "diagnostics"), (self._progress, "progress")):
+            reader = threading.Thread(target=target, name=f"{self.kind}-{name}", daemon=True)
+            self.readers.append(reader)
+            reader.start()
+        threading.Thread(target=self._watch, name=f"{self.kind}-watch", daemon=True).start()
+        return self
+
+    def _write(self, fd, data_queue):
+        try:
+            while True:
+                try:
+                    data = data_queue.get(timeout=0.1)
+                except queue.Empty:
+                    if self.stopping.is_set():
+                        break
+                    continue
+                if data is None:
+                    break
+                view = memoryview(data)
+                while view:
+                    count = os.write(fd, view)
+                    view = view[count:]
+        except (BrokenPipeError, OSError):
+            pass
+        finally:
+            os.close(fd)
+
+    def _diagnostics(self):
+        for line in iter(self.process.stderr.readline, b""):
+            self.errors.append(redact(line.decode(errors="replace").strip(), self.config))
+
+    def _progress(self):
+        for raw in iter(self.process.stdout.readline, b""):
+            key, _, value = raw.decode(errors="replace").strip().partition("=")
+            if key == "out_time_us":
+                try:
+                    self.elapsed = max(0, int(value) / 1_000_000)
+                    if self.state == "starting" and self.elapsed > 0:
+                        self.state = "active"
+                except ValueError:
+                    pass
+
+    def _watch(self):
+        code = self.process.wait()
+        self.stopping.set()
+        if self.state == "stopping" and code == 0 and not self.failure:
+            self.state = "stopped"
+        else:
+            self.state = "failed"
+            if not self.failure:
+                self.failure = self.error or f"Encoder stopped (exit {code})."
+        self.finished.set()
+
+    def offer_audio(self, data):
+        self._offer(self.audio, data)
+
+    def offer_video(self, data):
+        if self.has_video:
+            self._offer(self.video, data)
+
+    def _offer(self, data_queue, data):
+        if self.state not in {"starting", "active"}:
+            return
+        try:
+            data_queue.put_nowait(data)
+        except queue.Full:
+            self.failure = "Encoder cannot keep up. Lower resolution / FPS / bitrate or use a faster encoder preset."
+            self.state = "failed"
+            self.stopping.set()
+            # A failed output never blocks another encoder or the live mix.
+            threading.Thread(target=stop_process, args=(self.process,), daemon=True).start()
+
+    def stop(self):
+        if self.state not in {"failed", "stopped"}:
+            self.state = "stopping"
+        self.stopping.set()
+        # Drain bounded queues, close both inputs, and let FFmpeg finalize files.
+        if self.process:
+            try:
+                self.process.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                self.failure = self.failure or "Encoder did not finalize in time. Check the output file."
+                stop_process(self.process)
+            for thread in self.writers:
+                thread.join(timeout=2)
+            self.finished.wait(2)
+            for thread in self.readers:
+                thread.join(timeout=2)
+            for handle in (self.process.stdout, self.process.stderr):
+                handle.close()
+
+    @property
+    def error(self):
+        return self.failure or " · ".join(self.errors)[-1500:]
+
+    def status(self):
+        return {"state": self.state, "elapsed": round(self.elapsed, 1), "error": self.error if self.state == "failed" else ""}

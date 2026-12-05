@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ubuncast"
+version = "0.1.0"
+description = "A quiet desktop broadcast studio for video and radio"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "Tyeme Clifford"}]
+dependencies = ["PySide6>=6.7,<7", "numpy>=1.24,<3"]
+
+[project.optional-dependencies]
+mysql = ["PyMySQL>=1.1,<2"]
+
+[project.scripts]
+ubuncast = "ubuncast.app:main"
+
+[tool.setuptools.package-data]
+ubuncast = ["web/*.html", "web/*.css", "web/*.js", "assets/*.svg"]
+
+[tool.setuptools.packages.find]
+include = ["ubuncast*"]
