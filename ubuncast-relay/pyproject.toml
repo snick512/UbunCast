@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ubuncast-relay"
+version = "0.2.0"
+description = "An independent RTMP to HLS broadcast relay with S3 and Cloudflare R2 delivery"
+requires-python = ">=3.11"
+readme = "README.md"
+license = {file = "LICENSE.txt"}
+authors = [{name = "Tyeme Clifford"}]
+dependencies = []
+
+[project.optional-dependencies]
+mysql = ["PyMySQL>=1.1,<2"]
+
+[project.scripts]
+ubuncast-relay = "relay.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["relay*"]
+
+[tool.setuptools.package-data]
+relay = ["web/*", "viewer/*", "viewer/vendor/*"]

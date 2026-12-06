@@ -1,0 +1,358 @@
+"""Shared encoder, local HLS publication and bounded, retrying S3 delivery."""
+
+import json
+import os
+from pathlib import Path
+import re
+import select
+import shutil
+import subprocess
+import threading
+import time
+from urllib.parse import quote
+import uuid
+
+from .config import atomic_write
+from .delivery import active_provider, bucket_settings
+from .rtmp import Receiver
+from .s3 import Publisher, S3Error, master_playlist, references
+from .store import Store
+
+
+def ffmpeg_command(settings, directory):
+    t = settings["transcode"]
+    command = ["ffmpeg", "-hide_banner", "-loglevel", "warning", "-nostdin", "-y",
+               "-analyzeduration", "1000000", "-probesize", "2097152", "-f", "flv", "-i", "pipe:0"]
+    if t["mode"] == "audio":
+        command += ["-vn", "-map", "0:a:0"]
+    else:
+        command += ["-map", "0:v:0?", "-map", "0:a:0?", "-c:v", "libx264", "-preset", t["preset"],
+                    "-threads", str(t["threads"]), "-filter_threads", "1", "-profile:v", "main", "-pix_fmt", "yuv420p",
+                    "-vf", f"scale=-2:trunc(min(ih\\,{t['height']})/2)*2", "-r", str(t["fps"]),
+                    "-b:v", f"{t['video_kbps']}k", "-maxrate", f"{t['video_kbps']}k", "-bufsize", f"{t['video_kbps'] * 2}k",
+                    "-g", str(t["fps"] * t["segment_seconds"]), "-keyint_min", str(t["fps"] * t["segment_seconds"]),
+                    "-sc_threshold", "0", "-force_key_frames", f"expr:gte(t,n_forced*{t['segment_seconds']})"]
+    command += ["-c:a", "aac", "-b:a", f"{t['audio_kbps']}k", "-ar", "48000", "-ac", "2",
+                "-max_muxing_queue_size", "1024", "-f", "hls", "-hls_segment_type", "fmp4",
+                "-hls_time", str(t["segment_seconds"]), "-hls_list_size", str(t["window_segments"]),
+                "-hls_delete_threshold", str(max(3, t["retention_seconds"] // t["segment_seconds"])),
+                "-hls_flags", "delete_segments+temp_file+independent_segments+program_date_time",
+                "-hls_fmp4_init_filename", "init.mp4", "-hls_segment_filename", str(directory / "segment_%09d.m4s"),
+                str(directory / "stream.m3u8")]
+    return command
+
+
+class Job:
+    def __init__(self, settings, media_root):
+        self.id = uuid.uuid4().hex
+        self.directory = media_root / self.id
+        self.directory.mkdir(mode=0o700)
+        self.started = time.time()
+        self.stopped, self.close_lock = threading.Event(), threading.Lock()
+        self.closed, self.error = False, ""
+        self.process = subprocess.Popen(ffmpeg_command(settings, self.directory), stdin=subprocess.PIPE,
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, bufsize=0, start_new_session=True)
+        os.set_blocking(self.process.stdin.fileno(), False)
+        self.reader = threading.Thread(target=self.drain, daemon=True, name="relay-encoder-errors")
+        self.reader.start()
+
+    def drain(self):
+        try:
+            while line := self.process.stderr.readline(2048):
+                text = line.decode("utf-8", "replace").strip()
+                if text:
+                    self.error = text[-400:]
+        finally:
+            self.process.stderr.close()
+
+    def write(self, data):
+        remaining, deadline = memoryview(data), time.monotonic() + 15
+        descriptor = self.process.stdin.fileno()
+        while remaining:
+            if self.stopped.is_set() or self.process.poll() is not None:
+                raise RuntimeError("The encoder stopped receiving media.")
+            if time.monotonic() > deadline:
+                raise RuntimeError("The encoder could not keep up with the broadcaster.")
+            if select.select([], [descriptor], [], .5)[1]:
+                try:
+                    amount = os.write(descriptor, remaining[:65536])
+                    remaining = remaining[amount:]
+                except BlockingIOError:
+                    continue
+
+    def stop(self):
+        with self.close_lock:
+            if self.closed:
+                return
+            self.stopped.set()
+            try:
+                self.process.stdin.close()
+            except OSError:
+                pass
+            try:
+                self.process.wait(5)
+            except subprocess.TimeoutExpired:
+                self.process.terminate()
+                try:
+                    self.process.wait(3)
+                except subprocess.TimeoutExpired:
+                    self.process.kill()
+                    self.process.wait(2)
+            self.reader.join(2)
+            self.closed = True
+
+
+class Relay:
+    def __init__(self, config):
+        self.config = config
+        self.media = config.directory / "media"
+        self.media.mkdir(mode=0o700, exist_ok=True)
+        self.store = Store(config.directory, config.values["database"])
+        self.lock, self.sync_lock = threading.RLock(), threading.RLock()
+        self.receiver, self.receiver_thread = None, None
+        self.job, self.latest = None, None
+        self.publisher = None
+        self.error, self.delivery_error = "", ""
+        self.delivery_state = "disabled"
+        self.last_event, self.changed_at = None, int(time.time())
+        self.halt = threading.Event()
+        self.worker = None
+        self.next_delivery, self.delivery_failures = 0, 0
+        self.last_good_delivery, self.last_cleanup = 0, 0
+        self.write_status(self.public_status())
+
+    def event(self, message, level="info"):
+        safe = self.config.redact(message)
+        identity = (safe, level)
+        with self.lock:
+            now = time.monotonic()
+            if self.last_event and self.last_event[:2] == identity and now - self.last_event[2] < 30:
+                return
+            self.last_event = (*identity, now)
+        self.store.event(safe, level)
+
+    def start(self):
+        self.worker = threading.Thread(target=self.maintenance, daemon=True, name="relay-publication")
+        self.worker.start()
+        if self.config.values["ingest"]["enabled"]:
+            self.start_receiver()
+
+    def start_receiver(self):
+        with self.lock:
+            if self.receiver:
+                return
+            if not shutil.which("ffmpeg"):
+                raise ValueError("Install FFmpeg before starting the receiver.")
+            ingest = self.config.values["ingest"]
+            self.receiver = Receiver((ingest["host"], ingest["port"]), self)
+            self.receiver_thread = threading.Thread(target=self.receiver.serve_forever, daemon=True, name="relay-rtmp")
+            self.receiver_thread.start()
+            self.changed_at = int(time.time())
+        self.event("RTMP receiver is listening.")
+
+    def stop_receiver(self):
+        with self.lock:
+            receiver, thread = self.receiver, self.receiver_thread
+            self.receiver = self.receiver_thread = None
+        if receiver:
+            receiver.shutdown()
+            receiver.close_clients()
+            receiver.server_close()
+            thread.join(3)
+        with self.lock:
+            job = self.job
+        if job:
+            self.end(job)
+        self.changed_at = int(time.time())
+
+    def begin(self):
+        with self.lock:
+            if not self.receiver or self.job:
+                raise RuntimeError("The receiver is unavailable or another broadcaster is connected.")
+            job = Job(self.config.snapshot(), self.media)
+            self.job = self.latest = job
+            self.error = ""
+            self.changed_at = int(time.time())
+            self.store.query("INSERT INTO broadcasts VALUES (?, ?, NULL, 0)", (job.id, job.started))
+        self.event("Broadcaster authenticated. Waiting for the first complete segment.")
+        return job
+
+    def end(self, job):
+        job.stop()
+        with self.lock:
+            if self.job is not job:
+                return
+            self.job = None
+            self.changed_at = int(time.time())
+            segments = len(list(job.directory.glob("segment_*.m4s")))
+            self.store.query("UPDATE broadcasts SET ended=?, segments=? WHERE id=?", (time.time(), segments, job.id))
+            if job.process.returncode:
+                self.error = self.config.redact(job.error or "The encoder exited before completing the broadcast.")
+        self.event(self.error or "Broadcaster disconnected. The receiver is ready for the next connection.",
+                   "error" if self.error else "info")
+
+    def public_status(self):
+        with self.lock:
+            job, receiver = self.job, self.receiver
+            live = False
+            if job:
+                playlist = job.directory / "stream.m3u8"
+                try:
+                    live = playlist.is_file() and time.time() - playlist.stat().st_mtime < max(15, self.config.values["transcode"]["segment_seconds"] * 4)
+                except OSError:
+                    pass
+            return {"live": live, "updated_at": int(time.time()) // 5 * 5 if live else self.changed_at,
+                    "session": job.id if live else "", "title": self.config.values["viewer"]["title"],
+                    "state": "live" if live else "receiving" if job else "listening" if receiver else "offline"}
+
+    def write_status(self, status):
+        text = json.dumps(status, separators=(",", ":"))
+        path = self.media / "live.json"
+        if not path.exists() or path.read_text() != text:
+            atomic_write(path, text)
+
+    def viewer_config(self, absolute=False):
+        settings = self.config.snapshot()
+        bucket = bucket_settings(settings)
+        if bucket:
+            base = bucket["public_base_url"].rstrip("/") + "/" + quote(bucket["prefix"], safe="/")
+        else:
+            base = (settings["server"]["public_url"].rstrip("/") if absolute else "") + "/media"
+        viewer = settings["viewer"]
+        return {"title": viewer["title"], "description": viewer["description"], "theme": viewer["theme"],
+                "accent": viewer["accent"], "source_url": base + "/live.m3u8", "status_url": base + "/live.json",
+                "audio_only": settings["transcode"]["mode"] == "audio",
+                "analytics_url": settings["server"]["public_url"].rstrip("/") + "/api/visit" if viewer["analytics"] else ""}
+
+    def state(self, search=""):
+        result = self.public_status()
+        with self.lock:
+            result.update({"receiver_running": self.receiver is not None, "error": self.error,
+                           "delivery": self.delivery_state, "delivery_error": self.delivery_error,
+                           "delivery_provider": active_provider(self.config.values),
+                           "last_delivery": self.last_good_delivery, "uptime": int(time.time() - self.job.started) if self.job else 0,
+                           "stats": self.store.stats(), "events": self.store.events(search),
+                           "viewer": self.viewer_config(absolute=True)})
+        return result
+
+    def update(self, candidate):
+        with self.sync_lock:
+            with self.lock:
+                if self.job:
+                    raise ValueError("Disconnect the broadcaster before changing relay settings.")
+                old, was_running = self.config.snapshot(), self.receiver is not None
+                if candidate["server"]["host"] != old["server"]["host"] or candidate["server"]["port"] != old["server"]["port"]:
+                    raise ValueError("Change the web bind address / port with the serve command after stopping the server.")
+            self.stop_receiver()
+            try:
+                self.config.save(candidate)
+                if candidate["ingest"]["enabled"]:
+                    self.start_receiver()
+            except Exception:
+                self.config.save(old)
+                if was_running:
+                    self.start_receiver()
+                raise
+            self.publisher = None
+            self.next_delivery = self.delivery_failures = 0
+            self.last_good_delivery = 0
+            self.delivery_state = "disabled" if active_provider(candidate) == "local" else "waiting"
+            self.delivery_error = ""
+            # Old session files belong to the previous delivery configuration.
+            self.latest = None
+            self.changed_at = int(time.time())
+        self.event("Administrator settings saved.")
+
+    def cleanup_local(self):
+        now = time.time()
+        retention = self.config.values["transcode"]["retention_seconds"]
+        with self.lock:
+            protected = self.latest.directory if self.latest else None
+        for directory in self.media.iterdir():
+            if directory.is_dir() and not directory.is_symlink() and re.fullmatch(r"[a-f0-9]{32}", directory.name):
+                files = list(directory.iterdir())
+                recent = max((p.stat().st_mtime for p in files if p.exists()), default=directory.stat().st_mtime)
+                if directory != protected and now - recent > retention:
+                    shutil.rmtree(directory)
+        total = sum(p.stat().st_size for p in self.media.rglob("*") if p.is_file())
+        if total > self.config.values["transcode"]["max_cache_mb"] * 1024 * 1024:
+            with self.lock:
+                job = self.job
+            if job:
+                self.error = "The local media cache reached its configured size limit. Lower bitrate or increase the limit."
+                job.stop()
+                self.event(self.error, "error")
+        with self.lock:
+            if self.latest and self.latest.closed and now - self.changed_at > retention:
+                self.latest = None
+                if self.publisher:
+                    self.publisher.protected.clear()
+
+    def maintain_once(self):
+        with self.sync_lock:
+            settings = self.config.snapshot()
+            status = self.public_status()
+            self.write_status(status)
+            with self.lock:
+                latest = self.latest
+            text = None
+            if latest:
+                try:
+                    text = (latest.directory / "stream.m3u8").read_text()
+                    files = references(text)
+                    if not all((latest.directory / name).is_file() for name in files):
+                        text = None
+                    if text:
+                        bandwidth = ((settings["transcode"]["video_kbps"] if settings["transcode"]["mode"] == "video" else 0) + settings["transcode"]["audio_kbps"]) * 1200
+                        master = master_playlist(latest.id, bandwidth)
+                        path = self.media / "live.m3u8"
+                        if not path.exists() or path.read_text() != master:
+                            atomic_write(path, master)
+                except (OSError, ValueError):
+                    text = None
+            now = time.monotonic()
+            bucket = bucket_settings(settings)
+            if bucket and now >= self.next_delivery:
+                if self.publisher is None:
+                    self.publisher = Publisher(bucket, self.store, bandwidth=((settings["transcode"]["video_kbps"] if settings["transcode"]["mode"] == "video" else 0) + settings["transcode"]["audio_kbps"]) * 1200)
+                try:
+                    if text:
+                        self.publisher.sync(latest.directory, text, status)
+                    else:
+                        # An interrupted upload must not advertise live playback.
+                        self.publisher.status({**status, "live": False, "session": ""})
+                    self.publisher.cleanup()
+                    self.delivery_error, self.delivery_failures = "", 0
+                    self.delivery_state = "live" if status["live"] and text else "waiting"
+                    self.last_good_delivery = time.time()
+                    self.next_delivery = now + .5
+                except (S3Error, OSError, ValueError) as exc:
+                    self.delivery_failures += 1
+                    self.next_delivery = time.monotonic() + min(15, 2 ** min(self.delivery_failures, 4))
+                    self.delivery_state, self.delivery_error = "error", self.config.redact(exc)
+                    self.event(self.delivery_error, "error")
+            elif not bucket:
+                self.delivery_state, self.delivery_error = "disabled", ""
+            if now - self.last_cleanup > 3:
+                self.cleanup_local()
+                self.last_cleanup = now
+
+    def maintenance(self):
+        while not self.halt.is_set():
+            try:
+                self.maintain_once()
+            except Exception as exc:
+                self.event("Publication worker: " + self.config.redact(exc), "error")
+            self.halt.wait(.35)
+
+    def close(self):
+        self.stop_receiver()
+        self.halt.set()
+        if self.worker:
+            self.worker.join(10)
+        # Publish a final offline heartbeat when possible; a crashed server also expires by heartbeat age.
+        try:
+            self.next_delivery = 0
+            self.maintain_once()
+        finally:
+            self.store.close()

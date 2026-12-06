@@ -1,0 +1,11 @@
+# Relay administrator dashboard and optional local HLS origin.
+relay.example.com {
+    reverse_proxy 127.0.0.1:8788
+}
+
+# Extract the viewer ZIP into this directory on this or a completely separate host.
+watch.example.com {
+    root * /srv/ubuncast-viewer
+    header /viewer-config.json Cache-Control "no-store"
+    file_server
+}
