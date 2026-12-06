@@ -8,7 +8,7 @@ UbunCast is a Linux desktop studio focused on producing **audio casts**: interne
 
 Add the optional **UbunCast Relay** when you want an audio-only broadcast or a cast with a visual presentation to play on your own website.
 
-**Desktop 0.0.1.2-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+**UbunCast Desktop 0.0.1.2-alpha** · Linux · MIT · © 2026 Tyeme Clifford
 
 ![UbunCast desktop studio with synthetic demo sources](docs/studio.png)
 
