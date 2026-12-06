@@ -215,12 +215,6 @@ class Handler(BaseHTTPRequestHandler):
                         "public_read_policy": {"Version": "2012-10-17", "Statement": [{"Sid": "RelayPublicPlayback",
                             "Effect": "Allow", "Principal": "*", "Action": ["s3:GetObject"],
                             "Resource": [f"arn:aws:s3:::{bucket['bucket']}/{bucket['prefix']}/*"]}]}})
-                if path == "/api/r2/cors-template":
-                    origin = self.relay.config.values["server"]["viewer_origin"]
-                    if not origin:
-                        raise ValueError("Set and save Public viewer origin before downloading the R2 CORS policy.")
-                    return self.reply(200, json.dumps(viewer_cors(origin), indent=2), extra={
-                        "Content-Disposition": 'attachment; filename="ubuncast-relay-r2-cors.json"'})
             return self.reply(404, {"error": "Not found."})
         except PermissionError as exc:
             return self.reply(401, {"error": str(exc)})
@@ -286,29 +280,23 @@ class Handler(BaseHTTPRequestHandler):
                 settings["security"]["password_hash"] = hash_password(data.get("password"))
                 self.relay.config.save(settings)
                 self.server.sessions.revoke()
-            elif path in {"/api/s3/clear-credentials", "/api/r2/clear-credentials"}:
+            elif path == "/api/s3/clear-credentials":
                 settings = self.relay.config.snapshot()
-                if "/r2/" in path:
-                    settings["r2"].update(enabled=False, access_key_id="", secret_access_key="")
-                else:
-                    settings["s3"].update(enabled=False, access_key="", secret_key="", session_token="")
+                settings["s3"].update(enabled=False, access_key="", secret_key="", session_token="")
                 self.relay.update(settings)
-            elif path in {"/api/s3/test", "/api/s3/cors", "/api/r2/test", "/api/r2/cors"}:
-                provider = "r2" if "/r2/" in path else "s3"
+            elif path in {"/api/s3/test", "/api/s3/cors"}:
                 settings = self.relay.config.snapshot()
                 # Test the saved profile without changing the selected live provider.
-                settings["s3"]["enabled"] = provider == "s3"
-                settings["r2"]["enabled"] = provider == "r2"
+                settings["s3"]["enabled"] = True
                 settings = validate(settings)
-                client = S3(bucket_settings(settings, provider))
+                client = S3(bucket_settings(settings, "s3"))
                 if path.endswith("test"):
                     client.test()
                 else:
                     if data.get("replace_existing") is not True or not settings["server"]["viewer_origin"]:
                         raise ValueError("Set the viewer origin and confirm replacement of the bucket's existing CORS policy.")
                     client.cors(settings["server"]["viewer_origin"].rstrip("/"))
-                label = "Cloudflare R2" if provider == "r2" else "S3"
-                return self.reply(200, {"ok": True, "message": f"{label} write/delete succeeded." if path.endswith("test") else f"{label} bucket CORS policy replaced."})
+                return self.reply(200, {"ok": True, "message": "S3 write/delete succeeded." if path.endswith("test") else "S3 bucket CORS policy replaced."})
             elif path == "/api/database/migrate":
                 if self.relay.receiver or self.relay.job:
                     raise ValueError("Pause the receiver before migrating the database.")

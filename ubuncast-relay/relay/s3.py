@@ -10,7 +10,6 @@ import time
 from urllib import error, parse, request
 from xml.etree import ElementTree as ET
 
-
 class S3Error(RuntimeError):
     pass
 
@@ -80,9 +79,7 @@ class S3:
                 pass
             finally:
                 exc.close()
-            guidance = ("Check Account ID, bucket jurisdiction, R2 credentials and token permissions."
-                        if self.settings.get("provider") == "r2" else "Check endpoint, region and bucket permissions.")
-            raise S3Error(f"{self.label} returned HTTP {exc.code} ({code}). {guidance}") from None
+            raise S3Error(f"{self.label} returned HTTP {exc.code} ({code}). Check endpoint, region and bucket permissions.") from None
         except (error.URLError, OSError, TimeoutError):
             raise S3Error(f"{self.label} connection failed. Check the endpoint and network connection.") from None
 

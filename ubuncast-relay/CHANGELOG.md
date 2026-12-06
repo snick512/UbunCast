@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — Unreleased
+
+- Removed the dedicated Cloudflare R2 profile, credential handling, endpoints, dashboard controls and setup documentation.
+- Kept S3 compatible storage and local delivery available through the dashboard.
+- Migrate older settings by removing the retired profile and its stored keys; installations that used it return to local delivery without activating a different saved bucket.
+
 ## 0.2.0 — Unreleased
 
 - Added a separate Cloudflare R2 delivery profile using Cloudflare's Account ID, Bucket name, Access Key ID, Secret Access Key and public-domain fields.

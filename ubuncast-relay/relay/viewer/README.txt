@@ -13,7 +13,7 @@ otherwise the loader uses the pinned official Video.js CDN. Run
 ./run.sh vendor-player on the relay before exporting for local player assets.
 Video.js includes HLS playback support; Safari can use native HLS.
 
-With S3 or Cloudflare R2 delivery selected, all status, playlists and media come from the bucket
+With S3 delivery selected, all status, playlists and media come from the bucket
 or its CDN. The public bucket URL must be publicly readable over HTTPS and
 return CORS headers for this website's origin. Configure the CDN to bypass
 caching of .m3u8 and live.json, including error responses. Immutable media

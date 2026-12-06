@@ -1,8 +1,8 @@
 # UbunCast Relay
 
-An independent Python server that receives your studio's RTMP feed, transcodes it into web-ready HLS, and optionally pushes that live output to S3 compatible storage or **Cloudflare R2**. A separate **Video.js** viewer can live on any static website and play directly from the selected bucket.
+An independent Python server that receives your studio's RTMP feed, transcodes it into web-ready HLS, and optionally pushes that live output to S3 compatible storage. A separate **Video.js** viewer can live on any static website and play directly from the selected bucket.
 
-**0.2.0 · MIT · © 2026 Tyeme Clifford**
+**0.3.0 · MIT · © 2026 Tyeme Clifford**
 
 Everything for this application lives in `ubuncast-relay/`. Copy this directory to another Linux server to run it independently. It does not import, install or change the UbunCast desktop application.
 
@@ -47,7 +47,7 @@ The Python receiver validates the application and stream key **before** starting
 
 ## Set up S3 compatible delivery
 
-In **Delivery · S3 / R2**, choose **S3 compatible storage**, enter these values, then save:
+In **S3 delivery**, choose **S3 compatible storage**, enter these values, then save:
 
 | Setting | What to enter |
 | --- | --- |
@@ -73,37 +73,11 @@ Akamai / Linode endpoint classes differ: the provider currently documents bucket
 
 No bucket, permission, DNS or public deployment is created automatically. Keys remain in the private settings file; neither the viewer ZIP nor uploaded status files contain credentials.
 
-## Simplified Cloudflare R2 setup
-
-In **Delivery · S3 / R2**, choose **Cloudflare R2**. The R2 form uses Cloudflare's field names:
-
-| Field | Value from Cloudflare |
-| --- | --- |
-| Account ID | The 32-character ID from R2 Overview |
-| Bucket name | Your existing bucket's name |
-| Access Key ID | The R2 API token confirmation screen |
-| Secret Access Key | The same confirmation screen; Cloudflare displays this secret once |
-| Custom Domain / Public Development URL | The HTTPS public address from the bucket's Settings, without a folder path |
-
-Create an R2 API token through **R2 object storage → Overview → Manage API Tokens**, with **Object Read & Write** scoped to this bucket. Enter the resulting S3 credential pair in the form. No additional Cloudflare bearer token is needed.
-
-The application derives the upload endpoint and sets signing region `auto`. Expand **Broadcast folder, jurisdiction and retention** if your bucket uses EU, US or FedRAMP jurisdiction; otherwise leave **Default**. The R2 form needs no region or ACL settings. Uploads and cleanup share the generic S3 pipeline's ordering, retries and retention.
-
-For public playback, connect a **Custom Domain** in the bucket's Settings. Its rate-limited `r2.dev` **Public Development URL** is suitable for testing. Enter that public address here; the authenticated S3 API endpoint cannot serve as a public viewer URL.
-
-Save, then **Test saved R2 connection**. Set and save **Public viewer → Public viewer origin**, download **R2 CORS JSON**, and paste the array into Cloudflare's **bucket Settings → CORS Policy → JSON** editor. Review or merge existing rules before saving. The optional **Replace R2 bucket CORS policy** action requires bucket-configuration permissions, such as **Admin Read & Write**, and replaces every CORS rule in the bucket. Configure CORS in Cloudflare to keep using bucket-scoped object credentials.
-
-Set Cloudflare Cache Rules to bypass `.m3u8` and `live.json`, including cached errors; immutable fragments may be cached. Purge cached responses after CORS changes so the new headers take effect. Re-export the Video.js viewer after selecting R2; playback and status URLs then use its saved public domain.
-
-Only one delivery destination is active. **Local server only** switches off bucket delivery. S3 and R2 retain separate profiles, and existing S3 installations keep their provider on upgrade. Test buttons check the saved profile without changing the active destination. Blank key fields keep saved credentials; each profile has its own removal action. Disconnect the broadcaster before changing providers.
-
-Cloudflare references: [credentials](https://developers.cloudflare.com/r2/api/tokens/), [S3 compatibility](https://developers.cloudflare.com/r2/api/s3/api/), [public domains](https://developers.cloudflare.com/r2/buckets/public-buckets/), and [CORS](https://developers.cloudflare.com/r2/buckets/cors/).
-
 ## Separate public viewer
 
 In **Public viewer**, set the title, welcome text, default theme, accent and public origins. Save and select **Download viewer ZIP**. Extract the whole ZIP into the public folder of your chosen static host, including `viewer-config.json`, scripts, styles and the local `vendor/` files if present. The host may be on a completely different machine or provider.
 
-With S3 or R2 selected, the viewer reads **status, playlists and media directly from the bucket / CDN**. It does not depend on the relay's web server for playback. It handles live / offline transitions and new broadcast sessions, uses Video.js HLS playback with native Safari support, respects click-to-play rules, and provides keyboard-accessible controls and a dark / light toggle. HTTPS viewer pages require HTTPS playback URLs. Clients are modern browsers on Android, iPhone / iPad, macOS, Windows and Linux; actual device playback still needs to be checked on your target devices.
+With S3 selected, the viewer reads **status, playlists and media directly from the bucket / CDN**. It does not depend on the relay's web server for playback. It handles live / offline transitions and new broadcast sessions, uses Video.js HLS playback with native Safari support, respects click-to-play rules, and provides keyboard-accessible controls and a dark / light toggle. HTTPS viewer pages require HTTPS playback URLs. Clients are modern browsers on Android, iPhone / iPad, macOS, Windows and Linux; actual device playback still needs to be checked on your target devices.
 
 With local delivery selected, the viewer reads the relay's public `/media/` origin. Set a reachable **Public relay URL** and a **Public viewer origin** for CORS before exporting. Localhost is only usable by viewers on the same machine. A source-tree viewer is not a complete configured export; use the ZIP.
 
@@ -127,7 +101,7 @@ For a public server, place HTTPS in front of the loopback dashboard. Example Cad
 ./run.sh serve --public-url https://relay.example.com
 ```
 
-The reverse proxy must preserve the `Host` header. The origin must match the configured URL. To expose HTTP on a trusted LAN instead, use `--host 0.0.0.0 --public-url http://YOUR-LAN-IP:8788`. Web host / port changes are launch options; other settings are in the dashboard. Permit RTMP TCP 1935 for broadcasters and HTTPS TCP 443 for administrators / local-origin viewers. With S3 or R2 selected, viewers do not connect to the RTMP host. The built-in web server is bounded and suitable for administration and small local audiences; use bucket / CDN delivery for larger audiences.
+The reverse proxy must preserve the `Host` header. The origin must match the configured URL. To expose HTTP on a trusted LAN instead, use `--host 0.0.0.0 --public-url http://YOUR-LAN-IP:8788`. Web host / port changes are launch options; other settings are in the dashboard. Permit RTMP TCP 1935 for broadcasters and HTTPS TCP 443 for administrators / local-origin viewers. With S3 selected, viewers do not connect to the RTMP host. The built-in web server is bounded and suitable for administration and small local audiences; use bucket / CDN delivery for larger audiences.
 
 Passwords use salted scrypt hashes. Administrator sessions expire, mutation requests require CSRF and origin checks, login attempts are limited, and the dashboard never sends saved cloud secrets back to the browser. Private data is mode 0700 and settings are mode 0600. These permissions protect files at rest through the OS; secrets are not encrypted with a separate key. Stream-key reveal is an explicit authenticated action. Reset the password with the process stopped so existing in-memory sessions end.
 

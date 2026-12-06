@@ -13,8 +13,6 @@ from relay.http import Handler, ROOT, viewer_archive
 from relay.runtime import Relay
 from relay.security import Sessions, hash_password, verify_password
 from tests.helpers import PASSWORD
-from tests.test_r2 import R2_PROFILE
-from unittest.mock import patch
 
 
 class HTTPTransport:
@@ -49,7 +47,6 @@ class HTTPTests(unittest.TestCase):
 
     def tearDown(self):
         self.config.values["s3"]["enabled"] = False
-        self.config.values["r2"]["enabled"] = False
         self.relay.close()
         self.temporary.cleanup()
 
@@ -153,71 +150,13 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/s3/clear-credentials", {})[0], 200)
         self.assertEqual(self.config.values["s3"]["secret_key"], "")
 
-    def test_r2_selection_round_trips_and_export_uses_public_domain(self):
+    def test_retired_delivery_routes_are_unavailable(self):
         self.login()
-        self.config.values["s3"].update(enabled=True, endpoint="https://s3.example.com", bucket="old-bucket", public_base_url="https://old.example.com")
-        code, _, body = self.call("POST", "/api/settings", {"settings": {"r2": R2_PROFILE, "s3": {"enabled": False}}})
-        self.assertEqual(code, 200, body)
-        self.assertTrue(Config(self.temporary.name).values["r2"]["enabled"])
-        self.assertEqual(self.relay.state()["delivery_provider"], "r2")
-        code, _, body = self.call("GET", "/api/settings")
-        self.assertEqual(code, 200)
-        self.assertEqual(json.loads(body)["r2"]["secret_access_key"], "")
-        code, _, body = self.call("GET", "/watch/viewer-config.json")
-        self.assertEqual(code, 200)
-        self.assertEqual(json.loads(body)["source_url"], "https://media.example.com/ubuncast-live/live.m3u8")
-        self.assertNotIn(R2_PROFILE["secret_access_key"].encode(), body)
-        code, _, body = self.call("POST", "/api/settings", {"settings": {
-            "s3": {"enabled": True, "access_key": "", "secret_key": ""}, "r2": {"enabled": False}}})
-        self.assertEqual(code, 200, body)
-        self.assertEqual(self.relay.state()["delivery_provider"], "s3")
-        self.assertEqual(self.config.values["s3"]["secret_key"], "private-secret-key")
-        self.assertEqual(self.config.values["r2"]["secret_access_key"], R2_PROFILE["secret_access_key"])
-        self.assertTrue(self.relay.viewer_config()["source_url"].startswith("https://old.example.com/"))
-
-    def test_r2_connection_test_keeps_the_selected_s3_profile(self):
-        self.login()
-        values = self.config.snapshot()
-        values["r2"].update(R2_PROFILE, enabled=False)
-        values["s3"].update(enabled=True, endpoint="https://s3.example.com", bucket="old-bucket", public_base_url="https://old.example.com")
-        self.config.save(values)
-        with patch("relay.http.S3") as client:
-            code, _, body = self.call("POST", "/api/r2/test", {})
-            self.assertEqual(code, 200, body)
-            self.assertEqual(client.call_args.args[0]["region"], "auto")
-            self.assertFalse(client.call_args.args[0]["public_read"])
-            client.return_value.test.assert_called_once()
-        self.assertFalse(self.config.values["r2"]["enabled"])
-        self.assertTrue(self.config.values["s3"]["enabled"])
-        self.assertTrue(self.relay.viewer_config()["source_url"].startswith("https://old.example.com/"))
-
-    def test_r2_cors_download_is_ready_for_cloudflare_and_replacement_needs_confirmation(self):
-        self.assertEqual(self.call("GET", "/api/r2/cors-template")[0], 401)
-        self.login()
-        code, headers, body = self.call("GET", "/api/r2/cors-template")
-        self.assertEqual(code, 200)
-        rules = json.loads(body)
-        self.assertIsInstance(rules, list)
-        self.assertEqual(rules[0]["AllowedOrigins"], ["https://watch.example.com"])
-        self.assertEqual(rules[0]["AllowedMethods"], ["GET", "HEAD"])
-        self.assertNotIn(b"arn:aws", body)
-        self.assertIn("r2-cors.json", headers["Content-Disposition"])
-        self.config.values["r2"].update(R2_PROFILE, enabled=False)
-        with patch("relay.http.S3") as client:
-            self.assertEqual(self.call("POST", "/api/r2/cors", {})[0], 400)
-            client.return_value.cors.assert_not_called()
-            self.assertEqual(self.call("POST", "/api/r2/cors", {"replace_existing": True})[0], 200)
-            client.return_value.cors.assert_called_once_with("https://watch.example.com")
-
-    def test_r2_keys_can_be_removed_without_removing_s3_keys(self):
-        self.login()
-        self.config.values["r2"].update(R2_PROFILE)
-        code, _, body = self.call("POST", "/api/r2/clear-credentials", {})
-        self.assertEqual(code, 200, body)
-        self.assertEqual(self.config.values["r2"]["secret_access_key"], "")
-        self.assertEqual(self.config.values["r2"]["access_key_id"], "")
-        self.assertFalse(self.config.values["r2"]["enabled"])
-        self.assertEqual(self.config.values["s3"]["secret_key"], "private-secret-key")
+        for path in ("/api/r2/test", "/api/r2/cors", "/api/r2/clear-credentials"):
+            with self.subTest(path=path):
+                self.assertEqual(self.call("POST", path, {})[0], 404)
+        self.assertEqual(self.call("GET", "/api/r2/cors-template")[0], 404)
+        self.assertNotIn("r2", json.loads(self.call("GET", "/api/settings")[2]))
 
 
 class PageSemanticsTests(unittest.TestCase):
