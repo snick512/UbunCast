@@ -58,8 +58,9 @@ def apply_theme(app, appearance):
         QPushButton:disabled {{ color: {p['muted']}; border-color: {p['border']}; }}
         QPushButton#primary {{ background: {p['accent']}; color: {p['button_text']}; font-weight: 700; border: none; }}
         QPushButton#quiet {{ border: none; color: {p['muted']}; background: transparent; }}
-        QPushButton#samplePad {{ padding: 3px; border-radius: 7px; }}
+        QPushButton#samplePad {{ padding: 3px 3px 19px 3px; border-radius: 7px; }}
         QPushButton#samplePad:checked {{ background: {p['accent']}; color: {p['button_text']}; font-weight: 700; }}
+        QToolButton#padStop {{ padding: 0; border-radius: 3px; color: {p['text']}; background: {p['surface']}; }}
         QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QFontComboBox, QPlainTextEdit {{ background: {p['bg']}; border: 1px solid {p['border']}; border-radius: 6px; padding: 7px; selection-background-color: {p['accent']}; selection-color: #11111a; }}
         QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus {{ border-color: {p['accent']}; }}
         QSpinBox:focus, QDoubleSpinBox:focus {{ border-color: {p['accent']}; }}

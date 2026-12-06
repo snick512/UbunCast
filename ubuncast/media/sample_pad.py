@@ -9,11 +9,13 @@ import numpy as np
 
 from ..config import SAMPLE_PAD_COUNT
 from .sources import Decoder, audio_command
+from .video_pad import VideoVoice
 
 
 class SamplePad:
     def __init__(self, source, config, plan):
         self.source, self.config = copy.deepcopy(source), copy.deepcopy(config)
+        self.is_video = source["kind"] == "video_pad"
         self.processing = plan
         self.state, self.primed = "active", False
         self.lock = threading.Lock()
@@ -35,10 +37,20 @@ class SamplePad:
         if type(number) is not int or not 1 <= number <= SAMPLE_PAD_COUNT:
             raise ValueError("Choose a pad from 1 to 10.")
         if not self._pad(number)["path"]:
-            raise ValueError(f"Pad {number} is empty. Load a sound in the source settings.")
+            raise ValueError(f"Pad {number} is empty. Load a file in the source settings.")
         with self.lock:
             if self.stopped.is_set():
-                raise ValueError("This sample pad is no longer active.")
+                raise ValueError("This pad bank is no longer active.")
+            if self.states[number] in {"starting", "playing"}:
+                self.states[number] = "paused"
+                return
+            if self.states[number] == "paused":
+                self.states[number] = "playing"
+                return
+            if self.is_video:
+                for other in self.generations:
+                    if other != number:
+                        self._stop_slot(other)
             self.generations[number] += 1
             # One pending command per slot; repeated keys never build a queue.
             self.pending[number] = (self.generations[number], True)
@@ -46,25 +58,42 @@ class SamplePad:
             self.errors.pop(number, None)
         self.wakeup.set()
 
+    def _stop_slot(self, number):
+        self.generations[number] += 1
+        self.pending[number] = (self.generations[number], False)
+        self.states[number] = "ready" if self._pad(number)["path"] else "empty"
+        self.errors.pop(number, None)
+
+    def stop_pad(self, number):
+        if type(number) is not int or not 1 <= number <= SAMPLE_PAD_COUNT:
+            raise ValueError("Choose a pad from 1 to 10.")
+        with self.lock:
+            self._stop_slot(number)
+        self.wakeup.set()
+
     def stop_all(self):
         with self.lock:
             for number in self.generations:
-                self.generations[number] += 1
-                self.pending[number] = (self.generations[number], False)
-                if self.states[number] != "failed":
-                    self.states[number] = "ready" if self._pad(number)["path"] else "empty"
+                self._stop_slot(number)
         self.wakeup.set()
 
     def pull(self):
         samples = np.zeros((960, 2), dtype="<f4")
         with self.lock:
             for number, (generation, decoder) in self.voices.items():
-                if generation != self.generations[number]:
+                if generation != self.generations[number] or self.states[number] == "paused":
                     continue
                 block = decoder.pull()
                 if block is not None:
                     samples += block
         return samples
+
+    def video_frame(self):
+        with self.lock:
+            for number, (generation, voice) in self.voices.items():
+                if generation == self.generations[number] and isinstance(voice, VideoVoice) and voice.last_frame is not None:
+                    return voice.last_frame, voice.width, voice.height
+        return None
 
     def _current(self, number, generation):
         return not self.stopped.is_set() and generation == self.generations[number]
@@ -85,21 +114,26 @@ class SamplePad:
         try:
             path = Path(self._pad(number)["path"]).expanduser().resolve()
             if not path.is_file():
-                raise ValueError("The sound file is missing. Choose it again in source settings.")
+                raise ValueError("The media file is missing. Choose it again in source settings.")
             source = copy.deepcopy(self.source)
-            source["kind"] = "audio_file"
             source["settings"].update(path=str(path), loop=False)
-            command = audio_command(source, self.config, self.processing)
-            # Keep the last partial 20 ms block, including very short samples.
-            index = command.index("-af") + 1
-            command[index] += ",apad=pad_len=960"
-            decoder = Decoder(command, 960 * 2 * 4, audio=True).start()
+            if self.is_video:
+                decoder = VideoVoice(source, self.config, self.processing)
+            else:
+                source["kind"] = "audio_file"
+                command = audio_command(source, self.config, self.processing, paced=False)
+                # Keep the last partial 20 ms block, including very short sounds.
+                index = command.index("-af") + 1
+                command[index] += ",apad=pad_len=960"
+                decoder = Decoder(command, 960 * 2 * 4, audio=True, buffered=True)
+                decoder.start()
             if decoder.state == "failed":
                 raise ValueError(decoder.error or "The sound could not be started.")
             with self.lock:
                 if self._current(number, generation):
                     self.voices[number] = (generation, decoder)
-                    self.states[number] = "playing"
+                    if self.states[number] != "paused":
+                        self.states[number] = "playing"
                     decoder = None
         except Exception as exc:
             with self.lock:
@@ -114,8 +148,7 @@ class SamplePad:
         retired = []
         with self.lock:
             for number, (generation, decoder) in list(self.voices.items()):
-                with decoder.lock:
-                    done = decoder.state == "failed" or (decoder.state == "ended" and not decoder.frames)
+                done = decoder.state == "failed" or decoder.drained
                 if not done:
                     continue
                 self.voices.pop(number)

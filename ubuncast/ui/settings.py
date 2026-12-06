@@ -134,12 +134,13 @@ class SettingsDialog(CenteredDialog):
         form = f.page(self.shortcut_tabs, "Studio controls", "Shortcuts work while the studio window is focused. Leave a field blank to disable that shortcut.")
         for key, label in (("record", "Toggle recording"), ("rtmp", "Toggle RTMP"), ("icecast", "Toggle Icecast"), ("replay", "Toggle replay buffer"), ("save_replay", "Save replay"), ("mute_all", "Mute all audio")):
             f.add(form, "shortcuts." + key, label)
-        form = f.page(self.shortcut_tabs, "Sample pad", "Optional shortcuts trigger the bank currently shown below Sources in the active scene. Select another sample pad source or use its bank selector to change the target. Leave blank to disable; for example, use Ctrl+1 for Pad 1.")
-        for number in range(1, SAMPLE_PAD_COUNT + 1):
-            f.add(form, f"sample_pad_shortcuts.{number}", f"Trigger pad {number}",
-                  hint="Plays this slot once in the displayed sample pad bank. Repeated presses restart the sound; holding the key does not repeat it. Other slots can play at the same time. Blank disables the shortcut.")
-        f.add(form, "sample_pad_shortcuts.stop_all", "Stop all pads in this bank",
-              hint="Stops all playing or starting sounds in the displayed bank. Other audio sources and sample pad banks continue. Blank disables the shortcut.")
+        for title, section in (("Audio Pad", "sample_pad_shortcuts"), ("Video Pad", "video_pad_shortcuts")):
+            form = f.page(self.shortcut_tabs, title, "Optional shortcuts play / pause the displayed bank of this type in the active scene. Select its source or choose a bank below Sources. Leave blank to disable; for example, use Ctrl+1 for Audio Pad 1 and Alt+1 for Video Pad 1.")
+            for number in range(1, SAMPLE_PAD_COUNT + 1):
+                f.add(form, f"{section}.{number}", f"Play / pause pad {number}",
+                      hint="Play this slot once, pause it, or resume from its saved position. Holding the key does not repeat. Video banks play one clip at a time; audio slots can overlap. Blank disables the shortcut.")
+            f.add(form, section + ".stop_all", "Stop all pads in this bank",
+                  hint="Stops and rewinds this displayed bank. Video Pad also clears its picture. Other banks and sources continue. Blank disables the shortcut.")
 
     def read(self):
         values = self.form.read()
@@ -150,14 +151,14 @@ class SettingsDialog(CenteredDialog):
         if self.password.text():
             values["console"]["password_hash"] = hash_password(self.password.text())
         used = []
-        for text in [*values["shortcuts"].values(), *values["sample_pad_shortcuts"].values()]:
+        for text in [*values["shortcuts"].values(), *values["sample_pad_shortcuts"].values(), *values["video_pad_shortcuts"].values()]:
             if not text:
                 continue
             sequence = QtGui.QKeySequence(text)
             if sequence.isEmpty() or not sequence.toString() or any(
                     sequence.matches(other) != QtGui.QKeySequence.SequenceMatch.NoMatch or
                     other.matches(sequence) != QtGui.QKeySequence.SequenceMatch.NoMatch for other in used):
-                raise ValueError("Choose valid shortcuts that do not duplicate or prefix another studio or sample pad shortcut, or leave the field blank.")
+                raise ValueError("Choose valid shortcuts that do not duplicate or prefix another studio, Audio Pad or Video Pad shortcut, or leave the field blank.")
             used.append(sequence)
         return values
 

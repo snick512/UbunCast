@@ -99,7 +99,8 @@ function render(state){
     let row=document.getElementById(`source-${source.id}`);
     const audio=source.has_audio;
     if(!row){row=document.createElement("div");row.id=`source-${source.id}`;row.dataset.id=source.id;row.className="source";const info=document.createElement("div");info.append(document.createElement("strong"),document.createElement("small"));const button=document.createElement("button");button.onclick=()=>{const src=current.sources.find(s=>s.id===source.id);command(audio?"source.mute":"source.visible",{id:src.id,value:audio?!src.muted:!src.visible});};const meter=document.createElement("div");meter.className="meter";meter.append(document.createElement("div"));row.append(info,button,meter);$("sources").append(row);}
-    setText(row.children[0].children[0],source.name);setText(row.children[0].children[1],source.kind.replaceAll("_"," ")+" · "+(audio?(source.muted?"Muted":"Unmuted"):(source.visible?"Visible":"Hidden")));
+    const sourceKind=({sample_pad:"Audio Pad",video_pad:"Video Pad"})[source.kind]||source.kind.replaceAll("_"," ");
+    setText(row.children[0].children[0],source.name);setText(row.children[0].children[1],sourceKind+" · "+(audio?(source.muted?"Muted":"Unmuted"):(source.visible?"Visible":"Hidden")));
     const action=audio?(source.muted?"Unmute":"Mute"):(source.visible?"Hide":"Show");
     setText(row.children[1],action);row.children[1].setAttribute("aria-label",`${action} ${source.name}`);row.children[1].removeAttribute("aria-pressed");row.classList.toggle("muted",audio && source.muted);
     row.setAttribute("role","group");row.setAttribute("aria-label",source.name);

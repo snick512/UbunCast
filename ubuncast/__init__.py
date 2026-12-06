@@ -1,3 +1,3 @@
 """UbunCast desktop broadcast studio."""
 
-__version__ = "0.0.1.2-alpha"
+__version__ = "0.0.1.3-alpha"

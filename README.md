@@ -8,7 +8,7 @@ UbunCast is a Linux desktop studio focused on producing **audio casts**: interne
 
 Add the optional **UbunCast Relay** when you want an audio-only broadcast or a cast with a visual presentation to play on your own website.
 
-**UbunCast Desktop 0.0.1.2-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+**UbunCast Desktop 0.0.1.3-alpha** · Linux · MIT · © 2026 Tyeme Clifford
 
 ![UbunCast desktop studio with synthetic demo sources](docs/studio.png)
 
@@ -30,11 +30,13 @@ Bring in microphones, desktop audio, music, and video soundtracks. Use live fade
 
 Audio capture and source processing are shared across outputs, so adding a destination does not open a second microphone or add another voice-isolation pass.
 
-### Cue jingles and sound effects from a sample pad
+### Cue sounds and presentation clips from Audio Pad and Video Pad
 
-Add a **Sample pad** source and assign up to **10 WAV, FLAC, or MP3 sounds**. Square pad buttons appear below the Sources list in a resizable split. Click a pad to play it once, click again to restart it, or overlap different pads. **Stop all** ends the sounds in that bank.
+Add an **Audio Pad** source for up to **10 WAV, FLAC, or MP3 sounds**, or a **Video Pad** for up to **10 video clips**. Their square buttons stack below Sources, with Video Pad above Audio Pad when both are loaded. Click to play, click again to pause, and click again to resume. Every tile has a small **■ Stop** button to stop and rewind it; **Stop all** resets the displayed bank.
 
-The bank has its own mixer fader, mute, and Program / Radio / Monitor routes. Use **Studio settings → Shortcuts → Sample pad** for optional pad triggers and a stop shortcut; those assignments have their own section and start disabled. If the scene has several banks, the displayed bank receives the shortcuts.
+Audio sounds can overlap. Each Video Pad bank plays one clip at a time, replacing its picture and soundtrack together when you choose another clip. Videos play once; pausing holds the frame, and stopping or finishing clears that video layer to reveal the scene underneath. Bank faders, mute, and Program / Radio / Monitor routes control their audio.
+
+Use **Studio settings → Shortcuts → Audio Pad** or **Video Pad** for optional play / pause keys and a bank stop shortcut. Each has its own section and starts disabled. Existing Sample Pad assignments and shortcuts are retained as Audio Pad.
 
 ### Reach more listeners at once
 
@@ -259,7 +261,8 @@ Implementation references: [FFmpeg audio filters](https://ffmpeg.org/ffmpeg-filt
 | Screen / window share | Qt desktop picker using the system portal on Wayland, or FFmpeg X11 region capture |
 | Video file | Looping or one-shot video, optional soundtrack, independent audio routes |
 | Audio file | Looping or one-shot audio, with routes and processing |
-| Sample pad | Up to ten WAV / FLAC / MP3 sounds, triggered on demand, with bank gain, mute and audio routes |
+| Audio Pad | Up to ten WAV / FLAC / MP3 sounds; play / pause / resume, individual stops, bank gain, mute and audio routes |
+| Video Pad | Up to ten video clips; one-shot picture / soundtrack playback, pause / resume, stop / clear, position and opacity |
 | Image / text / color | Position, bounds and opacity; text has its own font, size and color |
 | Test pattern / tone | Synthetic inputs for checking the complete signal chain |
 
@@ -287,17 +290,20 @@ For example, send your microphone to both program and radio, while keeping a vid
 
 Meters show sample peak and RMS in **dBFS**, with green / yellow / red ranges and a peak hold marker. These are real signal measurements, not animations. Headphone monitoring uses ffplay and has software latency; hardware direct monitoring is preferable when you need immediate voice feedback. Use headphones to prevent feedback.
 
-### Sample pad setup and playback
+### Audio Pad and Video Pad setup
 
-1. Select **Add source → Sample pad** and give the bank a name.
-2. In **Samples**, choose up to ten WAV, FLAC, or MP3 files and optional button labels. Blank labels use filenames; clear a file field to empty that slot. Files stay in their original location.
-3. Configure **Audio routes** and save. The Sources column splits vertically, with the bank's square buttons below the source list. Drag its divider to resize; the grid adapts to the available width and scrolls when needed. **Edit sounds** reopens the displayed bank's settings.
-4. Click a loaded pad to play its sound once. Another click restarts that slot; other slots keep playing. **Stop all** stops the displayed bank. Empty slots are disabled.
-5. For keyboard triggers, open **Studio settings → Shortcuts → Sample pad**. Set individual triggers, for example `Ctrl+1`, and an optional bank stop shortcut. Blank entries disable shortcuts. Studio controls have their own subsection; duplicate and prefix conflicts across both sections are rejected.
+1. Select **Add source → Audio Pad** or **Video Pad** and name the bank.
+2. In **Sounds** or **Clips**, choose up to ten files and optional button labels. Audio Pad accepts WAV, FLAC and MP3. Video Pad accepts MP4, M4V, MKV, MOV, WebM, AVI, MPEG / MPG and TS, subject to FFmpeg's codec support. Blank labels use filenames; clear a file field to empty that slot. Files stay in their original location.
+3. Configure **Audio routes**. Video Pad also offers **Include soundtrack** and **Position** settings. New Video Pad sources start at the front of the scene; use source ordering, position, visibility and opacity to arrange the presentation.
+4. Save. Controls appear below Sources, with Video Pad above Audio Pad when both exist. Drag the Sources divider to resize the area; the grid adapts to its width and the bank stack scrolls on smaller windows. **Edit sounds** / **Edit clips** reopens the displayed bank's settings.
+5. Click a tile to play once, click again to pause, and click again to resume from the same position. The tile's small **■** button stops and rewinds that slot. **Stop all** resets the displayed bank. Empty slots are disabled.
+6. For keyboard control, open **Studio settings → Shortcuts → Audio Pad** or **Video Pad**. For example, assign `Ctrl+1` to audio slot 1 and `Alt+1` to video slot 1. Optional keys perform the same play / pause / resume action. Each type has a bank stop shortcut. Blank entries disable keys; duplicates and prefix conflicts across all shortcut sections are rejected.
 
-Selecting a sample pad source or choosing its bank below Sources changes the shortcut target. Shortcuts act while the main studio window is active; holding a key does not repeatedly retrigger a sound. Switching to a scene without pads hides the panel. Leaving a scene, removing a bank, or editing its sound / processing configuration stops that bank; returning to it does not start playback automatically.
+Audio slots can overlap. Each Video Pad bank has one current clip: choosing a different slot stops the previous clip and switches both video and soundtrack. Pause holds the current frame and silences that clip's audio; resume continues both. Stop and natural completion remove the Video Pad picture so other scene sources or the canvas background become visible. A later Play begins at the start. To send video, turn off the relevant output's audio-only switch.
 
-Samples decode on demand with bounded audio buffers, rather than loading entire files into memory or playing as soon as a scene opens. Allow for FFmpeg startup and audio buffering. One voice per slot keeps concurrent playback limited to ten sounds per bank. Optional source processing applies to each playing sound; the source fader, mute and route switches control the combined bank. Its shared mix reaches RTMP, Icecast, recordings, replay and headphones according to those routes. Use the master meter to leave headroom when overlapping sounds.
+Selecting a pad source or choosing its bank below Sources changes that type's shortcut target. Shortcuts act in the main studio window; holding a key does not repeatedly trigger a pad. Leaving a scene, removing a bank, or editing its media / processing configuration stops it. Returning does not start it automatically. Existing audio-bank names, files and shortcut assignments remain saved through the Sample Pad rename.
+
+Media decodes on demand into bounded buffers. Paused decoders retain their buffered position instead of skipping ahead; no full-file memory cache is required. Allow for FFmpeg startup and buffering. Video and soundtrack advance on the shared mixer clock, including hidden or silent video clips. Optional source processing applies to each sound / soundtrack; source faders, mute and routes control the bank mix sent to streams, recordings, replay and headphones. Video composition and encoding remain CPU based. Leave headroom when overlapping audio.
 
 </details>
 
@@ -401,7 +407,7 @@ Modules can be disabled individually in the administrator dashboard. The mobile 
 
 Shortcuts are editable in **Studio settings → Shortcuts** and apply while the studio window is focused.
 
-The separate **Sample pad** subsection provides ten optional slot triggers plus **Stop all pads in this bank**. All start blank. They control the bank displayed below Sources in the active scene; the current studio shortcuts remain under **Studio controls**.
+Separate **Audio Pad** and **Video Pad** subsections each provide ten optional play / pause triggers plus **Stop all pads in this bank**. All new assignments start blank; existing Audio Pad keys are preserved. They control the displayed bank of that type below Sources. Studio shortcuts remain under **Studio controls**.
 
 </details>
 

@@ -8,23 +8,26 @@ from .accessibility import identify
 
 
 class SamplePadPanel(W.QWidget):
-    def __init__(self, command, configure, parent=None):
+    def __init__(self, command, configure, parent=None, *, kind="sample_pad"):
         super().__init__(parent)
         self.command, self.configure = command, configure
+        self.kind, self.pad_name = kind, "Video Pad" if kind == "video_pad" else "Audio Pad"
         self.sources, self.shortcuts, self.runtime = {}, {}, {}
         self.columns = 0
-        identify(self, "Sample pad controls", "Square sound buttons for the displayed bank, below the Sources list.")
+        identify(self, self.pad_name + " controls", "Play, pause, resume, and stop individual slots in the displayed bank.")
         layout = W.QVBoxLayout(self)
         layout.setContentsMargins(0, 6, 0, 0)
-        self.title = W.QLabel("SAMPLE PAD")
+        header = W.QHBoxLayout()
+        self.title = W.QLabel(self.pad_name.upper())
         self.title.setObjectName("eyebrow")
-        layout.addWidget(self.title)
+        header.addWidget(self.title)
         self.selector = W.QComboBox()
         self.selector.setSizeAdjustPolicy(W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.selector.setMinimumContentsLength(12)
-        identify(self.selector, "Displayed sample pad bank", "Pad buttons and their keyboard shortcuts trigger this bank. Only banks in the active scene are listed.")
+        self.selector.setMinimumContentsLength(6)
+        identify(self.selector, "Displayed " + self.pad_name + " bank", "Buttons and this pad type's shortcuts control this bank in the active scene.")
         self.selector.currentIndexChanged.connect(lambda *_: self.render())
-        layout.addWidget(self.selector)
+        header.addWidget(self.selector, 1)
+        layout.addLayout(header)
         self.scroll = W.QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -33,23 +36,31 @@ class SamplePadPanel(W.QWidget):
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setSpacing(6)
         self.grid.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        self.buttons = []
+        self.buttons, self.stop_buttons, self.cells = [], [], []
         for number in range(1, SAMPLE_PAD_COUNT + 1):
-            button = W.QPushButton(str(number))
+            cell = W.QWidget()
+            button = W.QPushButton(str(number), cell)
             button.setObjectName("samplePad")
             button.setCheckable(True)
             button.setAutoRepeat(False)
             button.clicked.connect(lambda checked=False, slot=number: self.trigger(slot))
             self.buttons.append(button)
+            stop = W.QToolButton(cell)
+            stop.setObjectName("padStop")
+            stop.setText("■")
+            stop.setAutoRepeat(False)
+            stop.clicked.connect(lambda checked=False, slot=number: self.stop_pad(slot))
+            self.stop_buttons.append(stop)
+            self.cells.append(cell)
         self.scroll.setWidget(content)
         self.scroll.viewport().installEventFilter(self)
         layout.addWidget(self.scroll, 1)
         row = W.QHBoxLayout()
-        self.edit = W.QPushButton("Edit sounds")
-        identify(self.edit, "Edit displayed sample pad sounds", "Opens this source's ten sound slots, audio routes and processing settings.")
+        self.edit = W.QPushButton("Edit clips" if kind == "video_pad" else "Edit sounds")
+        identify(self.edit, "Edit displayed " + self.pad_name, "Opens the media assignments, routes and source settings.")
         self.edit.clicked.connect(lambda: self.configure(self.selector.currentData()))
         self.stop = W.QPushButton("Stop all")
-        identify(self.stop, "Stop all sounds in displayed sample pad bank", "Stops this bank immediately in the mix. Other sources continue.")
+        identify(self.stop, "Stop all in displayed " + self.pad_name + " bank", "Stops and rewinds this bank, clearing its video layer when present. Other sources continue.")
         self.stop.clicked.connect(self.stop_all)
         row.addWidget(self.edit)
         row.addWidget(self.stop)
@@ -59,15 +70,10 @@ class SamplePadPanel(W.QWidget):
         self.hint.setWordWrap(True)
         self.hint.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.hint)
-        self.setMinimumHeight(200)
+        self.hint.hide()
+        self.setSizePolicy(W.QSizePolicy.Policy.Expanding, W.QSizePolicy.Policy.Maximum)
         self.hide()
         self.arrange()
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        compact = self.height() < 260
-        self.title.setVisible(not compact)
-        self.hint.setVisible(not compact)
 
     def eventFilter(self, watched, event):
         if watched is self.scroll.viewport() and event.type() == QtCore.QEvent.Type.Resize:
@@ -81,17 +87,21 @@ class SamplePadPanel(W.QWidget):
         if columns != self.columns:
             while self.grid.count():
                 self.grid.takeAt(0)
-            for index, button in enumerate(self.buttons):
-                self.grid.addWidget(button, index // columns, index % columns)
+            for index, cell in enumerate(self.cells):
+                self.grid.addWidget(cell, index // columns, index % columns)
             self.columns = columns
         side = max(minimum, min(112, (width - 6 * (columns - 1)) // columns))
-        for button in self.buttons:
+        for cell, button, stop in zip(self.cells, self.buttons, self.stop_buttons):
+            cell.setFixedSize(side, side)
             button.setFixedSize(side, side)
+            stop.setGeometry(side - 26, side - 24, 24, 22)
+        rows = (SAMPLE_PAD_COUNT + columns - 1) // columns
+        self.scroll.setFixedHeight(rows * side + (rows - 1) * 6 + 2)
         self.render()
 
     def update_sources(self, definitions):
         selected = self.selector.currentData()
-        self.sources = {source["id"]: source for source in definitions if source["kind"] == "sample_pad"}
+        self.sources = {source["id"]: source for source in definitions if source["kind"] == self.kind}
         self.selector.blockSignals(True)
         self.selector.clear()
         for identifier, source in self.sources.items():
@@ -126,20 +136,26 @@ class SamplePadPanel(W.QWidget):
             phase = status["state"]
             shortcut = self.shortcuts.get(str(number), "")
             text = self.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, max(24, button.width() - 12))
-            button.setText(f"{number}\n{text}")
+            action = "Pause" if phase in {"starting", "playing"} else "Resume" if phase == "paused" else "Play"
+            icon = "Ⅱ" if action == "Pause" else "▶"
+            button.setText(f"{number}  {icon}\n{text.replace('&', '&&')}")
             button.setChecked(phase in {"starting", "playing"})
             button.setEnabled(bool(pad["path"]) and number in statuses)
             detail = f"Pad {number}: {name}. {phase.capitalize()}. "
             detail += (f"Shortcut: {shortcut}. " if shortcut else "")
-            detail += status["error"] or "Click to play once or restart. Different pads can overlap."
-            identify(button, f"Pad {number}: {name}, {phase}", detail)
+            detail += status["error"] or "Click to play, pause, or resume. Use the small Stop button to rewind and clear this slot."
+            identify(button, f"{action} {self.pad_name} {number}: {name}, {phase}", detail)
             button.setToolTip(detail)
+            stop = self.stop_buttons[number - 1]
+            identify(stop, f"Stop {self.pad_name} {number}: {name}", "Stop and rewind this slot. Video Pad also clears its picture from the stream.")
+            stop.setToolTip(f"Stop and rewind pad {number}" + ("; clear video" if self.kind == "video_pad" else ""))
+            stop.setEnabled(bool(pad["path"]) and number in statuses)
             loaded += bool(pad["path"])
         self.edit.setEnabled(bool(source))
         self.stop.setEnabled(bool(source))
         self.hint.setText(("Muted in mixer. " if source and source["muted"] else "") +
-                          f"{loaded}/10 sounds · Click to play or restart. Shortcuts in Studio settings.")
-        self.hint.setToolTip("Optional triggers: Studio settings → Shortcuts → Sample pad. Drag the divider above this panel to resize it.")
+                          f"{loaded}/10 loaded · Click to play / pause. ■ stops and rewinds.")
+        self.hint.setToolTip("Optional shortcuts: Studio settings → Shortcuts → " + self.pad_name)
 
     def trigger(self, number):
         source = self.sources.get(self.selector.currentData())
@@ -150,3 +166,8 @@ class SamplePadPanel(W.QWidget):
         identifier = self.selector.currentData()
         if identifier:
             self.command("sample.stop_all", {"id": identifier})
+
+    def stop_pad(self, number):
+        identifier = self.selector.currentData()
+        if identifier:
+            self.command("sample.stop", {"id": identifier, "number": number})

@@ -9,7 +9,7 @@ import queue
 import threading
 import time
 
-from .config import AUDIO_KINDS, has_audio, validate, NETWORK_OUTPUTS, destination_ready
+from .config import AUDIO_KINDS, PAD_KINDS, has_audio, validate, NETWORK_OUTPUTS, destination_ready
 from .security import redact
 
 
@@ -136,19 +136,22 @@ class Controller:
             self.apply_settings(values)
         elif action == "replay.save":
             self.engine.save_replay()
-        elif action in {"sample.trigger", "sample.stop_all"}:
+        elif action in {"sample.trigger", "sample.stop", "sample.stop_all"}:
             identifier = args.get("id")
             if not isinstance(identifier, str):
-                raise ValueError("Choose a sample pad in the active scene.")
+                raise ValueError("Choose a pad bank in the active scene.")
             source = self.store.source(identifier)
-            if source["scene_id"] != self.scene_id or source["kind"] != "sample_pad":
-                raise ValueError("Choose a sample pad in the active scene.")
+            if source["scene_id"] != self.scene_id or source["kind"] not in PAD_KINDS:
+                raise ValueError("Choose a pad bank in the active scene.")
             number = args.get("number")
-            if action == "sample.trigger" and (type(number) is not int or not 1 <= number <= 10):
+            if action != "sample.stop_all" and (type(number) is not int or not 1 <= number <= 10):
                 raise ValueError("Choose a pad from 1 to 10.")
-            self.engine.sample_command(identifier, number if action == "sample.trigger" else None)
+            if action == "sample.stop":
+                self.engine.sample_command(identifier, number, stop=True)
+            else:
+                self.engine.sample_command(identifier, number if action == "sample.trigger" else None)
             if action == "sample.trigger":
-                self.count("sample_pad_trigger")
+                self.count(source["kind"] + "_trigger")
         elif action in {"source.mute", "source.gain", "source.visible"}:
             source = self.store.source(args.get("id", ""))
             if source["scene_id"] != self.scene_id:

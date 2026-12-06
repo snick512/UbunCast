@@ -8,7 +8,8 @@
 | `storage.py` | SQLite / optional MySQL repositories, studio and usage tables, migration |
 | `controller.py` | Shared commands, persistence, remote command queue, public state snapshots |
 | `media/sources.py` | Bounded FFmpeg capture / decoder readers |
-| `media/sample_pad.py` | Ten triggered file voices, coalesced commands, bank mixing and decoder cleanup |
+| `media/sample_pad.py` | Audio Pad / Video Pad state, bounded commands, pause / stop, bank mixing and voice cleanup |
+| `media/video_pad.py` | Coordinated one-shot video / soundtrack decoding and retained presentation frames |
 | `media/dsp.py` | Radio filter graph, live mix gain, measurement, master safety ceiling |
 | `media/isolation.py` | Cached FFmpeg / model checks, CPU speech suppression, explicit FFT fallback |
 | `media/production.py` | Cancellable two-pass completed-file mastering, safe new copies and CPU benchmark |
@@ -20,7 +21,7 @@
 | `ui/` | Desktop administrator dashboard and configuration dialogs |
 | `ui/accessibility.py` | Native control labels, readable messages and stable table updates |
 | `ui/destinations.py` | Separate RTMP / Icecast destination selections and per-server controls |
-| `ui/sample_pad.py` | Responsive native pad buttons, displayed bank selection and playback state |
+| `ui/sample_pad.py` | Responsive Audio Pad / Video Pad tiles, individual Stop controls and bank selection |
 
 ## Signal path
 
@@ -34,9 +35,11 @@ The compositor runs at the configured frame rate on a worker thread. It paints Q
 
 No network encoder owns the microphone or camera. Starting or stopping a destination does not reconstruct the capture graph. Source capture / processing changes reconcile only affected decoders. File soundtracks use a companion audio decoder tied to the visual source's controls. Changing scenes changes the source set; the program clocks and outputs keep running.
 
-Sample pads implement the same audio-source pull / stop interface. Their ten slot assignments and labels live in the source settings JSON within the studio SQL repository. No sample plays until triggered. Each bank owns a command worker with at most one pending request per slot and one active file decoder per slot. A generation counter immediately excludes stopped / replaced voices from the mix and prevents stale starts from surviving a rapid retrigger or stop. The worker opens local files, uses the existing processing chain without looping, pads the final short block, and reaps completed / failed voices. Only bounded PCM queues sit in memory; files decode on demand. The bank sums its voices on the 20 ms clock, before the existing source fader, mute, route switches and master ceiling. Source reconciliation stops banks on edits / removal / scene changes; worker shutdown closes its remaining voices.
+Audio Pad retains the `sample_pad` storage kind and shortcut keys so old assignments need no SQL migration. Video Pad uses `video_pad`. Both store ten slot paths / labels in the source settings JSON within the studio SQL repository and start idle. Each bank owns a coalescing command worker; generation counters immediately exclude stopped / replaced voices and cancel stale starts. A repeated trigger pauses or resumes its voice without opening a new decoder. Individual and bank-wide Stop invalidate playback and rewind by closing the voice. Source reconciliation closes voices on media / processing edits, removal, scene changes and shutdown.
 
-The Sources column contains a vertical splitter whose lower sample-pad panel is visible only when banks exist in the active scene. Buttons persist across state polls; selecting a sample pad source or using the panel selector changes the target. Studio and sample-pad keyboard shortcuts have separate settings sections, share conflict validation, and apply only in the main studio window. Sample triggers have auto-repeat disabled. Dedicated controller commands validate the active source and slot before reaching the engine; runtime snapshots contain slot states and errors, not file assignments. Optional trigger counts use the existing aggregate usage database.
+Pad decoders run without file read pacing and block at bounded PCM / picture buffers instead of dropping data. Pausing consumption freezes file position; backpressure bounds read-ahead. During shutdown a stopped buffered reader drains FFmpeg's final writes so SIGTERM cannot get stuck on a full pipe. Audio Pad sums independent sound voices on the 20 ms mixer clock. Video Pad allows one clip per bank, probes its stream types, and coordinates picture / optional soundtrack consumption on that same clock. The compositor only reads the retained frame. Hidden and silent video still advances; pause holds its image, and Stop / EOF clears it. Gain, mute, routes and the master ceiling apply through the existing shared buses. Capture adapters retain their original paced / latest-frame behavior.
+
+The Sources splitter has a scrolling lower bank stack, with Video Pad above Audio Pad. Tile widgets and their native Play / Pause and Stop controls persist across polls. Each type has its own displayed-bank selector and shortcut section; original Audio Pad keys are retained. Studio / Audio Pad / Video Pad shortcuts share collision checks and disable pad auto-repeat. Controller commands validate active-scene sources and slot numbers; state snapshots include slot states / errors, not media assignments. Aggregate pad actions use the existing usage database.
 
 Queues and decoder frame stores are bounded. Latest-frame video capture is retained, source audio buffering is limited, and headphone queues may drop delayed monitor blocks. Encoder queues instead fail the overloaded output to avoid silently dropping frames and changing the encoded A/V timeline. Video and audio retain their nominal frame / sample clocks; the UI reports missed deadlines and missing input blocks.
 

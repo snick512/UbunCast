@@ -15,7 +15,7 @@ import uuid
 
 import numpy as np
 
-from ..config import AUDIO_KINDS, has_audio, output_kind
+from ..config import AUDIO_KINDS, PAD_KINDS, has_audio, output_kind
 from ..qt import Qt, QtCore, QtGui
 from ..storage import now
 from .dsp import amplitude, ceiling, levels
@@ -80,8 +80,9 @@ class Engine:
     def _fingerprint(source, config):
         # Faders, routes, visibility, labels, position and opacity never reopen devices.
         s = source["settings"]
-        if source["kind"] == "sample_pad":
-            return json.dumps(["sample_pad", s["pads"], s["processing"], config["encoder"]["ffmpeg"]], sort_keys=True)
+        if source["kind"] in PAD_KINDS:
+            visual = [s["width"], s["height"], s["media_audio"], config["video"], config["encoder"]["ffprobe"]] if source["kind"] == "video_pad" else None
+            return json.dumps([source["kind"], s["pads"], s["processing"], config["encoder"]["ffmpeg"], visual], sort_keys=True)
         keys = ("device", "backend", "path", "loop", "processing", "frequency") if source["kind"] in AUDIO_KINDS else (
             "device", "path", "loop", "capture_width", "capture_height", "capture_fps", "capture_x", "capture_y", "display", "screen_backend", "width", "height")
         return json.dumps([source["kind"], {k: s.get(k) for k in keys}, config["video"]], sort_keys=True)
@@ -114,7 +115,7 @@ class Engine:
             if present:
                 continue
             try:
-                if kind == "sample_pad":
+                if kind in PAD_KINDS:
                     plan = isolation_plan(s["processing"], config["encoder"]["ffmpeg"])
                     decoder = SamplePad(source, config, plan)
                 elif kind in AUDIO_KINDS:
@@ -155,15 +156,17 @@ class Engine:
                     self.sources[index] = copy.deepcopy(source)
                     break
 
-    def sample_command(self, identifier, number=None):
+    def sample_command(self, identifier, number=None, *, stop=False):
         with self.lock:
-            source = next((s for s in self.sources if s["id"] == identifier and s["kind"] == "sample_pad"), None)
+            source = next((s for s in self.sources if s["id"] == identifier and s["kind"] in PAD_KINDS), None)
             decoder = self.decoders.get(identifier)
             if source is None:
-                raise ValueError("Choose a sample pad in the active scene.")
+                raise ValueError("Choose an Audio Pad or Video Pad in the active scene.")
             if not isinstance(decoder, SamplePad) or decoder.fingerprint != self._fingerprint(source, self.config):
-                raise ValueError("The sample pad is preparing. Try again in a moment.")
-            if number is None:
+                raise ValueError("The pad bank is preparing. Try again in a moment.")
+            if stop:
+                decoder.stop_pad(number)
+            elif number is None:
                 decoder.stop_all()
             else:
                 decoder.trigger(number)
@@ -171,7 +174,7 @@ class Engine:
     def sample_status(self):
         with self.lock:
             return {source["id"]: self.decoders[source["id"]].status()
-                    for source in self.sources if source["kind"] == "sample_pad"
+                    for source in self.sources if source["kind"] in PAD_KINDS
                     and isinstance(self.decoders.get(source["id"]), SamplePad)}
 
     def set_portal_frame(self, identifier, image):
@@ -188,10 +191,12 @@ class Engine:
             buses = {key: np.zeros((960, 2), dtype="<f4") for key in ("program", "radio", "monitor")}
             measured = {}
             for source in sources:
+                decoder = decoders.get(source["id"] + (":audio" if source["kind"] == "video_file" else ""))
+                # Video Pad pictures also advance on this clock without a soundtrack.
+                video_samples = decoder.pull() if source["kind"] == "video_pad" and decoder else None
                 if not has_audio(source):
                     continue
-                decoder = decoders.get(source["id"] + (":audio" if source["kind"] == "video_file" else ""))
-                samples = decoder.pull() if decoder else None
+                samples = video_samples if source["kind"] == "video_pad" else decoder.pull() if decoder else None
                 if samples is None:
                     samples = np.zeros((960, 2), dtype="<f4")
                     if decoder and decoder.state == "active" and decoder.primed:
@@ -251,7 +256,12 @@ class Engine:
                     painter.drawText(rect, flags, s["text"])
                 else:
                     image = images.get(identifier) if kind == "image" else portals.get(identifier)
-                    if identifier in decoders:
+                    if kind == "video_pad" and identifier in decoders:
+                        picture = decoders[identifier].video_frame()
+                        if picture:
+                            data, width, height = picture
+                            image = QtGui.QImage(data, width, height, width * 3, QtGui.QImage.Format.Format_RGB888)
+                    elif identifier in decoders:
                         decoder = decoders[identifier]
                         data = decoder.pull()
                         if data is not None:

@@ -1,6 +1,6 @@
 import copy
 
-from ..config import AUDIO_KINDS, PRESETS, SAMPLE_PAD_COUNT, source_defaults, validate_source
+from ..config import AUDIO_KINDS, PAD_KINDS, PRESETS, SAMPLE_PAD_COUNT, VIDEO_PAD_FORMATS, source_defaults, validate_source
 from ..devices import audio_devices, camera_devices
 from ..qt import QtWidgets as W
 from .forms import CenteredDialog, Form
@@ -9,7 +9,7 @@ from .accessibility import identify, label_tabs, Message
 
 KINDS = [("USB / system microphone", "microphone"), ("Desktop audio", "desktop_audio"),
          ("Camera", "camera"), ("Screen / window share", "screen"),
-         ("Video file", "video_file"), ("Audio file", "audio_file"), ("Sample pad", "sample_pad"), ("Image", "image"),
+         ("Video file", "video_file"), ("Audio file", "audio_file"), ("Audio Pad", "sample_pad"), ("Video Pad", "video_pad"), ("Image", "image"),
          ("Text", "text"), ("Color layer", "color"), ("Test pattern", "test_pattern"), ("Test tone", "tone")]
 
 
@@ -70,16 +70,18 @@ class SourceDialog(CenteredDialog):
             if kind == "desktop_audio":
                 settings["device"] = "@DEFAULT_MONITOR@"
         self.form = f = Form({"settings": settings})
-        description = ("Assign up to 10 WAV, FLAC or MP3 sounds. Empty slots are allowed. Click a pad below Sources to play it once; click again to restart. Different pads can overlap. Editing this bank stops its sounds."
+        description = ("Assign up to 10 videos. Click to play, pause, or resume. Each clip plays once. Starting a different clip replaces this bank's picture and soundtrack. A tile's Stop button rewinds it and clears its video layer."
+                       if kind == "video_pad" else "Assign up to 10 WAV, FLAC or MP3 sounds. Click to play, pause, or resume. Each sound plays once; different sounds can overlap. A tile's Stop button rewinds it."
                        if kind == "sample_pad" else "Changes to capture or processing restart only this source. Live mute and faders are on the main dashboard.")
-        form = f.page(self.tabs, "Samples" if kind == "sample_pad" else "Source", description)
-        if kind == "sample_pad":
+        form = f.page(self.tabs, "Clips" if kind == "video_pad" else "Sounds" if kind == "sample_pad" else "Source", description)
+        if kind in PAD_KINDS:
+            formats = " ".join("*" + suffix for suffix in sorted(VIDEO_PAD_FORMATS))
             for number in range(1, SAMPLE_PAD_COUNT + 1):
                 f.add(form, f"settings.pads.{number}.label", f"Pad {number} label",
-                      hint="Optional button name. Leave blank to use the sound's filename. This does not rename the file.")
-                f.add(form, f"settings.pads.{number}.path", f"Pad {number} sound", "file",
-                      name_filter="Audio samples (*.wav *.flac *.mp3 *.WAV *.FLAC *.MP3)",
-                      hint="Choose a WAV, FLAC or MP3 file. Clear this field to empty the slot. Files stay in their original location; keep them available while using the pad.")
+                      hint="Optional button name. Leave blank to use the media filename. This does not rename the file.")
+                f.add(form, f"settings.pads.{number}.path", f"Pad {number} video" if kind == "video_pad" else f"Pad {number} sound", "file",
+                      name_filter=f"Videos ({formats} {formats.upper()})" if kind == "video_pad" else "Audio samples (*.wav *.flac *.mp3 *.WAV *.FLAC *.MP3)",
+                      hint="Choose a supported local media file. Clear this field to empty the slot. Files stay in their original location; keep them available while using the pad.")
         if kind in {"microphone", "desktop_audio", "camera"}:
             picker = W.QComboBox()
             identify(picker, "Detected capture devices")
@@ -103,7 +105,7 @@ class SourceDialog(CenteredDialog):
             f.add(form, "settings.path", "Media file", "file")
         if kind in {"video_file", "audio_file"}:
             f.add(form, "settings.loop", "Loop playback", "bool")
-        if kind == "video_file":
+        if kind in {"video_file", "video_pad"}:
             f.add(form, "settings.media_audio", "Include soundtrack", "bool")
         if kind == "screen":
             f.add(form, "settings.screen_backend", "Screen capture", "combo", choices=[("Desktop picker / PipeWire portal", "portal"), ("X11 region", "x11")])
@@ -131,7 +133,7 @@ class SourceDialog(CenteredDialog):
             for key, label, low, high in (("x", "X", -7680, 7680), ("y", "Y", -7680, 7680), ("width", "Width", 2, 7680), ("height", "Height", 2, 7680)):
                 f.add(form, "settings." + key, label, "int", low, high, suffix=" px")
             f.add(form, "settings.opacity", "Opacity", "float", 0, 1)
-        if kind in AUDIO_KINDS | {"video_file"}:
+        if kind in AUDIO_KINDS | {"video_file", "video_pad"}:
             form = f.page(self.tabs, "Audio routes", "Program feeds RTMP, recording and replay. Radio feeds Icecast independently. Monitoring plays through the system's default output when headphone monitoring is enabled.")
             for field, label in (("program", "Send to program"), ("radio", "Send to radio / Icecast"), ("monitor", "Send to headphone monitor")):
                 f.add(form, "settings." + field, label, "bool")
@@ -230,11 +232,11 @@ class SourceDialog(CenteredDialog):
                 from pathlib import Path
                 if not Path(settings["path"]).is_file():
                     raise ValueError("Choose an existing media file.")
-            if kind == "sample_pad":
+            if kind in PAD_KINDS:
                 from pathlib import Path
                 for number, pad in settings["pads"].items():
                     if pad["path"] and not Path(pad["path"]).expanduser().is_file():
-                        raise ValueError(f"Pad {number}: choose an existing WAV, FLAC or MP3 file, or clear the slot.")
+                        raise ValueError(f"Pad {number}: choose an existing media file, or clear the slot.")
             source = copy.deepcopy(self.source) if self.source else {"scene_id": self.scene_id, "gain_db": 0, "muted": False, "visible": True}
             source.update(name=name, kind=kind, settings=settings)
             self.result_source = source

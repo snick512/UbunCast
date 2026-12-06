@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.1.3-alpha — 2026-12-06
+
+- Renamed Sample Pad to Audio Pad throughout source selection, native controls, shortcuts, remote source labels and usage display. Retained saved audio banks, files, labels and shortcut keys under their compatible storage names.
+- Added Video Pad with ten local video slots, optional soundtracks and the existing visual layer position / opacity / visibility controls. Each bank plays one clip once; choosing another clip replaces the picture and audio together. Silent clips and disabled soundtracks are supported.
+- Changed both pad types to Play / Pause / Resume. Added a small accessible Stop button on every square tile to stop and rewind that slot, alongside bank-wide Stop all. Pause holds a video frame and silences its soundtrack; Stop and natural completion clear the video layer.
+- Replaced dropping / wall-clock-paced file buffers with bounded, blocking pad buffers so paused media resumes from its retained position. Video pictures and soundtracks advance together on the shared mixer clock, even while the picture is hidden. Buffered decoders drain during shutdown to avoid paused-pipe cleanup delays.
+- Stacked Video Pad above Audio Pad in the resizable Sources area, with responsive grids, independent bank selectors and scrolling when needed. Newly added Video Pad sources start at the front of the scene.
+- Added a dedicated Video Pad shortcut section alongside Audio Pad and Studio controls, with shared collision checks and held-key repeat suppression. Added recording / local FLV / replay picture checks, pause continuity, replacement, individual stops, completion / scene cleanup, silent video and accessible native control tests.
+
 ## 0.0.1.2-alpha — 2026-12-06
 
 - Added Sample pad as an audio source, with ten independently labelled WAV / FLAC / MP3 slots saved in the source's SQL-backed settings. New banks start silent; empty slots remain available for later assignment.

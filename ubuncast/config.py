@@ -20,6 +20,8 @@ LIGHT_ACCENTS = {"Pink": "#a83278", "Green": "#157541", "Purple": "#7540bf",
                  "Blue": "#245cba", "Red": "#ba3443", "Orange": "#a45515"}
 SAMPLE_PAD_COUNT = 10
 SAMPLE_FORMATS = {".wav", ".flac", ".mp3"}
+VIDEO_PAD_FORMATS = {".mp4", ".m4v", ".mkv", ".mov", ".webm", ".avi", ".mpeg", ".mpg", ".ts"}
+PAD_KINDS = {"sample_pad", "video_pad"}  # Retain the saved Audio Pad kind for compatibility.
 
 DEFAULTS = {
     "version": 1,
@@ -54,6 +56,7 @@ DEFAULTS = {
     "shortcuts": {"record": "Ctrl+R", "rtmp": "Ctrl+Shift+S", "icecast": "Ctrl+I",
                   "replay": "Ctrl+B", "save_replay": "F9", "mute_all": "Ctrl+M"},
     "sample_pad_shortcuts": {**{str(i): "" for i in range(1, SAMPLE_PAD_COUNT + 1)}, "stop_all": ""},
+    "video_pad_shortcuts": {**{str(i): "" for i in range(1, SAMPLE_PAD_COUNT + 1)}, "stop_all": ""},
 }
 
 # The first profiles retain the original keys so existing installations migrate
@@ -107,11 +110,11 @@ RADIO_READY = {**RADIO_VOICE, "preset": "Radio Ready Production", "input_gain_db
 PRESETS = {"Radio Ready Production": RADIO_READY, "Radio voice": RADIO_VOICE,
            "Gentle voice": GENTLE_VOICE, "Clean": CLEAN_AUDIO}
 AUDIO_KINDS = {"microphone", "desktop_audio", "audio_file", "tone", "sample_pad"}
-VIDEO_KINDS = {"camera", "screen", "video_file", "image", "text", "color", "test_pattern"}
+VIDEO_KINDS = {"camera", "screen", "video_file", "video_pad", "image", "text", "color", "test_pattern"}
 
 
 def has_audio(source):
-    return source["kind"] in AUDIO_KINDS or (source["kind"] == "video_file" and source["settings"].get("media_audio", True))
+    return source["kind"] in AUDIO_KINDS or (source["kind"] in {"video_file", "video_pad"} and source["settings"].get("media_audio", True))
 
 
 def data_directory() -> Path:
@@ -239,7 +242,7 @@ def source_defaults(kind: str) -> dict:
             "text": "UbunCast", "font_family": "Sans Serif", "font_size": 60,
             "color": "#ff4da6", "program": True, "radio": True, "monitor": True,
             "processing": copy.deepcopy(RADIO_READY if kind == "microphone" else CLEAN_AUDIO)}
-    if kind == "sample_pad":
+    if kind in PAD_KINDS:
         settings["pads"] = {str(i): {"path": "", "label": ""} for i in range(1, SAMPLE_PAD_COUNT + 1)}
     return settings
 
@@ -257,18 +260,19 @@ def validate_source(kind, settings):
     if not isinstance(settings, dict):
         raise ValueError("Source settings must be an object.")
     c = merged(source_defaults(kind), settings)
-    if kind == "sample_pad":
+    if kind in PAD_KINDS:
         pads = settings.get("pads", {})
         if not isinstance(pads, dict) or any(key not in c["pads"] for key in pads):
-            raise ValueError("A sample pad supports slots 1 through 10.")
+            raise ValueError("A pad bank supports slots 1 through 10.")
         for key, pad in pads.items():
             if not isinstance(pad, dict):
                 raise ValueError(f"Pad {key} settings must be an object.")
         for key, pad in c["pads"].items():
             single_line(pad["label"], f"Pad {key} label", 80)
             single_line(pad["path"], f"Pad {key} file")
-            if pad["path"] and Path(pad["path"]).suffix.lower() not in SAMPLE_FORMATS:
-                raise ValueError(f"Pad {key}: choose a WAV, FLAC or MP3 file.")
+            formats = VIDEO_PAD_FORMATS if kind == "video_pad" else SAMPLE_FORMATS
+            if pad["path"] and Path(pad["path"]).suffix.lower() not in formats:
+                raise ValueError(f"Pad {key}: choose a supported video file." if kind == "video_pad" else f"Pad {key}: choose a WAV, FLAC or MP3 file.")
     if "processing" in settings:
         c["processing"] = processing_settings(settings["processing"])
     for field in ("device", "path", "display", "font_family"):

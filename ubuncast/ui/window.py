@@ -125,7 +125,7 @@ class Window(W.QMainWindow):
         layout.addLayout(row)
         layout.addSpacing(22)
         self.sources_splitter = W.QSplitter(Qt.Orientation.Vertical)
-        identify(self.sources_splitter, "Sources and sample pad split", "Resize the Sources list and the sample pad below it by dragging the divider.")
+        identify(self.sources_splitter, "Sources and pads split", "Resize the Sources list and the Audio Pad / Video Pad controls below it by dragging the divider.")
         layout.addWidget(self.sources_splitter, 1)
         sources_area = W.QWidget()
         layout = W.QVBoxLayout(sources_area)
@@ -155,8 +155,21 @@ class Window(W.QMainWindow):
         layout.addLayout(row)
         layout.addWidget(label("Top sources appear in front.", "muted"))
         self.sources_splitter.addWidget(sources_area)
+        self.pad_stack = W.QScrollArea()
+        self.pad_stack.setWidgetResizable(True)
+        self.pad_stack.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        banks = W.QWidget()
+        banks_layout = W.QVBoxLayout(banks)
+        banks_layout.setContentsMargins(0, 0, 0, 0)
+        banks_layout.setSpacing(10)
+        self.video_pad = SamplePadPanel(self.command, self.edit_pad, kind="video_pad")
         self.sample_pad = SamplePadPanel(self.command, self.edit_pad)
-        self.sources_splitter.addWidget(self.sample_pad)
+        banks_layout.addWidget(self.video_pad)
+        banks_layout.addWidget(self.sample_pad)
+        banks_layout.addStretch()
+        self.pad_stack.setWidget(banks)
+        self.pad_stack.hide()
+        self.sources_splitter.addWidget(self.pad_stack)
         self.splitter.addWidget(widget)
 
     def build_center(self):
@@ -339,17 +352,18 @@ class Window(W.QMainWindow):
             else:
                 shortcut.activated.connect(lambda: self.command("master.mute", {"value": True}))
             self.shortcuts.append(shortcut)
-        for key, sequence in config["sample_pad_shortcuts"].items():
-            if not sequence:
-                continue
-            shortcut = QtGui.QShortcut(QtGui.QKeySequence(sequence), self)
-            shortcut.setAutoRepeat(False)
-            if key == "stop_all":
-                shortcut.activated.connect(self.sample_pad.stop_all)
-            else:
-                shortcut.activated.connect(lambda number=int(key): self.sample_pad.trigger(number))
-            self.shortcuts.append(shortcut)
-        self.sample_pad.set_shortcuts(config["sample_pad_shortcuts"])
+        for section, pads in (("sample_pad_shortcuts", self.sample_pad), ("video_pad_shortcuts", self.video_pad)):
+            for key, sequence in config[section].items():
+                if not sequence:
+                    continue
+                shortcut = QtGui.QShortcut(QtGui.QKeySequence(sequence), self)
+                shortcut.setAutoRepeat(False)
+                if key == "stop_all":
+                    shortcut.activated.connect(pads.stop_all)
+                else:
+                    shortcut.activated.connect(lambda number=int(key), panel=pads: panel.trigger(number))
+                self.shortcuts.append(shortcut)
+            pads.set_shortcuts(config[section])
         self.save_replay.setText("Save replay" + ("  ·  " + config["shortcuts"]["save_replay"] if config["shortcuts"]["save_replay"] else ""))
         self.tabs.setTabVisible(3, config["modules"]["stats"])
 
@@ -409,6 +423,10 @@ class Window(W.QMainWindow):
 
     def selected_source(self):
         self.sample_pad.select_source(self.current_source_id())
+        self.video_pad.select_source(self.current_source_id())
+        for pads in (self.video_pad, self.sample_pad):
+            if self.current_source_id() in pads.sources:
+                self.pad_stack.ensureWidgetVisible(pads)
         self.preview.selected = self.current_source_id()
         self.preview.describe()
         self.preview.update()
@@ -417,6 +435,9 @@ class Window(W.QMainWindow):
         dialog = SourceDialog(self.controller.scene_id, self.controller.config.values["video"], parent=self)
         if dialog.exec():
             try:
+                if dialog.result_source["kind"] == "video_pad":
+                    sources = self.controller.store.sources(self.controller.scene_id)
+                    dialog.result_source["sort_order"] = min((source["sort_order"] for source in sources), default=0) - 1
                 self.controller.store.save_source(dialog.result_source)
                 self.controller.refresh_sources()
                 self.show_notice("Source added. Double-click it to adjust capture, layout, routing or processing.")
@@ -485,7 +506,8 @@ class Window(W.QMainWindow):
         self.last_source_signature = signature
         selected = self.current_source_id()
         self.source_list.blockSignals(True)
-        rows = [(s["id"], [s["name"] + "\n" + s["kind"].replace("_", " ")]) for s in definitions]
+        pad_labels = {"sample_pad": "Audio Pad", "video_pad": "Video Pad"}
+        rows = [(s["id"], [s["name"] + "\n" + pad_labels.get(s["kind"], s["kind"].replace("_", " "))]) for s in definitions]
         items = sync_tree(self.source_list, rows)
         for source in definitions:
             item = items[source["id"]]
@@ -496,13 +518,15 @@ class Window(W.QMainWindow):
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
         self.source_list.blockSignals(False)
         self.empty_sources.setVisible(not definitions)
-        was_hidden = self.sample_pad.isHidden()
+        was_hidden = self.pad_stack.isHidden()
         self.sample_pad.update_sources(definitions)
-        if was_hidden and not self.sample_pad.isHidden():
+        self.video_pad.update_sources(definitions)
+        self.pad_stack.setVisible(bool(self.sample_pad.sources or self.video_pad.sources))
+        if was_hidden and not self.pad_stack.isHidden():
             sizes = self.splitter.sizes()
             if self.width() >= 1100 and sizes[0] < 400:
                 self.splitter.setSizes([400, max(300, self.width() - 400 - sizes[2] - 70), sizes[2]])
-            self.sources_splitter.setSizes([300, 340])
+            self.sources_splitter.setSizes([220, 440])
         self.preview.sources = definitions
         self.preview.selected = self.current_source_id()
         self.preview.describe()
@@ -562,6 +586,7 @@ class Window(W.QMainWindow):
                 definitions = copy.deepcopy(self.engine.sources)
             self.update_sources(definitions)
             self.sample_pad.update_runtime(state["sample_pads"])
+            self.video_pad.update_runtime(state["sample_pads"])
             self.preview.update()
             live = []
             for key, (group, status, toggle, initial) in self.output_cards.items():
@@ -618,7 +643,8 @@ class Window(W.QMainWindow):
         if self.tabs.currentIndex() == 1:
             self.load_recordings()
         if self.tabs.currentIndex() == 3:
-            sync_tree(self.stats_table, [(stat["metric"], [stat["metric"].replace("_", " ").capitalize(), str(stat["total"])]) for stat in self.controller.store.stats()])
+            pad_metrics = {"sample_pad_trigger": "Audio Pad actions", "video_pad_trigger": "Video Pad actions"}
+            sync_tree(self.stats_table, [(stat["metric"], [pad_metrics.get(stat["metric"], stat["metric"].replace("_", " ").capitalize()), str(stat["total"])]) for stat in self.controller.store.stats()])
         for identifier, state in self.engine.source_status().items():
             warning = state.get("warning", "")
             if warning and (identifier, warning) not in self.seen_errors:

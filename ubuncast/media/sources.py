@@ -39,7 +39,7 @@ def base_command(config):
             "-threads", "2", "-filter_threads", "1"]
 
 
-def audio_command(source, config, plan=None):
+def audio_command(source, config, plan=None, *, paced=True):
     s, kind = source["settings"], source["kind"]
     command = base_command(config)
     if kind in {"microphone", "desktop_audio"}:
@@ -47,14 +47,14 @@ def audio_command(source, config, plan=None):
     elif kind == "tone":
         command += ["-re", "-f", "lavfi", "-i", f"sine=frequency={s['frequency']}:sample_rate=48000"]
     elif kind == "audio_file":
-        command += ["-re"] + (["-stream_loop", "-1"] if s["loop"] else []) + ["-i", s["path"]]
+        command += (["-re"] if paced else []) + (["-stream_loop", "-1"] if s["loop"] else []) + ["-i", s["path"]]
     else:
         raise ValueError("Not an audio source.")
     return command + ["-vn", "-af", radio_filter(s["processing"], config["encoder"]["ffmpeg"], plan), "-ar", "48000", "-ac", "2",
                       "-c:a", "pcm_f32le", "-flush_packets", "1", "-f", "f32le", "pipe:1"]
 
 
-def video_command(source, config):
+def video_command(source, config, *, paced=True):
     s, kind, v = source["settings"], source["kind"], config["video"]
     command = base_command(config)
     if kind == "camera":
@@ -67,7 +67,7 @@ def video_command(source, config):
     elif kind == "test_pattern":
         command += ["-re", "-f", "lavfi", "-i", f"testsrc2=size={v['width']}x{v['height']}:rate={v['fps']}"]
     elif kind == "video_file":
-        command += ["-re"] + (["-stream_loop", "-1"] if s["loop"] else []) + ["-i", s["path"]]
+        command += (["-re"] if paced else []) + (["-stream_loop", "-1"] if s["loop"] else []) + ["-i", s["path"]]
     else:
         raise ValueError("Not a video decoder source.")
     width, height = min(s["width"], v["width"]), min(s["height"], v["height"])
@@ -76,10 +76,13 @@ def video_command(source, config):
 
 
 class Decoder:
-    def __init__(self, command, block_bytes, audio=False):
+    def __init__(self, command, block_bytes, audio=False, *, buffered=False):
         self.command, self.block_bytes, self.audio = command, block_bytes, audio
-        self.frames = deque(maxlen=8 if audio else 1)
+        self.buffered = buffered
+        self.frames = deque(maxlen=8 if audio else 3 if buffered else 1)
         self.lock = threading.Lock()
+        self.condition = threading.Condition(self.lock)
+        self.frames_read = 0
         self.errors = deque(maxlen=8)
         self.process = None
         self.thread = None
@@ -114,16 +117,29 @@ class Decoder:
             if data is None:
                 break
             self.state = "active"
-            with self.lock:
+            with self.condition:
+                while self.buffered and len(self.frames) == self.frames.maxlen and not self.stopped.is_set():
+                    self.condition.wait(.1)
+                if self.stopped.is_set():
+                    break
                 if len(self.frames) == self.frames.maxlen and self.audio:
                     self.overruns += 1
                 self.frames.append(np.frombuffer(data, dtype="<f4").reshape(-1, 2).copy() if self.audio else data)
+                self.frames_read += 1
+        if self.buffered and self.stopped.is_set():
+            # FFmpeg can flush on SIGTERM. Keep draining its pipe during source
+            # shutdown so a full paused buffer cannot block that flush.
+            try:
+                while self.process.stdout.read(65536):
+                    pass
+            except (OSError, ValueError):
+                pass
         if not self.stopped.is_set():
             self.process.wait()
             self.state = "ended" if self.process.returncode == 0 else "failed"
 
     def pull(self):
-        with self.lock:
+        with self.condition:
             # A short preroll absorbs capture / pipe scheduling jitter instead
             # of inserting silence between the first few real-time packets.
             if self.audio and not self.primed:
@@ -132,10 +148,24 @@ class Decoder:
                 self.primed = True
             if not self.frames:
                 return None
-            return self.frames.popleft() if self.audio else self.frames[-1]
+            frame = self.frames.popleft() if self.audio or self.buffered else self.frames[-1]
+            self.condition.notify_all()
+            return frame
+
+    @property
+    def ready(self):
+        with self.lock:
+            return bool(self.frames) and (not self.audio or len(self.frames) >= 3 or self.state == "ended")
+
+    @property
+    def drained(self):
+        with self.lock:
+            return self.state == "ended" and not self.frames
 
     def stop(self):
         self.stopped.set()
+        with self.condition:
+            self.condition.notify_all()
         stop_process(self.process)
         if self.thread and self.thread is not threading.current_thread():
             self.thread.join(timeout=2)

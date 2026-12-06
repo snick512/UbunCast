@@ -163,13 +163,13 @@ class PadPlaybackTests(unittest.TestCase):
             for _ in range(200):
                 self.bank.trigger(1)
             with self.bank.lock:
-                self.assertEqual(len(self.bank.pending), 1)
+                self.assertLessEqual(len(self.bank.pending), 1)
             self.bank.stop_all()
             self.assertEqual(float(np.max(np.abs(self.bank.pull()))), 0)
             self.assertEqual(self.bank.status()[0]["state"], "ready")
             release.set()
 
-    def test_retrigger_replaces_only_its_voice_and_stop_all_silences_the_bank(self):
+    def test_pause_resume_and_individual_stop_preserve_other_voices(self):
         write_wav(self.wav, seconds=3)
         self.definition["settings"]["pads"]["2"]["path"] = str(self.wav)
         self.start()
@@ -187,8 +187,21 @@ class PadPlaybackTests(unittest.TestCase):
         first = self.bank.voices[1][1]
         other = self.bank.voices[2][1]
         self.bank.trigger(1)
-        wait_for(lambda: 1 in self.bank.voices and self.bank.voices[1][1] is not first)
-        self.assertIsNotNone(first.process.poll())
+        self.assertEqual(self.bank.status()[0]["state"], "paused")
+        for _ in range(15):
+            self.bank.pull()
+            time.sleep(.02)
+        with first.lock:
+            buffered = list(first.frames)
+        self.assertLessEqual(len(buffered), 8)
+        self.assertEqual(first.overruns, 0)
+        self.bank.trigger(1)
+        self.assertEqual(self.bank.status()[0]["state"], "playing")
+        self.assertIs(self.bank.voices[1][1], first)
+        self.assertIs(self.bank.voices[2][1], other)
+        self.bank.stop_pad(1)
+        wait_for(lambda: first.process.poll() is not None)
+        self.assertEqual(self.bank.status()[0]["state"], "ready")
         self.assertIs(self.bank.voices[2][1], other)
         self.bank.stop_all()
         self.assertEqual(float(np.max(np.abs(self.bank.pull()))), 0)
@@ -219,7 +232,7 @@ class PadDesktopTests(unittest.TestCase):
         dialog = SourceDialog(self.controller.scene_id, self.config.values["video"])
         try:
             dialog.kind.setCurrentIndex(dialog.kind.findData("sample_pad"))
-            self.assertEqual(dialog.tabs.tabText(0), "Samples")
+            self.assertEqual(dialog.tabs.tabText(0), "Sounds")
             self.assertFalse(any(dialog.tabs.tabText(i) == "Position" for i in range(dialog.tabs.count())))
             dialog.form.fields["settings.pads.10.path"][0].setText(str(path))
             dialog.form.fields["settings.pads.10.label"][0].setText("Closing jingle")
@@ -241,7 +254,8 @@ class PadDesktopTests(unittest.TestCase):
     def test_shortcuts_have_their_own_section_and_reject_cross_section_conflicts(self):
         dialog = SettingsDialog(self.controller)
         try:
-            self.assertEqual(dialog.shortcut_tabs.tabText(1), "Sample pad")
+            self.assertEqual(dialog.shortcut_tabs.tabText(1), "Audio Pad")
+            self.assertEqual(dialog.shortcut_tabs.tabText(2), "Video Pad")
             first = dialog.form.fields["sample_pad_shortcuts.1"][0]
             second = dialog.form.fields["sample_pad_shortcuts.2"][0]
             first.setText("Ctrl+R")
@@ -276,7 +290,7 @@ class PadDesktopTests(unittest.TestCase):
             self.assertEqual(len(window.sample_pad.buttons), 10)
             pad = window.sample_pad.buttons[0]
             self.assertEqual(pad.width(), pad.height())
-            self.assertTrue(pad.accessibleName().startswith("Pad 1:"))
+            self.assertIn("Audio Pad 1:", pad.accessibleName())
             self.assertFalse(window.sample_pad.buttons[9].isEnabled())
             window.sample_pad.select_source(second)
             with patch.object(self.engine, "sample_command") as command:
