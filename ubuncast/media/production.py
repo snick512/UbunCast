@@ -22,7 +22,7 @@ class ProductionCancelled(Exception):
 
 def suggested_suffix(path):
     suffix = Path(path).suffix.lower()
-    if suffix in {".mkv", ".mp4", ".flac", ".wav", ".mp3", ".m4a"}:
+    if suffix in {".mkv", ".mp4", ".mka", ".flac", ".wav", ".mp3", ".m4a"}:
         return suffix
     return ".mkv" if suffix in {".mov", ".webm", ".avi", ".m4v", ".ts"} else ".flac"
 
@@ -65,20 +65,26 @@ def master_file(input_path, output_path, config, processing=None, cancel=None, p
         raise ValueError("Choose an existing, completed input file.")
     if source == target or target.exists():
         raise ValueError("Choose a new output filename; production export never replaces an existing file.")
-    if target.suffix.lower() not in {".mp4", ".mkv", ".flac", ".wav", ".mp3", ".m4a"}:
-        raise ValueError("Use MP4 / MKV for video, or FLAC / WAV / MP3 / M4A for audio.")
+    if target.suffix.lower() not in {".mp4", ".mkv", ".mka", ".flac", ".wav", ".mp3", ".m4a"}:
+        raise ValueError("Use MP4 / MKV for video, MKA for multitrack audio, or FLAC / WAV / MP3 / M4A for Main-only audio.")
     if cancel.is_set():
         raise ProductionCancelled("Production export cancelled.")
     probe = subprocess.run([config["encoder"]["ffprobe"], "-v", "error", "-show_streams", "-of", "json", str(source)],
                            capture_output=True, text=True, timeout=20, check=True)
     streams = json.loads(probe.stdout).get("streams", [])
-    if not any(stream.get("codec_type") == "audio" for stream in streams):
+    audio_tracks = [stream for stream in streams if stream.get("codec_type") == "audio"]
+    multitrack = len(audio_tracks) > 1
+    if not audio_tracks:
         raise ValueError("The input file has no audio stream.")
+    if multitrack and target.suffix.lower() not in {".mp4", ".mkv", ".mka"}:
+        raise ValueError("The input has multiple audio tracks. Use MKV, MP4 or MKA to preserve them.")
     has_video = any(stream.get("codec_type") == "video" and not stream.get("disposition", {}).get("attached_pic") for stream in streams)
     video = target.suffix.lower() in {".mp4", ".mkv"}
     if has_video and not video:
         raise ValueError("Use MP4 or MKV to keep this file's video.")
     chain, warning = "anull", ""
+    if multitrack:
+        progress("Processing Main / first audio track; additional tracks will be copied unchanged.")
     if settings["apply_voice_chain"]:
         p = validate_source("audio_file", {"processing": processing if processing is not None else RADIO_READY})["processing"]
         plan = isolation_plan(p, config["encoder"]["ffmpeg"])
@@ -107,13 +113,18 @@ def master_file(input_path, output_path, config, processing=None, cancel=None, p
     os.close(fd)
     try:
         progress("Pass 2 / 2 · writing production copy" if settings["normalize"] else "Writing production copy")
-        command = base + ["-map", "0:a:0", "-map_metadata", "0", "-af", chain, "-ar", "48000"]
+        command = base + ["-map", "0:a" if multitrack else "0:a:0", "-map_metadata", "0",
+                          "-filter:a:0" if multitrack else "-af", chain,
+                          "-ar:a:0" if multitrack else "-ar", "48000"]
+        if multitrack:
+            command += ["-c:a", "copy"]
+        codec_option, bitrate_option = ("-c:a:0", "-b:a:0") if multitrack else ("-c:a", "-b:a")
         if video:
-            command += ["-map", "0:v?", "-c:v", "copy", "-c:a", "aac", "-b:a", f"{settings['audio_kbps']}k"]
+            command += ["-map", "0:v?", "-c:v", "copy", codec_option, "aac", bitrate_option, f"{settings['audio_kbps']}k"]
             if target.suffix.lower() == ".mp4":
                 command += ["-movflags", "+faststart"]
-        elif target.suffix.lower() == ".flac":
-            command += ["-c:a", "flac"]
+        elif target.suffix.lower() in {".flac", ".mka"}:
+            command += [codec_option, "flac"]
         elif target.suffix.lower() == ".wav":
             command += ["-c:a", "pcm_s24le"]
         else:

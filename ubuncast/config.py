@@ -22,6 +22,7 @@ SAMPLE_PAD_COUNT = 10
 SAMPLE_FORMATS = {".wav", ".flac", ".mp3"}
 VIDEO_PAD_FORMATS = {".mp4", ".m4v", ".mkv", ".mov", ".webm", ".avi", ".mpeg", ".mpg", ".ts"}
 PAD_KINDS = {"sample_pad", "video_pad"}  # Retain the saved Audio Pad kind for compatibility.
+RECORDING_TRACKS = {1: "Main", **{number: f"Track {number}" for number in range(2, 7)}}
 
 DEFAULTS = {
     "version": 1,
@@ -44,7 +45,7 @@ DEFAULTS = {
                 "name": "UbunCast Radio", "description": "", "genre": "",
                 "website": "", "public": False, "label": "Icecast 1", "selected": True},
     "recording": {"directory": "", "audio_only": False, "format": "mkv",
-                  "audio_format": "flac"},
+                  "audio_format": "flac", "multitrack": False},
     "production": {"apply_voice_chain": False, "normalize": True, "target_lufs": -16.0,
                    "true_peak_db": -1.5, "loudness_range_lu": 11.0, "audio_kbps": 192},
     "replay": {"mode": "both", "seconds": 120, "megabytes": 256,
@@ -115,6 +116,20 @@ VIDEO_KINDS = {"camera", "screen", "video_file", "video_pad", "image", "text", "
 
 def has_audio(source):
     return source["kind"] in AUDIO_KINDS or (source["kind"] in {"video_file", "video_pad"} and source["settings"].get("media_audio", True))
+
+
+def source_tracks(source):
+    settings = source["settings"]
+    return ([1] if settings.get("program", True) else []) + [
+        number for number in range(2, 7) if settings.get("recording_tracks", {}).get(str(number), False)]
+
+
+def validate_tracks(tracks):
+    if not isinstance(tracks, list) or len(tracks) > 6 or any(type(number) is not int or number not in RECORDING_TRACKS for number in tracks):
+        raise ValueError("Choose any combination of Main and tracks 2 through 6.")
+    if len(set(tracks)) != len(tracks):
+        raise ValueError("Choose each recording track only once.")
+    return sorted(tracks)
 
 
 def data_directory() -> Path:
@@ -241,6 +256,7 @@ def source_defaults(kind: str) -> dict:
             "capture_x": 0, "capture_y": 0, "frequency": 440,
             "text": "UbunCast", "font_family": "Sans Serif", "font_size": 60,
             "color": "#ff4da6", "program": True, "radio": True, "monitor": True,
+            "recording_tracks": {str(number): False for number in range(2, 7)},
             "processing": copy.deepcopy(RADIO_READY if kind == "microphone" else CLEAN_AUDIO)}
     if kind in PAD_KINDS:
         settings["pads"] = {str(i): {"path": "", "label": ""} for i in range(1, SAMPLE_PAD_COUNT + 1)}
@@ -260,6 +276,11 @@ def validate_source(kind, settings):
     if not isinstance(settings, dict):
         raise ValueError("Source settings must be an object.")
     c = merged(source_defaults(kind), settings)
+    tracks = settings.get("recording_tracks", {})
+    if not isinstance(tracks, dict) or any(key not in c["recording_tracks"] for key in tracks):
+        raise ValueError("Recording track assignments must contain tracks 2 through 6.")
+    if any(type(value) is not bool for value in c["recording_tracks"].values()):
+        raise ValueError("Recording track assignments must be true or false.")
     if kind in PAD_KINDS:
         pads = settings.get("pads", {})
         if not isinstance(pads, dict) or any(key not in c["pads"] for key in pads):

@@ -8,7 +8,7 @@ UbunCast is a Linux desktop studio focused on producing **audio casts**: interne
 
 Add the optional **UbunCast Relay** when you want an audio-only broadcast or a cast with a visual presentation to play on your own website.
 
-**UbunCast Desktop 0.0.1.3-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+**UbunCast Desktop 0.0.1.4-alpha** · Linux · MIT · © 2026 Tyeme Clifford
 
 ![UbunCast desktop studio with synthetic demo sources](docs/studio.png)
 
@@ -30,6 +30,12 @@ Bring in microphones, desktop audio, music, and video soundtracks. Use live fade
 
 Audio capture and source processing are shared across outputs, so adding a destination does not open a second microphone or add another voice-isolation pass.
 
+### Keep separate tracks for editing
+
+Record **six independent stereo mixes**: **Main** plus **Tracks 2–6**. Put voice, music, guests, or pad banks on their own tracks, combine several inputs on one track, or send an input to several tracks at once. New inputs feed Main by default.
+
+Select **Mixing…** below the program VU meters, or **Mixing** beside an input's meter, to choose assignments and see all six levels. Enable **Record six stereo tracks** to save them: video recordings use MKV / MP4 with six AAC streams, and audio-only recordings use MKA with six lossless FLAC streams. Main stays the default playback track. Main-only recording remains available.
+
 ### Cue sounds and presentation clips from Audio Pad and Video Pad
 
 Add an **Audio Pad** source for up to **10 WAV, FLAC, or MP3 sounds**, or a **Video Pad** for up to **10 video clips**. Their square buttons stack below Sources, with Video Pad above Audio Pad when both are loaded. Click to play, click again to pause, and click again to resume. Every tile has a small **■ Stop** button to stop and rewind it; **Stop all** resets the displayed bank.
@@ -46,7 +52,7 @@ The **Broadcast destinations** tab keeps server selections together, with separa
 
 ### Keep the full show and the moments worth sharing
 
-Record audio locally while you broadcast, or save audio with its visual presentation. Choose audio-only FLAC, 24-bit WAV, or MP3, or H.264 / AAC video in MKV or MP4. Find completed files in the searchable **Recordings** tab, open their folder, or make a production copy.
+Record audio locally while you broadcast, or save audio with its visual presentation. Choose Main-only FLAC, 24-bit WAV, or MP3, six-track MKA / FLAC, or H.264 / AAC video in MKV or MP4 with one or six audio tracks. Find completed files in the searchable **Recordings** tab, open their folder, or make a production copy.
 
 The rolling replay buffer keeps recent material within your chosen time and storage limits. Press **F9** or **Save replay** to export a clip from completed segments in the background. Older cached segments are cleared automatically.
 
@@ -278,17 +284,38 @@ See [Qt screen capture support](https://doc.qt.io/qt-6/qscreencapture.html) and 
 
 ### Independent audio routes
 
-Each audio source has three route switches:
+Each audio input can feed Main, any combination of recording tracks 2–6, and the independent radio / monitor routes:
 
 | Route | Destination |
 | --- | --- |
-| Program | RTMP, local recording, replay buffer |
+| Main / program · track 1 | RTMP, Main recording track, replay buffer |
+| Recording tracks 2–6 | Additional stereo mixes saved in six-track recordings |
 | Radio | Icecast output only |
 | Monitor | Default system playback output, when headphone monitoring is enabled |
 
 For example, send your microphone to both program and radio, while keeping a video soundtrack out of the radio mix. The USB microphone is opened once and shared across outputs. Live mute, gain and route changes do not reopen it. Capture and processing changes restart the affected source.
 
 Meters show sample peak and RMS in **dBFS**, with green / yellow / red ranges and a peak hold marker. These are real signal measurements, not animations. Headphone monitoring uses ffplay and has software latency; hardware direct monitoring is preferable when you need immediate voice feedback. Use headphones to prevent feedback.
+
+### Six-track recording and Mixing selections
+
+1. Select **Mixing…** below the program VU meters or **Mixing** beside an input's VU. The panel shows each input against **Main · 1** and **Tracks 2–6**, with six live meters above the assignments.
+2. Check any combination in a row. Several inputs may share a track, and each input may feed several tracks. New inputs start on Main only. **Reset inputs to Main** restores that selection for the current scene; existing saved routes are preserved until changed.
+3. Enable **Record six stereo tracks**, then Apply. The same setting is available under **Studio settings → Recording & replay**. Stop outputs before changing the file mode. Assignments themselves can change live without reopening capture devices.
+4. Start recording. Choose MKV or MP4 for video with six AAC audio streams. For audio-only recording, six-track mode automatically creates an MKA file with six FLAC streams. Turn the mode off to use the existing Main-only FLAC, WAV, or MP3 choice.
+
+For example:
+
+| Input | Main | Track 2 | Track 3 | Track 4 | Track 5 | Track 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Voice microphone | Yes | Yes | — | — | Yes | — |
+| Music / desktop audio | Yes | — | Yes | — | — | — |
+| Guest microphone | Yes | — | — | Yes | Yes | — |
+| Audio Pad | Yes | — | — | — | — | Yes |
+
+Main contains the live mix; Track 5 combines the two microphones. Every recorded track is stereo at 48 kHz. Empty mixes are recorded as silence, keeping all six streams aligned. Track names are embedded in the file and Main is its default playback track; use an editor or player with audio-track selection to access the other mixes.
+
+Removing an input from Main removes it from RTMP, Main-only recordings and replay while leaving its other track assignments independent. Radio and headphone switches keep their own routing. Source processing, gain and mute apply to every assigned track, and the master gain / safety ceiling is applied to each mix. Track membership is also editable in the source's **Audio routes** tab. Replay continues to save Main.
 
 ### Audio Pad and Video Pad setup
 
@@ -344,7 +371,9 @@ The mobile console has its own **Broadcast destinations** tab with the same sele
 
 ### Recording and replay
 
-**Local recording** supports audio-only FLAC, 24-bit WAV, or MP3, and H.264 / AAC in MKV or MP4 when keeping a visual presentation. Set the folder and audio-only switch in **Recording & replay**. MKV is the default for video. Stop recording and allow finalization before opening the file; MP4 especially depends on a clean finish.
+**Local recording** supports Main-only FLAC, 24-bit WAV, or MP3, six-track audio-only MKA / FLAC, and H.264 / AAC in MKV or MP4 with one or six stereo audio tracks. Set the folder, audio-only switch and **Record six stereo tracks** option in **Recording & replay** or use the Mixing panel. Main-only mode is retained by default for existing workflows; choose six-track mode to save the extra mixes. MKV is the default video container. Stop recording and allow finalization before opening the file; MP4 especially depends on a clean finish.
+
+**Radio Ready Production** processes the Main / first audio stream of a multitrack recording and copies its additional streams unchanged into an MKV, MP4 or MKA production copy. It rejects a single-track output format when that would discard additional tracks. Video packets are copied as before.
 
 Recordings and replay exports appear in the searchable **Recordings** tab. Double-click one to open it, or use **Open folder**. Incomplete files are marked in the catalog rather than reported as successfully saved.
 

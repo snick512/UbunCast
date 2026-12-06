@@ -22,14 +22,17 @@
 | `ui/accessibility.py` | Native control labels, readable messages and stable table updates |
 | `ui/destinations.py` | Separate RTMP / Icecast destination selections and per-server controls |
 | `ui/sample_pad.py` | Responsive Audio Pad / Video Pad tiles, individual Stop controls and bank selection |
+| `ui/mixing.py` | Six-track input assignment matrix, live mix meters and recording mode |
 
 ## Signal path
 
 Capture opens each audio input once. FFmpeg applies the configured source processing and outputs stereo 48 kHz float PCM. Radio Ready Production downmixes voice to mono for one RNNoise inference path before the decoder duplicates it into the stereo mix. Suppression precedes the gate, EQ, dual compressors and optional oversampled source limiter. Economy uses FFT reduction; Increased adds a mild FFT residual pass to RNNoise. The source worker checks capabilities and model loading once per cached binary / model revision, and records an explicit fallback warning. It does not run model checks on the audio clock.
 
-The mixer consumes 960-frame blocks on a 20 ms clock, applies live faders / mute, sums the enabled program, radio and monitor routes, applies master gain and a sample-peak ceiling, then publishes measurements and audio. Adding a destination never adds another suppression instance. Existing processing dictionaries receive legacy-compatible defaults rather than silently receiving the new preset.
+The mixer consumes 960-frame blocks on a 20 ms clock, applies live faders / mute, sums the enabled Main / program, five additional recording, radio and monitor routes, applies master gain and a sample-peak ceiling independently to each mix, then publishes measurements and audio. Main is recording track 1. Its existing `program` assignment remains authoritative; source `recording_tracks` booleans cover tracks 2–6 and default off. Additional assignments are outside capture fingerprints, so live membership changes do not reopen decoders. Adding a destination never adds another suppression instance. Existing processing dictionaries receive legacy-compatible defaults rather than silently receiving the new preset.
 
 File production is a separate worker on the output executor. It measures a completed file, then encodes a new normalized copy using those measurements, with optional source processing. Video packets are copied. Cancellation terminates the FFmpeg process and removes its temporary file; publication never overwrites an existing destination. Live capture does not run a two-pass analysis or dynamic loudnorm. Production preferences are private JSON; finished copies and usage counters enter the existing SQL repositories.
+
+For multitrack files, production measures / processes only Main (the first audio stream), maps all audio streams, and copies the additional tracks unchanged. MKA is a supported production target; single-stream-only targets are refused for multi-stream inputs rather than silently discarding stems.
 
 The compositor runs at the configured frame rate on a worker thread. It paints QImages, decoded frames, portal frames and text into one RGB canvas. Each encoder receives that same composed video and its selected audio bus. NumPy and Qt are the only mandatory Python dependencies beyond the standard library; FFmpeg / ffprobe are external programs and ffplay provides optional monitoring.
 
@@ -46,6 +49,10 @@ Queues and decoder frame stores are bounded. Latest-frame video capture is retai
 ## Output lifecycle
 
 An output moves through starting, active, stopping and stopped, or failed. Active status requires FFmpeg progress. Stops drain bounded queues, close the raw input pipes and wait for FFmpeg to write its trailer; termination is a fallback and incomplete recordings are cataloged as such. File completion and failure events return to the controller through a queue. Shutdown finalizes outputs before stopping the shared clocks and closing capture processes.
+
+Optional six-track recording receives one 12-channel interleaved float PCM block per mixer tick, ordered as Main L/R, then Track 2 L/R through Track 6 L/R. It uses the existing single bounded audio queue / pipe, avoiding six independently blocking pipe clocks. An FFmpeg split / indexed stereo pan graph creates six audio streams. MKV / MP4 video records AAC; audio-only six-track recording uses MKA / FLAC. Stream titles / handler names identify each mix; only Main has the default disposition. Empty tracks still receive samples, keeping stream duration aligned. Other outputs retain the existing stereo input and bus selection. Main-only recording stays the default; output mode is captured at launch and cannot change inside a running file.
+
+The Mixing panel is available near master and source VUs. It presents native labelled checkboxes for each input / track and stable live meters. A validated `source.tracks` command updates Main and recording membership in source SQL settings, then updates the live mix without source reconstruction. Recording mode remains private JSON and follows the existing stopped-output configuration guard. State snapshots expose assignments and levels without credentials or capture paths.
 
 Network outputs have independent identifiers (`rtmp`, `rtmp_2`, `icecast`, `icecast_2`) and retain their base protocol as `Output.kind`. Thus both Icecast encoders receive the radio bus, while RTMP encoders receive the program bus and shared composed frames. Finalization, failure reporting and retries use the unique identifier. A failed instance must finish cleanup before replacement. Original credentials remain under their legacy JSON keys, and the secondary profiles default to unselected.
 

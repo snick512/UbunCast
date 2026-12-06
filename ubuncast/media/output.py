@@ -13,9 +13,10 @@ from urllib.parse import quote
 
 from .sources import base_command, stop_process
 from ..security import redact
+from ..config import RECORDING_TRACKS
 
 
-def input_arguments(config, audio_fd, video_fd=None):
+def input_arguments(config, audio_fd, video_fd=None, *, multitrack=False):
     v = config["video"]
     arguments = []
     if video_fd is not None:
@@ -23,7 +24,21 @@ def input_arguments(config, audio_fd, video_fd=None):
                       "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{v['width']}x{v['height']}",
                       "-framerate", str(v["fps"]), "-i", f"pipe:{video_fd}"]
     arguments += ["-thread_queue_size", "64", "-probesize", "32", "-analyzeduration", "0",
-                  "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", f"pipe:{audio_fd}"]
+                  "-f", "f32le", "-ar", "48000", "-ac", "12" if multitrack else "2", "-i", f"pipe:{audio_fd}"]
+    if multitrack:
+        audio_index = 1 if video_fd is not None else 0
+        graph = f"[{audio_index}:a:0]asplit=6" + "".join(f"[mix{number}]" for number in range(6))
+        graph += ";" + ";".join(f"[mix{number}]pan=stereo|c0=c{number*2}|c1=c{number*2+1}[track{number}]" for number in range(6))
+        arguments += ["-filter_complex", graph]
+        if video_fd is not None:
+            arguments += ["-map", "0:v:0"]
+        else:
+            arguments += ["-vn"]
+        for index, name in enumerate(RECORDING_TRACKS.values()):
+            arguments += ["-map", f"[track{index}]", f"-metadata:s:a:{index}", "title=" + name,
+                          f"-metadata:s:a:{index}", "handler_name=" + name,
+                          f"-disposition:a:{index}", "default" if index == 0 else "0"]
+        return arguments
     if video_fd is not None:
         arguments += ["-map", "0:v:0", "-map", "1:a:0"]
     else:
@@ -45,7 +60,10 @@ def video_encoder(config, live=False, replay=False):
 
 
 def build_output_command(kind, config, audio_fd, video_fd=None, destination=None):
-    command = base_command(config) + ["-y"] + input_arguments(config, audio_fd, video_fd)
+    multitrack = kind == "record" and config["recording"]["multitrack"]
+    command = base_command(config) + ["-y"] + input_arguments(config, audio_fd, video_fd, multitrack=multitrack)
+    if multitrack:
+        command += ["-threads:a", "1"]
     e = config["encoder"]
     if kind in {"rtmp", "replay", "record"} and video_fd is not None:
         command += video_encoder(config, live=kind == "rtmp", replay=kind == "replay")
@@ -60,10 +78,12 @@ def build_output_command(kind, config, audio_fd, video_fd=None, destination=None
                     "-ice_url", c["website"], "-ice_public", str(int(c["public"])),
                     "-tls", str(int(c["tls"])), "-rw_timeout", "10000000", "-f", fmt, url]
     elif kind == "record" and video_fd is None:
-        codec = {"flac": "flac", "wav": "pcm_s24le", "mp3": "libmp3lame"}[config["recording"]["audio_format"]]
+        codec = "flac" if multitrack else {"flac": "flac", "wav": "pcm_s24le", "mp3": "libmp3lame"}[config["recording"]["audio_format"]]
         command += ["-c:a", codec]
         if codec == "libmp3lame":
             command += ["-b:a", f"{e['audio_kbps']}k"]
+        if multitrack:
+            command += ["-f", "matroska"]
         command += [str(destination)]
     else:
         command += ["-c:a", "aac", "-b:a", f"{e['audio_kbps']}k", "-ar", "48000"]
@@ -89,6 +109,7 @@ class Output:
     def __init__(self, kind, config, destination=None):
         self.kind, self.config, self.destination = kind, config, destination
         self.identifier = kind
+        self.multitrack = kind == "record" and config["recording"]["multitrack"]
         self.has_video = kind != "icecast" and not config[
             {"rtmp": "rtmp", "record": "recording", "replay": "replay"}.get(kind, "recording")]["audio_only"]
         self.audio = queue.Queue(maxsize=75)
@@ -222,4 +243,5 @@ class Output:
         return self.failure or " · ".join(self.errors)[-1500:]
 
     def status(self):
-        return {"state": self.state, "elapsed": round(self.elapsed, 1), "error": self.error if self.state == "failed" else ""}
+        return {"state": self.state, "elapsed": round(self.elapsed, 1), "error": self.error if self.state == "failed" else "",
+                "audio_tracks": 6 if self.multitrack else 1}

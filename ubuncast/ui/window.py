@@ -19,6 +19,7 @@ from .widgets import Meter, MixerStrip, Preview
 from .accessibility import identify, label_tabs, announce, sync_tree, Message
 from .destinations import DestinationsPage
 from .sample_pad import SamplePadPanel
+from .mixing import MixingDialog
 
 
 def label(text, name=None):
@@ -289,6 +290,8 @@ class Window(W.QMainWindow):
         identify(self.right_meter, "Program right channel audio level", self.right_meter.accessibleDescription())
         layout.addWidget(self.left_meter)
         layout.addWidget(self.right_meter)
+        self.mixing_button = button("Mixing…", self.mixing, accessible_name="Mixing selections", description="Choose Main and recording tracks 2–6 for each input, view all six meters, and configure six-track recording.")
+        layout.addWidget(self.mixing_button)
         self.monitor = W.QCheckBox("Headphone monitor")
         self.monitor.setToolTip("Use headphones. Plays the monitor bus through your default system output.")
         self.monitor.toggled.connect(self.toggle_monitor)
@@ -320,6 +323,9 @@ class Window(W.QMainWindow):
             dialog.select_destination(section)
         dialog.applied.connect(self.apply_appearance)
         dialog.exec()
+
+    def mixing(self, source_id=None):
+        MixingDialog(self.controller, source_id if isinstance(source_id, str) else None, self).exec()
 
     def production(self):
         from .production import ProductionDialog
@@ -539,6 +545,7 @@ class Window(W.QMainWindow):
                 strip = MixerStrip(source)
                 strip.mute_changed.connect(lambda identifier, muted: self.command("source.mute", {"id": identifier, "value": muted}))
                 strip.gain_changed.connect(lambda identifier, gain: self.command("source.gain", {"id": identifier, "value": gain}))
+                strip.mixing_requested.connect(self.mixing)
                 self.strips[source["id"]] = strip
                 self.mixer_layout.insertWidget(self.mixer_layout.count() - 1, strip)
             self.strips[source["id"]].update_source(source)
@@ -596,6 +603,8 @@ class Window(W.QMainWindow):
                 active = phase in {"active", "starting"}
                 title = group.accessibleName().removesuffix(" output")
                 status.setText(elapsed(output["elapsed"]) if phase == "active" else {"starting": "Connecting…", "stopping": "Finalizing…", "failed": "Failed", "stopped": "Ready"}.get(phase, phase))
+                if key == "record" and output.get("audio_tracks", 1) == 6 and phase == "active":
+                    status.setText("6 tracks · " + elapsed(output["elapsed"]))
                 if key in {"rtmp", "icecast"} and phase == "active":
                     status.setText(f"{output['active_count']} active · " + elapsed(output["elapsed"]))
                 identify(status, f"{title} status: {phase}", output["error"] or "Current state of this output.")

@@ -9,7 +9,7 @@ import queue
 import threading
 import time
 
-from .config import AUDIO_KINDS, PAD_KINDS, has_audio, validate, NETWORK_OUTPUTS, destination_ready
+from .config import AUDIO_KINDS, PAD_KINDS, has_audio, source_tracks, validate_tracks, validate, NETWORK_OUTPUTS, destination_ready
 from .security import redact
 
 
@@ -152,11 +152,17 @@ class Controller:
                 self.engine.sample_command(identifier, number if action == "sample.trigger" else None)
             if action == "sample.trigger":
                 self.count(source["kind"] + "_trigger")
-        elif action in {"source.mute", "source.gain", "source.visible"}:
+        elif action in {"source.mute", "source.gain", "source.visible", "source.tracks"}:
             source = self.store.source(args.get("id", ""))
             if source["scene_id"] != self.scene_id:
                 raise ValueError("Select the source's scene first.")
-            if action == "source.gain":
+            if action == "source.tracks":
+                if not has_audio(source):
+                    raise ValueError("Choose a source with audio to assign recording tracks.")
+                tracks = validate_tracks(args.get("tracks"))
+                source["settings"]["program"] = 1 in tracks
+                source["settings"]["recording_tracks"] = {str(number): number in tracks for number in range(2, 7)}
+            elif action == "source.gain":
                 from .config import number
                 number(args.get("value"), -60, 18, "Source gain")
                 source["gain_db"] = args["value"]
@@ -211,6 +217,7 @@ class Controller:
                       for key in (*NETWORK_OUTPUTS, "record", "replay")}
             measured = copy.deepcopy(self.engine.source_levels)
             master = dict(self.engine.master_levels)
+            track_levels = copy.deepcopy(self.engine.track_levels)
         destinations = [{"id": key, "kind": kind, "name": self.config.values[key]["label"],
                          "selected": self.config.values[key]["selected"], "configured": destination_ready(self.config.values, key),
                          **actual[key]} for key, kind in NETWORK_OUTPUTS.items()]
@@ -228,9 +235,11 @@ class Controller:
             sources.append({key: source[key] for key in ("id", "name", "kind", "muted", "visible", "gain_db")})
             sources[-1]["levels"] = measured.get(source["id"], {"peak": -90, "rms": -90})
             sources[-1]["has_audio"] = has_audio(source)
+            sources[-1]["tracks"] = source_tracks(source) if has_audio(source) else []
         state = {"outputs": output_states, "destinations": destinations, "scene_id": self.scene_id, "scenes": self.store.scenes(),
                  "sample_pads": self.engine.sample_status(),
                  "sources": sources, "master": master,
+                 "recording_tracks": [{"number": number, **level} for number, level in track_levels.items()],
                  "replay": self.engine.replay.status() if self.engine.replay else {"seconds": 0, "megabytes": 0, "segments": 0},
                  "exporting": self.engine.exporting, "modules": dict(self.config.values["modules"]),
                  "appearance": dict(self.config.values["appearance"]), "frames": self.engine.frames,

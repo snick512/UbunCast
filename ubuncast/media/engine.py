@@ -15,7 +15,7 @@ import uuid
 
 import numpy as np
 
-from ..config import AUDIO_KINDS, PAD_KINDS, has_audio, output_kind
+from ..config import AUDIO_KINDS, PAD_KINDS, RECORDING_TRACKS, has_audio, output_kind
 from ..qt import Qt, QtCore, QtGui
 from ..storage import now
 from .dsp import amplitude, ceiling, levels
@@ -45,6 +45,7 @@ class Engine:
         self.stop_event = threading.Event()
         self.master_levels = {"peak": -90.0, "rms": -90.0, "left": -90.0, "right": -90.0}
         self.source_levels, self.source_errors = {}, {}
+        self.track_levels = {number: {"peak": -90.0, "rms": -90.0} for number in RECORDING_TRACKS}
         self.preview = None
         self.frames, self.late_frames, self.audio_underruns = 0, 0, 0
         self.replay = None
@@ -189,6 +190,7 @@ class Engine:
                 sources, decoders, outputs = list(self.sources), dict(self.decoders), list(self.outputs.values())
                 settings = dict(self.config["audio"])
             buses = {key: np.zeros((960, 2), dtype="<f4") for key in ("program", "radio", "monitor")}
+            tracks = {number: np.zeros((960, 2), dtype="<f4") for number in range(2, 7)}
             measured = {}
             for source in sources:
                 decoder = decoders.get(source["id"] + (":audio" if source["kind"] == "video_file" else ""))
@@ -209,11 +211,20 @@ class Engine:
                 for key in buses:
                     if source["settings"].get(key, True):
                         buses[key] += samples
+                for number in tracks:
+                    if source["settings"].get("recording_tracks", {}).get(str(number), False):
+                        tracks[number] += samples
             for key in buses:
                 buses[key] = ceiling(buses[key] * amplitude(settings["master_gain_db"]), settings["limiter_db"])
+            for number in tracks:
+                tracks[number] = ceiling(tracks[number] * amplitude(settings["master_gain_db"]), settings["limiter_db"])
+            tracks[1] = buses["program"]
+            track_levels = {number: levels(tracks[number]) for number in RECORDING_TRACKS}
             program, radio = buses["program"].tobytes(), buses["radio"].tobytes()
+            multitrack = (np.concatenate([tracks[number] for number in RECORDING_TRACKS], axis=1).astype("<f4").tobytes()
+                          if any(output.multitrack for output in outputs) else None)
             for output in outputs:
-                output.offer_audio(radio if output.kind == "icecast" else program)
+                output.offer_audio(multitrack if output.multitrack else radio if output.kind == "icecast" else program)
             if settings["monitor"]:
                 monitor = (buses["monitor"] * amplitude(settings["monitor_gain_db"])).astype("<f4").tobytes()
                 try:
@@ -223,7 +234,7 @@ class Engine:
             master = levels(buses["program"])
             master.update(left=levels(buses["program"][:, 0])["peak"], right=levels(buses["program"][:, 1])["peak"])
             with self.lock:
-                self.master_levels, self.source_levels = master, measured
+                self.master_levels, self.source_levels, self.track_levels = master, measured, track_levels
             deadline += 0.020
             self.stop_event.wait(max(0, deadline - time.monotonic()))
 
@@ -312,7 +323,8 @@ class Engine:
                 raise ValueError("Set the Icecast server and source password in Settings first.")
             if kind == "record":
                 r = config["recording"]
-                destination = unique_file(r["directory"], "Recording", r["audio_format"] if r["audio_only"] else r["format"])
+                suffix = ("mka" if r["multitrack"] else r["audio_format"]) if r["audio_only"] else r["format"]
+                destination = unique_file(r["directory"], "Recording", suffix)
             if kind == "replay":
                 destination = self.directory / "replay-cache" / f"session-{uuid.uuid4().hex}"
                 self.replay = ReplayRing(destination, config["replay"])

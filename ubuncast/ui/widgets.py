@@ -153,6 +153,7 @@ class Preview(W.QWidget):
 class MixerStrip(W.QWidget):
     mute_changed = Signal(str, bool)
     gain_changed = Signal(str, float)
+    mixing_requested = Signal(str)
 
     def __init__(self, source, parent=None):
         super().__init__(parent)
@@ -164,6 +165,9 @@ class MixerStrip(W.QWidget):
         self.name.setTextFormat(Qt.TextFormat.PlainText)
         self.name.setWordWrap(True)
         row.addWidget(self.name, 1)
+        self.mixing = W.QPushButton("Mixing")
+        self.mixing.clicked.connect(lambda: self.mixing_requested.emit(self.identifier))
+        row.addWidget(self.mixing)
         self.mute = W.QPushButton("Mute")
         self.mute.setCheckable(True)
         self.mute.setMaximumWidth(85)
@@ -215,6 +219,7 @@ class MixerStrip(W.QWidget):
         name = source["name"]
         identify(self, name + " audio controls")
         identify(self.mute, "Mute " + name, "Checked means this source is muted on all its audio routes.")
+        identify(self.mixing, "Mixing selections for " + name, "Assign this input to Main and any combination of the five additional stereo recording tracks.")
         identify(self.slider, name + " gain fader", "Gain in decibels. Arrow keys change one dB; the adjacent gain editor allows 0.1 dB steps.")
         identify(self.gain, name + " gain in decibels", "Precise source gain. Arrow keys adjust by 0.1 dB. Enter applies a typed value.")
         identify(self.meter, name + " audio level", self.meter.accessibleDescription())

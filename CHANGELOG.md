@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.1.4-alpha — 2026-12-06
+
+- Added six independent stereo mixes: Main / track 1 and recording tracks 2–6. Inputs may feed any combination; new inputs default to Main. Existing program, radio and monitor routes are preserved. Source processing, faders, mute and per-mix master safety remain shared through the existing capture graph.
+- Added Mixing selections below the program VU meters and a Mixing button beside each input meter. The native panel has per-input assignment checkboxes, six live meters, Reset inputs to Main and a six-track recording switch. Assignments persist with source settings in SQL and can change live without reopening inputs.
+- Added optional six-track video recording in MKV / MP4 with AAC and audio-only recording in MKA with lossless FLAC. Record all six stereo streams, including silent mixes, with Main / Track 2–6 labels and Main as the default playback stream. Existing Main-only formats remain available; replay and RTMP use Main, while Icecast retains its radio mix.
+- Carry all six clock-aligned mixes over one bounded interleaved PCM pipe, then map them to independent FFmpeg audio streams. Limit audio encoder threads and report the track count in recording status. File mode changes retain the stopped-output setting guard.
+- Updated source routing controls and safe remote commands / state snapshots for track membership. Radio Ready Production now processes Main / the first audio stream while preserving additional tracks, supports MKA copies, and refuses output formats that would discard extra tracks.
+- Added real MKA / MKV / MP4 checks for stream counts, stereo layout, names, defaults, frequency isolation, shared timing, combined inputs, empty tracks, live reassignment / mute, capture reuse, independent radio / RTMP routes and production-copy preservation. Added native keyboard, accessible matrix, default / validation and persistence checks.
+
 ## 0.0.1.3-alpha — 2026-12-06
 
 - Renamed Sample Pad to Audio Pad throughout source selection, native controls, shortcuts, remote source labels and usage display. Retained saved audio banks, files, labels and shortcut keys under their compatible storage names.

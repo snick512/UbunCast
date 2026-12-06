@@ -93,8 +93,12 @@ class SettingsDialog(CenteredDialog):
         form = f.page(tabs, "Recording & replay", "Record and keep a rolling replay independently. Replay uses completed segments; its disk use can exceed the limit by one segment while that segment is being written. Saved replays stay in your recordings folder.")
         f.add(form, "recording.directory", "Recordings folder", "directory")
         f.add(form, "recording.audio_only", "Record audio only", "bool")
+        self.multitrack = f.add(form, "recording.multitrack", "Record six stereo tracks", "bool",
+                               hint="Save Main plus five independent stereo mixes. Video uses six AAC streams in MKV / MP4; audio-only uses lossless FLAC streams in MKA. Assign inputs with Mixing near the VU meters. Off keeps Main-only recording and its existing audio formats.")
         f.add(form, "recording.format", "Video container", "combo", choices=[("Matroska / MKV", "mkv"), ("MP4", "mp4")])
-        f.add(form, "recording.audio_format", "Audio recording format", "combo", choices=[("FLAC", "flac"), ("WAV 24-bit", "wav"), ("MP3", "mp3")])
+        self.single_audio_format = f.add(form, "recording.audio_format", "Main-only audio format", "combo", choices=[("FLAC", "flac"), ("WAV 24-bit", "wav"), ("MP3", "mp3")])
+        self.multitrack.toggled.connect(lambda checked: self.single_audio_format.setEnabled(not checked))
+        self.single_audio_format.setEnabled(not self.multitrack.isChecked())
         f.add(form, "replay.audio_only", "Audio-only replay", "bool")
         f.add(form, "replay.mode", "Replay limit", "combo", choices=[("Time and size", "both"), ("Time", "seconds"), ("Size", "megabytes")])
         f.add(form, "replay.seconds", "Replay duration", "int", 5, 7200, suffix=" s")

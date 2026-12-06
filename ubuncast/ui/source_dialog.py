@@ -134,9 +134,12 @@ class SourceDialog(CenteredDialog):
                 f.add(form, "settings." + key, label, "int", low, high, suffix=" px")
             f.add(form, "settings.opacity", "Opacity", "float", 0, 1)
         if kind in AUDIO_KINDS | {"video_file", "video_pad"}:
-            form = f.page(self.tabs, "Audio routes", "Program feeds RTMP, recording and replay. Radio feeds Icecast independently. Monitoring plays through the system's default output when headphone monitoring is enabled.")
-            for field, label in (("program", "Send to program"), ("radio", "Send to radio / Icecast"), ("monitor", "Send to headphone monitor")):
+            form = f.page(self.tabs, "Audio routes", "Main is track 1 and feeds RTMP, Main recording and replay. Tracks 2–6 are separate stereo recording mixes; enable six-track recording to save them. Radio and headphone monitoring keep their independent routes. Choose any combination.")
+            for field, label in (("program", "Send to Main / program"), ("radio", "Send to radio / Icecast"), ("monitor", "Send to headphone monitor")):
                 f.add(form, "settings." + field, label, "bool")
+            for number in range(2, 7):
+                f.add(form, f"settings.recording_tracks.{number}", f"Record on Track {number}", "bool",
+                      hint="Add this source to this independent stereo recording mix. It can also feed Main or any other recording track. Six-track recording must be enabled to save these mixes; source gain and mute apply to every assigned track.")
             form = f.page(self.tabs, "Audio processing", "Radio Ready Production isolates speech before shaping its tone and level. It feeds streams, recordings, replay and headphones from one shared source. Set physical microphone gain to avoid clipping.")
             preset = f.add(form, "settings.processing.preset", "Starting preset", "combo", choices=[*PRESETS, "Custom"])
             f.add(form, "settings.processing.enabled", "Enable radio processing", "bool")
