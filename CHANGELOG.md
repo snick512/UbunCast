@@ -1,9 +1,19 @@
 # Changelog
 
+## 0.0.1.2-alpha — 2026-12-06
+
+- Added Sample pad as an audio source, with ten independently labelled WAV / FLAC / MP3 slots saved in the source's SQL-backed settings. New banks start silent; empty slots remain available for later assignment.
+- Split the Sources view vertically when the active scene contains a sample pad. Added responsive square buttons, a bank selector, Edit sounds, Stop all, playing indicators, contextual accessible names and keyboard activation. The panel hides when the scene has no banks.
+- Play each sound once, restart that slot when triggered again, and overlap different slots. A coalescing background worker starts / closes bounded FFmpeg decoders; the audio clock never starts a process or loads whole files. Preserve short final audio blocks and release voices after playback, edits, removal, scene changes and shutdown.
+- Share each bank through the existing source gain, mute, audio processing and Program / Radio / Monitor routes. Added aggregate sample-trigger usage counts. Other capture sources and output encoders remain independent.
+- Added Studio controls and Sample pad subsections under Shortcuts. Ten optional triggers and a bank stop shortcut default to blank, target the displayed bank, suppress held-key repetition, and reject duplicate / prefix conflicts across both shortcut sections.
+- Added real-format playback, overlap / retrigger / stop, failure recovery, recording / radio / replay, source isolation, persistence, accessible desktop controls and keyboard shortcut checks. Updated the README with the audio-focused sample pad workflow.
+
 ## 0.0.1.1-alpha — 2026-12-04
 
 ### Follow-up updates — 2026-12-05
 
+- Reverted experimental GPU encoding support and restored the software H.264 path. Reworked the main README around audio casts, voice production and radio, with basic video presented as an optional accompaniment; retained relay, S3 delivery, viewer and technical setup guidance.
 - Added accessible names on actual form inputs, contextual labels for picker / icon buttons, screen-reader-readable help content, focusable validation messages and visible keyboard focus. Added keyboard source / recording activation and preview positioning.
 - Exposed painted audio meters as native read-only peak / RMS text with bounded updates. Added a precise gain editor beside a fader whose native values use real decibels, and stable mute-toggle labels / states.
 - Preserved table / list items and selection during refreshes. Added remote meter semantics, contextual action names, stable polling focus, keyboard tabs, login focus handling and separate status / error live regions.

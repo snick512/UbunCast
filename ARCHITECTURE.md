@@ -8,6 +8,7 @@
 | `storage.py` | SQLite / optional MySQL repositories, studio and usage tables, migration |
 | `controller.py` | Shared commands, persistence, remote command queue, public state snapshots |
 | `media/sources.py` | Bounded FFmpeg capture / decoder readers |
+| `media/sample_pad.py` | Ten triggered file voices, coalesced commands, bank mixing and decoder cleanup |
 | `media/dsp.py` | Radio filter graph, live mix gain, measurement, master safety ceiling |
 | `media/isolation.py` | Cached FFmpeg / model checks, CPU speech suppression, explicit FFT fallback |
 | `media/production.py` | Cancellable two-pass completed-file mastering, safe new copies and CPU benchmark |
@@ -19,6 +20,7 @@
 | `ui/` | Desktop administrator dashboard and configuration dialogs |
 | `ui/accessibility.py` | Native control labels, readable messages and stable table updates |
 | `ui/destinations.py` | Separate RTMP / Icecast destination selections and per-server controls |
+| `ui/sample_pad.py` | Responsive native pad buttons, displayed bank selection and playback state |
 
 ## Signal path
 
@@ -31,6 +33,10 @@ File production is a separate worker on the output executor. It measures a compl
 The compositor runs at the configured frame rate on a worker thread. It paints QImages, decoded frames, portal frames and text into one RGB canvas. Each encoder receives that same composed video and its selected audio bus. NumPy and Qt are the only mandatory Python dependencies beyond the standard library; FFmpeg / ffprobe are external programs and ffplay provides optional monitoring.
 
 No network encoder owns the microphone or camera. Starting or stopping a destination does not reconstruct the capture graph. Source capture / processing changes reconcile only affected decoders. File soundtracks use a companion audio decoder tied to the visual source's controls. Changing scenes changes the source set; the program clocks and outputs keep running.
+
+Sample pads implement the same audio-source pull / stop interface. Their ten slot assignments and labels live in the source settings JSON within the studio SQL repository. No sample plays until triggered. Each bank owns a command worker with at most one pending request per slot and one active file decoder per slot. A generation counter immediately excludes stopped / replaced voices from the mix and prevents stale starts from surviving a rapid retrigger or stop. The worker opens local files, uses the existing processing chain without looping, pads the final short block, and reaps completed / failed voices. Only bounded PCM queues sit in memory; files decode on demand. The bank sums its voices on the 20 ms clock, before the existing source fader, mute, route switches and master ceiling. Source reconciliation stops banks on edits / removal / scene changes; worker shutdown closes its remaining voices.
+
+The Sources column contains a vertical splitter whose lower sample-pad panel is visible only when banks exist in the active scene. Buttons persist across state polls; selecting a sample pad source or using the panel selector changes the target. Studio and sample-pad keyboard shortcuts have separate settings sections, share conflict validation, and apply only in the main studio window. Sample triggers have auto-repeat disabled. Dedicated controller commands validate the active source and slot before reaching the engine; runtime snapshots contain slot states and errors, not file assignments. Optional trigger counts use the existing aggregate usage database.
 
 Queues and decoder frame stores are bounded. Latest-frame video capture is retained, source audio buffering is limited, and headphone queues may drop delayed monitor blocks. Encoder queues instead fail the overloaded output to avoid silently dropping frames and changing the encoded A/V timeline. Video and audio retain their nominal frame / sample clocks; the UI reports missed deadlines and missing input blocks.
 

@@ -22,7 +22,7 @@ class CenteredDialog(W.QDialog):
         center(self)
 
 
-def file_picker(parent, directory=False, current="", title=None):
+def file_picker(parent, directory=False, current="", title=None, name_filter=""):
     dialog = W.QFileDialog(parent, title or ("Choose folder" if directory else "Choose media"), current)
     dialog.setOption(W.QFileDialog.Option.DontUseNativeDialog)
     if directory:
@@ -30,6 +30,8 @@ def file_picker(parent, directory=False, current="", title=None):
         dialog.setOption(W.QFileDialog.Option.ShowDirsOnly)
     else:
         dialog.setFileMode(W.QFileDialog.FileMode.ExistingFile)
+        if name_filter:
+            dialog.setNameFilter(name_filter)
     dialog.resize(760, 480)
     QtCore.QTimer.singleShot(0, lambda: center(dialog))
     return dialog.selectedFiles()[0] if dialog.exec() else None
@@ -121,7 +123,7 @@ class Form:
             value = value[key]
         return value
 
-    def add(self, form, path, label, kind="text", minimum=0, maximum=100, choices=None, suffix="", hint=""):
+    def add(self, form, path, label, kind="text", minimum=0, maximum=100, choices=None, suffix="", hint="", name_filter=""):
         value = self.value(path)
         wrapper = None
         if kind == "bool":
@@ -171,7 +173,7 @@ class Form:
                         if dialog.exec():
                             edit.setText(dialog.selectedColor().name())
                     else:
-                        selected = file_picker(wrapper, field_kind == "directory", edit.text(), "Choose " + label)
+                        selected = file_picker(wrapper, field_kind == "directory", edit.text(), "Choose " + label, name_filter)
                         if selected:
                             edit.setText(selected)
                 button.clicked.connect(choose)

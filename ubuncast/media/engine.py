@@ -22,6 +22,7 @@ from .dsp import amplitude, ceiling, levels
 from .isolation import isolation_plan
 from .output import Output
 from .replay import ReplayRing
+from .sample_pad import SamplePad
 from .sources import Decoder, audio_command, video_command, stop_process
 
 
@@ -79,6 +80,8 @@ class Engine:
     def _fingerprint(source, config):
         # Faders, routes, visibility, labels, position and opacity never reopen devices.
         s = source["settings"]
+        if source["kind"] == "sample_pad":
+            return json.dumps(["sample_pad", s["pads"], s["processing"], config["encoder"]["ffmpeg"]], sort_keys=True)
         keys = ("device", "backend", "path", "loop", "processing", "frequency") if source["kind"] in AUDIO_KINDS else (
             "device", "path", "loop", "capture_width", "capture_height", "capture_fps", "capture_x", "capture_y", "display", "screen_backend", "width", "height")
         return json.dumps([source["kind"], {k: s.get(k) for k in keys}, config["video"]], sort_keys=True)
@@ -111,7 +114,10 @@ class Engine:
             if present:
                 continue
             try:
-                if kind in AUDIO_KINDS:
+                if kind == "sample_pad":
+                    plan = isolation_plan(s["processing"], config["encoder"]["ffmpeg"])
+                    decoder = SamplePad(source, config, plan)
+                elif kind in AUDIO_KINDS:
                     plan = isolation_plan(s["processing"], config["encoder"]["ffmpeg"])
                     decoder = Decoder(audio_command(source, config, plan), 960 * 2 * 4, audio=True)
                     decoder.processing = plan
@@ -148,6 +154,25 @@ class Engine:
                 if old["id"] == source["id"]:
                     self.sources[index] = copy.deepcopy(source)
                     break
+
+    def sample_command(self, identifier, number=None):
+        with self.lock:
+            source = next((s for s in self.sources if s["id"] == identifier and s["kind"] == "sample_pad"), None)
+            decoder = self.decoders.get(identifier)
+            if source is None:
+                raise ValueError("Choose a sample pad in the active scene.")
+            if not isinstance(decoder, SamplePad) or decoder.fingerprint != self._fingerprint(source, self.config):
+                raise ValueError("The sample pad is preparing. Try again in a moment.")
+            if number is None:
+                decoder.stop_all()
+            else:
+                decoder.trigger(number)
+
+    def sample_status(self):
+        with self.lock:
+            return {source["id"]: self.decoders[source["id"]].status()
+                    for source in self.sources if source["kind"] == "sample_pad"
+                    and isinstance(self.decoders.get(source["id"]), SamplePad)}
 
     def set_portal_frame(self, identifier, image):
         with self.lock:

@@ -18,6 +18,7 @@ from .theme import apply_theme
 from .widgets import Meter, MixerStrip, Preview
 from .accessibility import identify, label_tabs, announce, sync_tree, Message
 from .destinations import DestinationsPage
+from .sample_pad import SamplePadPanel
 
 
 def label(text, name=None):
@@ -123,6 +124,12 @@ class Window(W.QMainWindow):
         row.addWidget(button("−", self.delete_scene, "quiet", accessible_name="Delete active scene"))
         layout.addLayout(row)
         layout.addSpacing(22)
+        self.sources_splitter = W.QSplitter(Qt.Orientation.Vertical)
+        identify(self.sources_splitter, "Sources and sample pad split", "Resize the Sources list and the sample pad below it by dragging the divider.")
+        layout.addWidget(self.sources_splitter, 1)
+        sources_area = W.QWidget()
+        layout = W.QVBoxLayout(sources_area)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(label("SOURCES", "eyebrow"))
         self.source_list = W.QTreeWidget()
         identify(self.source_list, "Sources in active scene", "Select with Up and Down. Enter edits the selected source. Space toggles a visual source's visibility. Use Move source up or down to change layer order.")
@@ -147,6 +154,9 @@ class Window(W.QMainWindow):
         row.addWidget(button("↓", lambda: self.reorder(1), accessible_name="Move selected source down", description="Moves this layer toward the back of the picture."))
         layout.addLayout(row)
         layout.addWidget(label("Top sources appear in front.", "muted"))
+        self.sources_splitter.addWidget(sources_area)
+        self.sample_pad = SamplePadPanel(self.command, self.edit_pad)
+        self.sources_splitter.addWidget(self.sample_pad)
         self.splitter.addWidget(widget)
 
     def build_center(self):
@@ -329,6 +339,17 @@ class Window(W.QMainWindow):
             else:
                 shortcut.activated.connect(lambda: self.command("master.mute", {"value": True}))
             self.shortcuts.append(shortcut)
+        for key, sequence in config["sample_pad_shortcuts"].items():
+            if not sequence:
+                continue
+            shortcut = QtGui.QShortcut(QtGui.QKeySequence(sequence), self)
+            shortcut.setAutoRepeat(False)
+            if key == "stop_all":
+                shortcut.activated.connect(self.sample_pad.stop_all)
+            else:
+                shortcut.activated.connect(lambda number=int(key): self.sample_pad.trigger(number))
+            self.shortcuts.append(shortcut)
+        self.sample_pad.set_shortcuts(config["sample_pad_shortcuts"])
         self.save_replay.setText("Save replay" + ("  ·  " + config["shortcuts"]["save_replay"] if config["shortcuts"]["save_replay"] else ""))
         self.tabs.setTabVisible(3, config["modules"]["stats"])
 
@@ -387,6 +408,7 @@ class Window(W.QMainWindow):
         return item.data(0, Qt.ItemDataRole.UserRole) if item else None
 
     def selected_source(self):
+        self.sample_pad.select_source(self.current_source_id())
         self.preview.selected = self.current_source_id()
         self.preview.describe()
         self.preview.update()
@@ -412,6 +434,15 @@ class Window(W.QMainWindow):
                 self.controller.refresh_sources()
             except Exception as exc:
                 self.show_notice(str(exc), True)
+
+    def edit_pad(self, identifier):
+        if identifier:
+            for index in range(self.source_list.topLevelItemCount()):
+                item = self.source_list.topLevelItem(index)
+                if item.data(0, Qt.ItemDataRole.UserRole) == identifier:
+                    self.source_list.setCurrentItem(item)
+                    self.edit_source()
+                    return
 
     def delete_source(self):
         identifier = self.current_source_id()
@@ -461,8 +492,17 @@ class Window(W.QMainWindow):
             if source["kind"] not in AUDIO_KINDS:
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(0, Qt.CheckState.Checked if source["visible"] else Qt.CheckState.Unchecked)
+            else:
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
         self.source_list.blockSignals(False)
         self.empty_sources.setVisible(not definitions)
+        was_hidden = self.sample_pad.isHidden()
+        self.sample_pad.update_sources(definitions)
+        if was_hidden and not self.sample_pad.isHidden():
+            sizes = self.splitter.sizes()
+            if self.width() >= 1100 and sizes[0] < 400:
+                self.splitter.setSizes([400, max(300, self.width() - 400 - sizes[2] - 70), sizes[2]])
+            self.sources_splitter.setSizes([300, 340])
         self.preview.sources = definitions
         self.preview.selected = self.current_source_id()
         self.preview.describe()
@@ -521,6 +561,7 @@ class Window(W.QMainWindow):
             with self.engine.lock:
                 definitions = copy.deepcopy(self.engine.sources)
             self.update_sources(definitions)
+            self.sample_pad.update_runtime(state["sample_pads"])
             self.preview.update()
             live = []
             for key, (group, status, toggle, initial) in self.output_cards.items():

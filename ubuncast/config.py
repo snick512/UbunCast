@@ -18,6 +18,8 @@ ACCENTS = {"Pink": "#ff4da6", "Green": "#65f59b", "Purple": "#ae83ff",
            "Blue": "#51b8ff", "Red": "#ff596d", "Orange": "#ffa454"}
 LIGHT_ACCENTS = {"Pink": "#a83278", "Green": "#157541", "Purple": "#7540bf",
                  "Blue": "#245cba", "Red": "#ba3443", "Orange": "#a45515"}
+SAMPLE_PAD_COUNT = 10
+SAMPLE_FORMATS = {".wav", ".flac", ".mp3"}
 
 DEFAULTS = {
     "version": 1,
@@ -51,6 +53,7 @@ DEFAULTS = {
                  "name": "ubuncast", "username": "", "password": ""},
     "shortcuts": {"record": "Ctrl+R", "rtmp": "Ctrl+Shift+S", "icecast": "Ctrl+I",
                   "replay": "Ctrl+B", "save_replay": "F9", "mute_all": "Ctrl+M"},
+    "sample_pad_shortcuts": {**{str(i): "" for i in range(1, SAMPLE_PAD_COUNT + 1)}, "stop_all": ""},
 }
 
 # The first profiles retain the original keys so existing installations migrate
@@ -103,7 +106,7 @@ RADIO_READY = {**RADIO_VOICE, "preset": "Radio Ready Production", "input_gain_db
                "limiter_db": -1.5, "oversample_limiter": True}
 PRESETS = {"Radio Ready Production": RADIO_READY, "Radio voice": RADIO_VOICE,
            "Gentle voice": GENTLE_VOICE, "Clean": CLEAN_AUDIO}
-AUDIO_KINDS = {"microphone", "desktop_audio", "audio_file", "tone"}
+AUDIO_KINDS = {"microphone", "desktop_audio", "audio_file", "tone", "sample_pad"}
 VIDEO_KINDS = {"camera", "screen", "video_file", "image", "text", "color", "test_pattern"}
 
 
@@ -227,7 +230,7 @@ def validate(config: dict) -> dict:
 
 
 def source_defaults(kind: str) -> dict:
-    return {"device": "default" if kind in AUDIO_KINDS else "/dev/video0", "media_audio": True,
+    settings = {"device": "default" if kind in AUDIO_KINDS else "/dev/video0", "media_audio": True,
             "backend": "pulse", "path": "", "loop": True,
             "x": 0, "y": 0, "width": 1280, "height": 720, "opacity": 1.0,
             "capture_width": 1280, "capture_height": 720, "capture_fps": 30,
@@ -236,6 +239,9 @@ def source_defaults(kind: str) -> dict:
             "text": "UbunCast", "font_family": "Sans Serif", "font_size": 60,
             "color": "#ff4da6", "program": True, "radio": True, "monitor": True,
             "processing": copy.deepcopy(RADIO_READY if kind == "microphone" else CLEAN_AUDIO)}
+    if kind == "sample_pad":
+        settings["pads"] = {str(i): {"path": "", "label": ""} for i in range(1, SAMPLE_PAD_COUNT + 1)}
+    return settings
 
 
 def processing_settings(values):
@@ -248,7 +254,21 @@ def processing_settings(values):
 def validate_source(kind, settings):
     if kind not in AUDIO_KINDS | VIDEO_KINDS:
         raise ValueError("Unknown source type.")
+    if not isinstance(settings, dict):
+        raise ValueError("Source settings must be an object.")
     c = merged(source_defaults(kind), settings)
+    if kind == "sample_pad":
+        pads = settings.get("pads", {})
+        if not isinstance(pads, dict) or any(key not in c["pads"] for key in pads):
+            raise ValueError("A sample pad supports slots 1 through 10.")
+        for key, pad in pads.items():
+            if not isinstance(pad, dict):
+                raise ValueError(f"Pad {key} settings must be an object.")
+        for key, pad in c["pads"].items():
+            single_line(pad["label"], f"Pad {key} label", 80)
+            single_line(pad["path"], f"Pad {key} file")
+            if pad["path"] and Path(pad["path"]).suffix.lower() not in SAMPLE_FORMATS:
+                raise ValueError(f"Pad {key}: choose a WAV, FLAC or MP3 file.")
     if "processing" in settings:
         c["processing"] = processing_settings(settings["processing"])
     for field in ("device", "path", "display", "font_family"):

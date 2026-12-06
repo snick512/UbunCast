@@ -1,12 +1,156 @@
 # UbunCast
 
-**Version 0.0.1.1-alpha** · MIT · © 2026 Tyeme Clifford
+**An audio studio for the shows you want to share.**
 
-A Python desktop broadcast studio for video, voice, and internet radio. Build a scene, shape your microphone sound, and send the same live program to independent outputs without filling the dashboard with settings.
+UbunCast is a Linux desktop studio focused on producing **audio casts**: internet radio, live talk shows, interviews, and recorded voice programs. Shape your microphone sound, build your mix, send the show to multiple destinations, and keep recordings and replay clips from the same program.
 
-![UbunCast desktop dashboard with synthetic demo sources](docs/studio.png)
+**Video is basic and serves presentation.** Add cover art, titles, a camera, or a screen share to accompany what listeners hear. Audio production is the focus; the visual tools give your cast a simple on-screen presence.
 
-## Install and launch
+Add the optional **UbunCast Relay** when you want an audio-only broadcast or a cast with a visual presentation to play on your own website.
+
+**Desktop 0.0.1.2-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+
+![UbunCast desktop studio with synthetic demo sources](docs/studio.png)
+
+[Audio studio features](#audio-tools-for-your-show) · [Host your own broadcast](#put-your-broadcast-on-your-own-website) · [Get started](#get-started) · [Technical details](#technical-details)
+
+## Audio tools for your show
+
+### Give your voice a radio-ready sound
+
+**Radio Ready Production** combines real-time voice isolation, filtering, a gentle gate, voice EQ, compression, and limiting. Reduce background noise, adjust Body and Presence, and keep speech levels more consistent while you stream or record.
+
+Choose Economy, Balanced, or Increased processing power. Voice isolation runs locally on the CPU, and the speech model is bundled with the application. Each effect has its own switch, with plain-language explanations to help you find the sound you want.
+
+For finished recordings, create a **Radio Ready Production** copy with two-pass loudness normalization. Keep the original and prepare a separate version for publishing.
+
+### Build the mix your listeners hear
+
+Bring in microphones, desktop audio, music, and video soundtracks. Use live faders, mute controls, and real peak / RMS meters to manage the mix. Separate **Program**, **Radio**, and **Monitor** routes let you choose what each audience hears: send your microphone to both broadcasts, keep a video soundtrack out of the radio mix, and choose what reaches your headphones.
+
+Audio capture and source processing are shared across outputs, so adding a destination does not open a second microphone or add another voice-isolation pass.
+
+### Cue jingles and sound effects from a sample pad
+
+Add a **Sample pad** source and assign up to **10 WAV, FLAC, or MP3 sounds**. Square pad buttons appear below the Sources list in a resizable split. Click a pad to play it once, click again to restart it, or overlap different pads. **Stop all** ends the sounds in that bank.
+
+The bank has its own mixer fader, mute, and Program / Radio / Monitor routes. Use **Studio settings → Shortcuts → Sample pad** for optional pad triggers and a stop shortcut; those assignments have their own section and start disabled. If the scene has several banks, the displayed bank receives the shortcuts.
+
+### Reach more listeners at once
+
+Send your program to **two Icecast servers and two RTMP destinations simultaneously**, while making a local recording and keeping a replay buffer. Icecast carries your radio mix; RTMP can carry audio alone or audio with a basic visual presentation. Each destination has its own start, stop, status, and error handling, so one failed connection can be handled while the others continue.
+
+The **Broadcast destinations** tab keeps server selections together, with separate pages for internet radio and RTMP streaming.
+
+### Keep the full show and the moments worth sharing
+
+Record audio locally while you broadcast, or save audio with its visual presentation. Choose audio-only FLAC, 24-bit WAV, or MP3, or H.264 / AAC video in MKV or MP4. Find completed files in the searchable **Recordings** tab, open their folder, or make a production copy.
+
+The rolling replay buffer keeps recent material within your chosen time and storage limits. Press **F9** or **Save replay** to export a clip from completed segments in the background. Older cached segments are cleared automatically.
+
+### Give your audio cast a simple visual presentation
+
+Use saved scenes to display artwork, text, color layers, a camera, a screen or window share, or a video file alongside the audio. Arrange visual sources in the live preview, show or hide layers, and switch scenes with simple cuts.
+
+These are basic presentation tools for the audio program. Video composition and H.264 encoding run on the CPU; keep resolution, frame rate, and the number of active outputs appropriate for your computer. Audio-only broadcasting, recording, and replay are available when you do not need a picture.
+
+### Run the studio from your phone
+
+Use the password-protected **mobile web console** on your local network to start or stop destinations, switch scenes, mute sources, record, and save replays. Its controls and meters follow the desktop studio's actual state.
+
+### Make the workspace yours
+
+Start with a black background and pink accent, or choose light mode and green, purple, blue, red, or orange accents. Adjust fonts, sizes, colors, keyboard shortcuts, and visible modules from Studio settings.
+
+Labelled controls, keyboard navigation, readable meter values, and expandable help make the studio easier to operate and learn. See the accessibility notes below for platform validation details.
+
+## Built for the way you broadcast
+
+| Your show | What UbunCast brings to it |
+| --- | --- |
+| Internet radio | Live voice processing, independent radio routing, and two Icecast destinations |
+| Audio casts and recorded voice | Microphone processing, music / desktop-audio mixing, searchable recordings, and separate production copies |
+| Live talk shows and interviews | Consistent voice levels, multiple streaming destinations, a local recording, and optional camera / title presentation |
+| Audio-led lessons and demonstrations | Microphone and desktop audio, replay clips, and an optional screen or window share |
+| Community broadcasts | An audio production studio plus an optional relay and a player on your own public domain |
+| Casts with a visual presentation | Basic scenes, artwork, titles, camera / screen sources, and audio with video recording |
+
+## Put your broadcast on your own website
+
+**UbunCast Relay** extends the studio with an independent broadcast server for audio-only casts or casts with video presentation. Run it on a reachable Linux machine at home or on a hosted server, then connect UbunCast as its RTMP source.
+
+The relay receives your feed, transcodes it for browser playback, and offers two delivery choices:
+
+- **Local delivery:** serve the live media from the relay server.
+- **S3 delivery:** automatically upload completed live segments and playlists to S3 compatible storage. Viewers retrieve the media directly from the bucket or its CDN.
+
+Export the **Video.js viewer** as a ZIP and put it on your public website. The viewer can live on a different machine and domain from the relay. In S3 mode, playback and broadcast status come from the bucket, so the relay's web dashboard can remain private. Optional visitor counts operate separately from playback.
+
+The player supports audio-only and video broadcasts, live/offline status, and reconnection between shows. Its playback formats target modern browsers on Android, iPhone/iPad, macOS, Windows, and Linux; check your intended devices when deploying.
+
+| Part | Its role |
+| --- | --- |
+| **UbunCast desktop** | Process and mix audio, stream, record, save replays, and add an optional visual presentation |
+| **UbunCast Relay** — optional | Receive the broadcast, transcode it, and publish the live media locally or to S3 |
+| **Video.js public viewer** | Let your audience listen, or watch the accompanying presentation, from your website |
+
+The relay has its own installer and password-protected dashboard for input keys, encoding, storage, viewer branding, and retention. It lives entirely in [`ubuncast-relay/`](ubuncast-relay/README.md) and can be installed independently of the desktop studio.
+
+## Get started
+
+### Install the desktop studio
+
+From the repository root on Ubuntu or Debian:
+
+```bash
+sudo apt install python3 python3-venv ffmpeg libegl1 libopengl0 libxcb-cursor0 libxkbcommon-x11-0
+./install.sh --desktop
+./run.sh
+```
+
+The installer sets up the Python environment. `--desktop` also adds a launcher and icon for the current user. Requirements, manual installation, and a demo profile are in the technical section below.
+
+### Build your first audio cast
+
+1. **Add your microphone.** Select **Add source → USB / system microphone** and choose your device.
+2. **Set your sound.** New microphones start with **Radio Ready Production**. Check the meters as you speak, set your physical input gain to avoid clipping, and adjust Voice isolation or Production tone as needed.
+3. **Build your mix.** Add music or desktop audio if needed, set source faders, and choose the Program, Radio, and Monitor routes.
+4. **Connect your destinations.** Enter server addresses and credentials in **Studio settings → Icecast** or **RTMP**. Each supports Server 1 and Server 2. For audio-only RTMP, enable **Send audio only** in that server's profile.
+5. **Go live.** Open **Broadcast destinations**, select the servers you want, and use **Start selected Icecast** and/or **Start selected RTMP**.
+6. **Keep a copy.** Start local recording or the replay buffer when you want to save the show or capture clips. In **Studio settings → Recording & replay**, select **Record audio only** and **Audio-only replay** for an audio-only workflow.
+
+To add a visual presentation, place artwork, titles, a camera, a screen share, or video in the scene. Double-click a source to edit it and drag visual sources in the preview to position them. Turn off the corresponding audio-only output switches when you want those visuals included.
+
+The optional relay can occupy one RTMP destination while another carries the same program to a different service.
+
+### Add your own relay and public viewer
+
+On the Linux machine that will host the relay, use the `ubuncast-relay/` directory:
+
+```bash
+cd ubuncast-relay
+sudo apt install python3 python3-venv ffmpeg
+./install.sh
+./run.sh serve
+```
+
+Choose an administrator password during installation, then open **http://127.0.0.1:8788/** on that machine.
+
+1. In **RTMP input**, set the hostname your studio can reach, then reveal the server URL and private stream key.
+2. Paste those into an RTMP server profile in the desktop studio, select that destination, and start streaming.
+3. In the relay's **S3 delivery** page, choose **Local server only** or configure **S3 compatible storage** and its public playback URL.
+4. In **Public viewer**, configure your viewer origin and appearance, then download the viewer ZIP and extract it into your website's public folder. Re-export after changing the source or branding.
+
+Public deployment needs reachable addresses, HTTPS, and the appropriate playback permissions. The [relay setup guide](ubuncast-relay/README.md) covers router access, S3 credentials, CORS, retention, and service deployment.
+
+## Technical details
+
+Expand the sections below for setup requirements, signal paths, formats, deployment behavior, and development notes.
+
+<details>
+<summary><strong>Desktop requirements, installation options, and demo mode</strong></summary>
+
+### Install and launch
 
 Linux is the supported capture platform. Use Python **3.11 or newer**, FFmpeg / ffprobe, and Qt 6. PySide6 is installed by the project; a distribution-provided PyQt6 installation can also run it.
 
@@ -36,18 +180,12 @@ To try the dashboard with synthetic sources in a separate profile:
 
 The demo adds a title, background, and quiet test tone only if the scene is empty. It does not start a stream, recording, replay buffer, or headphone playback.
 
-## Your first broadcast
+</details>
 
-1. Click **Add source**, choose **USB / system microphone**, then select the detected USB microphone. PulseAudio / PipeWire is the usual choice; ALSA devices and manual device names are also available.
-2. Leave **Radio Ready Production** enabled in the source editor. New microphones start with CPU-based neural voice isolation, 80 Hz high-pass, 14 kHz low-pass, a gentle gate, voice EQ, two compressors, and a −1.5 dB oversampled limiter. Use **Voice isolation** to choose processing power and strength; every effect has its own switch. Existing microphones keep their saved settings: select the new preset to upgrade them.
-3. Speak and watch the real meters. Set the microphone's physical gain to avoid clipping; the preset cannot repair an already clipped microphone signal. Use a fader for the mix level. The final master has a separate configurable sample-peak safety ceiling.
-4. Add a **Camera**, **Screen / window share**, image, video, or text. Double-click a source for capture and placement settings. Check / uncheck a visual source to show / hide it. Move sources up and down to change layer order; select a visual source and drag in the preview to reposition it.
-5. Open **Studio settings → RTMP → Server 1 / Server 2**, supply each service's URL and private key, and choose shared bitrate, frame rate and canvas settings in **Video & audio**. Select servers in **Broadcast destinations → RTMP servers**, then click **Start selected RTMP**. The clock begins after FFmpeg produces output. Each RTMP server can send audio only if its service accepts audio-only FLV.
-6. Configure **Icecast → Server 1 / Server 2** separately, select them in **Broadcast destinations → Icecast servers**, then click **Start selected Icecast**. Two RTMP streams, two radio streams, recording and replay can run together.
+<details>
+<summary><strong>Voice isolation, Radio Ready Production, and file mastering</strong></summary>
 
-**Clean** bypasses source processing. **Radio voice** and **Gentle voice** remain available. Voice presets are useful starting settings; microphone position and physical input gain still matter.
-
-## Radio Ready Production
+### Radio Ready Production
 
 The live signal path is input gain → high-/low-pass → noise suppression → gentle gate → voice EQ → two compressors → source limiter → shared mixer. The microphone is processed once for all enabled outputs, including local recordings. Music and desktop-audio sources remain clean by default.
 
@@ -78,7 +216,7 @@ The tone settings follow the supplied production script:
 | Source limiter | −1.5 dBFS, 5 ms look-ahead, 50 ms release; automatic level boost disabled |
 | File mastering | −16 LUFS integrated, −1.5 dBTP, 11 LU range, 192 kbps AAC / MP3 |
 
-### Completed-file production copies
+#### Completed-file production copies
 
 Select a completed recording, then click **Recordings → Radio Ready Production**. You can also choose a raw media file. The dialog saves the loudness / bitrate / processing switches as administrator preferences. Leave **Apply voice processing** off for recordings that already contain the live voice chain; enable it for raw speech and choose either the preset or a saved audio source's processing settings. Stop outputs before mastering so the live program retains its CPU budget.
 
@@ -92,9 +230,9 @@ The first pass measures the file; the second uses those measurements to normaliz
 
 Two-pass mastering needs a completed file. It is kept out of the live capture path, avoiding the multi-second look-ahead of dynamic live loudness normalization. The live preset uses compression and limiting instead. Oversampled source limiting reduces inter-sample overshoot; the mixer's master ceiling remains a separate sample-peak safety measure.
 
-### CPU and GPU
+#### Local processing and CPU use
 
-All three suppression modes run in FFmpeg with one audio filter thread per source. Mono voice processes one channel, then feeds both stereo output channels. No PyTorch, CUDA, external inference server or GPU driver is required. RNNoise's small CPU inference cost does not justify a GPU dependency for this release. GPU speech inference is not implemented; selecting a GPU video encoder would not accelerate these audio filters.
+All three suppression modes run locally on the CPU in FFmpeg with one audio filter thread per source. Mono voice processes one channel, then feeds both stereo output channels. No PyTorch, CUDA, external inference server or GPU driver is required. The same processed audio feeds every enabled output; voice isolation is not repeated for each destination.
 
 Measure the complete preset on your own computer:
 
@@ -106,7 +244,12 @@ This reports FFmpeg CPU seconds divided by ten seconds of synthetic audio as a p
 
 Implementation references: [FFmpeg audio filters](https://ffmpeg.org/ffmpeg-filters.html#arnndn), [RNNoise](https://github.com/xiph/rnnoise), and [bundled model provenance](ubuncast/assets/models/NOTICE.md).
 
-## Sources and scenes
+</details>
+
+<details>
+<summary><strong>Sources, scenes, screen capture, and audio routing</strong></summary>
+
+### Sources and scenes
 
 | Source | Capture / behavior |
 | --- | --- |
@@ -116,6 +259,7 @@ Implementation references: [FFmpeg audio filters](https://ffmpeg.org/ffmpeg-filt
 | Screen / window share | Qt desktop picker using the system portal on Wayland, or FFmpeg X11 region capture |
 | Video file | Looping or one-shot video, optional soundtrack, independent audio routes |
 | Audio file | Looping or one-shot audio, with routes and processing |
+| Sample pad | Up to ten WAV / FLAC / MP3 sounds, triggered on demand, with bank gain, mute and audio routes |
 | Image / text / color | Position, bounds and opacity; text has its own font, size and color |
 | Test pattern / tone | Synthetic inputs for checking the complete signal chain |
 
@@ -123,13 +267,13 @@ Only the selected scene contributes to the program. Scene changes are cuts; new 
 
 Source order and all source properties persist. The source editor preserves aspect ratio inside the configured rectangle. File audio and video use separate paced decoders; this first version does not provide frame-accurate seeking or an A/V offset control.
 
-### Screen capture on Wayland
+#### Screen capture on Wayland
 
 Use **Desktop picker / PipeWire portal**. Your desktop presents its own screen / window selection dialog. Install PipeWire, `xdg-desktop-portal`, and your desktop's ScreenCast portal backend if screen sharing is unavailable. Qt Multimedia's FFmpeg backend must be available. X11 region capture requires a real X11 session; it does not capture an arbitrary Wayland desktop through XWayland.
 
 See [Qt screen capture support](https://doc.qt.io/qt-6/qscreencapture.html) and [Qt Multimedia on Linux](https://doc.qt.io/qt-6/qtmultimedia-linux.html).
 
-## Independent audio routes
+### Independent audio routes
 
 Each audio source has three route switches:
 
@@ -143,7 +287,30 @@ For example, send your microphone to both program and radio, while keeping a vid
 
 Meters show sample peak and RMS in **dBFS**, with green / yellow / red ranges and a peak hold marker. These are real signal measurements, not animations. Headphone monitoring uses ffplay and has software latency; hardware direct monitoring is preferable when you need immediate voice feedback. Use headphones to prevent feedback.
 
-## Icecast setup
+### Sample pad setup and playback
+
+1. Select **Add source → Sample pad** and give the bank a name.
+2. In **Samples**, choose up to ten WAV, FLAC, or MP3 files and optional button labels. Blank labels use filenames; clear a file field to empty that slot. Files stay in their original location.
+3. Configure **Audio routes** and save. The Sources column splits vertically, with the bank's square buttons below the source list. Drag its divider to resize; the grid adapts to the available width and scrolls when needed. **Edit sounds** reopens the displayed bank's settings.
+4. Click a loaded pad to play its sound once. Another click restarts that slot; other slots keep playing. **Stop all** stops the displayed bank. Empty slots are disabled.
+5. For keyboard triggers, open **Studio settings → Shortcuts → Sample pad**. Set individual triggers, for example `Ctrl+1`, and an optional bank stop shortcut. Blank entries disable shortcuts. Studio controls have their own subsection; duplicate and prefix conflicts across both sections are rejected.
+
+Selecting a sample pad source or choosing its bank below Sources changes the shortcut target. Shortcuts act while the main studio window is active; holding a key does not repeatedly retrigger a sound. Switching to a scene without pads hides the panel. Leaving a scene, removing a bank, or editing its sound / processing configuration stops that bank; returning to it does not start playback automatically.
+
+Samples decode on demand with bounded audio buffers, rather than loading entire files into memory or playing as soon as a scene opens. Allow for FFmpeg startup and audio buffering. One voice per slot keeps concurrent playback limited to ten sounds per bank. Optional source processing applies to each playing sound; the source fader, mute and route switches control the combined bank. Its shared mix reaches RTMP, Icecast, recordings, replay and headphones according to those routes. Use the master meter to leave headroom when overlapping sounds.
+
+</details>
+
+<details>
+<summary><strong>RTMP, Icecast, multiple destinations, recording, and replay</strong></summary>
+
+### Basic video presentation and encoding
+
+Visual outputs use CPU-based H.264 / AAC encoding. In **Studio settings → Video & audio**, configure the canvas size, frame rate, encoder speed, stream bitrate, recording / replay CRF, and stream keyframe interval. Lower CRF values increase file quality and size. Keep these settings modest when the computer is also handling voice processing and several outputs.
+
+For an audio-only cast, enable **Send audio only** for each RTMP destination and choose **Record audio only** / **Audio-only replay** under **Recording & replay** as needed. Icecast is always audio-only. Video remains available for basic scene presentation when those switches are off.
+
+### Icecast setup
 
 In **Studio settings → Icecast**, supply:
 
@@ -156,7 +323,7 @@ Use a matching mount extension for your selected codec. MP3 is the compatibility
 
 Protocol details: [FFmpeg Icecast and RTMP documentation](https://ffmpeg.org/ffmpeg-protocols.html).
 
-## Multiple broadcast destinations
+### Multiple broadcast destinations
 
 The dashboard's **Broadcast destinations** tab holds server selections and individual controls, with separate **RTMP servers** and **Icecast servers** pages. There are two independently configured destinations of each type. The existing server settings remain in Server 1; Server 2 starts unselected with empty credentials.
 
@@ -165,13 +332,13 @@ The dashboard's **Broadcast destinations** tab holds server selections and indiv
 - A server's own **Start / Stop** button controls that connection regardless of its selection. The main Stop button stops all connections of that type, including any running server you subsequently unchecked.
 - State and errors are independent. An unreachable server does not tear down healthy destinations, recordings or replay. Stop a failed connection before retrying if it is still finishing cleanup.
 
-All destinations share the same captures and source processing. RTMP uses the program audio bus; both Icecast servers use the radio bus. Each destination has its own encoder and bounded queues, so total upload bandwidth and encoding CPU increase with the number of destinations. Check the intended resolution and frame rate on the broadcast machine.
+All destinations share the same captures and source processing. RTMP uses the program audio bus; both Icecast servers use the radio bus. Each destination has its own encoder and bounded queues, so total upload bandwidth and CPU encoding work increase with the number of destinations. Check the intended audio configuration and, when using visual presentation, resolution and frame rate on the broadcast machine.
 
 The mobile console has its own **Broadcast destinations** tab with the same selections and individual controls. Server addresses and credentials remain editable only in the desktop settings and are omitted from the console's state response.
 
-## Recording and replay
+### Recording and replay
 
-**Local recording** supports H.264 / AAC in MKV or MP4, and audio-only FLAC, 24-bit WAV, or MP3. Set the folder in **Recording & replay**. MKV is the default for video. Stop recording and allow finalization before opening the file; MP4 especially depends on a clean finish.
+**Local recording** supports audio-only FLAC, 24-bit WAV, or MP3, and H.264 / AAC in MKV or MP4 when keeping a visual presentation. Set the folder and audio-only switch in **Recording & replay**. MKV is the default for video. Stop recording and allow finalization before opening the file; MP4 especially depends on a clean finish.
 
 Recordings and replay exports appear in the searchable **Recordings** tab. Double-click one to open it, or use **Open folder**. Incomplete files are marked in the catalog rather than reported as successfully saved.
 
@@ -182,7 +349,12 @@ Recordings and replay exports appear in the searchable **Recordings** tab. Doubl
 - Stopping the buffer discards its cache. Exported files remain in your recordings folder. Stale disposable caches are removed on the next launch.
 - Each active output has its own encoder. Lower resolution / FPS or select a faster encoder preset if the computer cannot keep up. An overloaded encoder fails visibly instead of silently accumulating an unlimited queue or retiming the recording.
 
-## Mobile web console
+</details>
+
+<details>
+<summary><strong>Mobile console, accessibility, appearance, and keyboard controls</strong></summary>
+
+### Mobile web console
 
 1. Open **Studio settings → Mobile console**.
 2. Enable the console. Choose **Mobile / LAN**, set a password of at least eight characters, and leave the single port at **8787** or select another port.
@@ -193,7 +365,7 @@ If hostname discovery cannot find your LAN IP, use the address shown by your sys
 
 Passwords are stored as salted scrypt hashes. Sessions expire, password / bind changes revoke sessions, login attempts are limited, and commands require a CSRF token and matching origin. The console cannot edit credentials or arbitrary files. Usage statistics count successful console visits and actions without storing visitor IP addresses.
 
-## Screen readers and keyboard access
+### Screen readers and keyboard access
 
 Source, studio and production settings give the actual input controls accessible names and descriptions, including file / color chooser buttons and expandable help. Icon-only dashboard buttons have meaningful names. Mixer mute buttons expose their checked state, and the gain controls report real decibels: the fader steps by 1 dB and the adjacent editor allows 0.1 dB adjustment.
 
@@ -212,7 +384,7 @@ The remote console supplies labelled actions and meters, native checkbox selecti
 
 Linux screen readers use Qt's AT-SPI bridge. If Qt does not detect an active accessibility service on your desktop, try `QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 ./run.sh`. See [accessibility validation](docs/accessibility-and-destinations.md) for the checks performed and the remaining desktop / live-server checks.
 
-## Appearance, modules, and keyboard controls
+### Appearance, modules, and keyboard controls
 
 Appearance follows the same configurable approach as UbunTunes: a black background and pink accent by default, six neon accents, dark / light mode, installed font selection, point size, and custom background, panel, text, secondary text and accent colors. Light mode uses darker accent variants for legibility. Blank custom colors follow the palette. Compact controls and preview visibility are configurable. Appearance changes work while broadcasting.
 
@@ -229,7 +401,56 @@ Modules can be disabled individually in the administrator dashboard. The mobile 
 
 Shortcuts are editable in **Studio settings → Shortcuts** and apply while the studio window is focused.
 
-## Data and optional MySQL / MariaDB
+The separate **Sample pad** subsection provides ten optional slot triggers plus **Stop all pads in this bank**. All start blank. They control the bank displayed below Sources in the active scene; the current studio shortcuts remain under **Studio controls**.
+
+</details>
+
+<details>
+<summary><strong>Relay server, S3 delivery, and public viewer deployment</strong></summary>
+
+### From studio to audience
+
+```mermaid
+flowchart TD
+    Studio["UbunCast desktop"] -->|RTMP| Relay["UbunCast Relay"]
+    Relay -->|"Local HLS delivery"| Viewer["Video.js viewer on your website"]
+    Relay -->|"Automatic HLS uploads"| Bucket["S3 bucket or CDN"]
+    Bucket -->|"Playlists and media"| Viewer
+```
+
+The relay accepts one authenticated publisher at a time. Its default output is a single H.264/AAC HLS rendition using fragmented MP4 segments, capped at 720 pixels high, 30 FPS, 2,500 kbps video, and 128 kbps audio. Bitrates, picture height, encoder preset, CPU threads, segment length, live window, and retention are configurable. Audio-only mode publishes AAC HLS.
+
+The relay uses Python 3.11+ and FFmpeg/ffprobe. Its Python server has no mandatory third-party packages. It has its own virtual environment, private JSON settings, SQLite database, administrator password, and optional MySQL/MariaDB driver. The viewer is static HTML, CSS, and JavaScript with Video.js; the installer downloads the player assets for local hosting, with a pinned CDN fallback.
+
+### Three distinct web and input surfaces
+
+| Surface | Default | Purpose |
+| --- | --- | --- |
+| Desktop mobile console | Port `8787`, when enabled | Trusted-LAN control of the desktop studio |
+| Relay administrator dashboard | `http://127.0.0.1:8788/` | Relay configuration and operations |
+| Relay RTMP input | Port `1935`, application `live` | Stream-key-protected broadcaster input |
+| Exported public viewer | Your chosen website/domain | Audience playback from the configured media origin |
+
+Classic RTMP ingest is unencrypted. Configure a reachable host, router forwarding where needed, and a private network or TLS proxy when transport encryption is required. The relay dashboard binds to loopback by default; use an HTTPS reverse proxy for remote administration. Deployment examples are in [`ubuncast-relay/deploy/`](ubuncast-relay/deploy/).
+
+### S3 delivery and retention
+
+Configure the provider's API endpoint, signing region, bucket, dedicated prefix, access/secret keys, and public bucket or CDN URL. Select the supported addressing style and, when required, object ACL behavior. Temporary session tokens can be entered for generic S3 credentials; renewing expiring credentials remains an administrator task.
+
+The relay uploads initialization data and completed media fragments before publishing the playlists that reference them. Failed uploads back off and retry the newest complete window. Unique session paths prevent fragments from different shows being mixed. Local cache limits and optional remote deletion control storage use; retained fragments are not a complete on-demand recording archive.
+
+The public bucket/CDN must allow anonymous reads and cross-origin GET/HEAD access from the viewer origin. Keep `.m3u8` playlists, `live.json`, and error responses out of CDN caches; immutable media fragments may be cached. The dashboard provides a connection test and CORS/policy helpers. Its CORS replacement action affects the whole bucket and requires explicit confirmation.
+
+The exported ZIP contains public playback URLs and appearance settings. Cloud credentials and stream keys stay on the relay. Optional visit/play counters send aggregate events back to the relay without storing visitor IPs or identifiers, and their availability does not control playback.
+
+Ordinary HLS introduces several segments of viewing delay. Validate the actual storage provider, network, browser, and target devices during deployment. Full instructions, deployment examples, and relay-specific checks are in the [UbunCast Relay README](ubuncast-relay/README.md).
+
+</details>
+
+<details>
+<summary><strong>Desktop storage, optional MySQL/MariaDB, diagnostics, and tests</strong></summary>
+
+### Data and optional MySQL / MariaDB
 
 The default private data directory is `$XDG_CONFIG_HOME/ubuncast` or `~/.config/ubuncast`. Override it using `--data-dir PATH`.
 
@@ -252,7 +473,7 @@ Create an empty MySQL / MariaDB database and a user permitted to create and modi
 
 Switching back to SQLite copies the current data back and makes dated private backups of the previous SQLite databases. Do not edit the retained SQLite files while using MySQL; the active backend is authoritative. To move between two MySQL destinations, return to SQLite first, then migrate to the empty new destination.
 
-## Diagnostics and tests
+### Diagnostics and tests
 
 ```bash
 ./run.sh --diagnose
@@ -265,8 +486,23 @@ For an unattended studio, configure the console and non-interactive sources firs
 
 Source / encoder failures appear in **Activity**, source tooltips and the footer notice. Confirm selected devices, camera-supported sizes and frame rates, service credentials, and FFmpeg capabilities. Use the source editor's **Save** action to retry a failed capture source.
 
-## Project scope
+</details>
 
-This is an OBS-inspired initial studio, with CPU composition / H.264 encoding, two RTMP destinations and two Icecast destinations. It does not yet include OBS plugins, browser sources, GPU encoders, transitions, automatic network reconnect, media transport / seeking controls, or per-source A/V delay correction. Capture adapters target Linux. See [ARCHITECTURE.md](ARCHITECTURE.md), [STYLE_GUIDE.md](STYLE_GUIDE.md), and [CHANGELOG.md](CHANGELOG.md).
+## Current scope
 
-Application source is MIT licensed, © 2026 Tyeme Clifford. External Qt bindings, FFmpeg and other dependencies retain their own licenses.
+UbunCast is an alpha audio-casting studio: voice isolation, audio processing and routing, internet radio, multi-destination broadcasting, local recording, and replay are its core purpose. Its video support is deliberately basic, providing scenes and visual sources for presentation alongside the audio. Composition and H.264 encoding use the CPU. The desktop supports two RTMP destinations and two Icecast destinations, with capture adapters targeting Linux.
+
+GPU encoding, OBS plugins, browser sources, scene transitions, automatic network reconnect, media transport/seeking controls, and per-source A/V delay correction are not implemented.
+
+The relay is a separate application, currently version **0.3.0**. It receives one publisher and creates one encoded HLS quality rendition. Ordinary HLS latency and the single-rendition design should be considered when planning a broadcast. Its rolling media cache is separate from the desktop's recordings and replay exports.
+
+## Project guides and license
+
+- [Relay server and viewer guide](ubuncast-relay/README.md)
+- [Architecture](ARCHITECTURE.md)
+- [Style guide](STYLE_GUIDE.md)
+- [Desktop changelog](CHANGELOG.md) and [relay changelog](ubuncast-relay/CHANGELOG.md)
+- [Versioning](VERSIONING.md)
+- [Audio validation](docs/audio-validation.md) and [accessibility/destination validation](docs/accessibility-and-destinations.md)
+
+UbunCast application source is [MIT licensed](LICENSE.txt), © 2026 Tyeme Clifford. Qt bindings, FFmpeg, Video.js, and other dependencies retain their own licenses.

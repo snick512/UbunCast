@@ -1,4 +1,4 @@
-from ..config import ACCENTS, NETWORK_OUTPUTS
+from ..config import ACCENTS, NETWORK_OUTPUTS, SAMPLE_PAD_COUNT
 from ..qt import QtGui, QtWidgets as W, Signal
 from ..security import hash_password, redact
 from .forms import CenteredDialog, Form
@@ -128,9 +128,18 @@ class SettingsDialog(CenteredDialog):
         f.add(form, "database.username", "Username")
         f.add(form, "database.password", "Password", "password")
 
-        form = f.page(tabs, "Shortcuts", "Shortcuts work while the studio window is focused.")
+        self.shortcut_tabs = W.QTabWidget()
+        label_tabs(self.shortcut_tabs, "Keyboard shortcut sections")
+        tabs.addTab(self.shortcut_tabs, "Shortcuts")
+        form = f.page(self.shortcut_tabs, "Studio controls", "Shortcuts work while the studio window is focused. Leave a field blank to disable that shortcut.")
         for key, label in (("record", "Toggle recording"), ("rtmp", "Toggle RTMP"), ("icecast", "Toggle Icecast"), ("replay", "Toggle replay buffer"), ("save_replay", "Save replay"), ("mute_all", "Mute all audio")):
             f.add(form, "shortcuts." + key, label)
+        form = f.page(self.shortcut_tabs, "Sample pad", "Optional shortcuts trigger the bank currently shown below Sources in the active scene. Select another sample pad source or use its bank selector to change the target. Leave blank to disable; for example, use Ctrl+1 for Pad 1.")
+        for number in range(1, SAMPLE_PAD_COUNT + 1):
+            f.add(form, f"sample_pad_shortcuts.{number}", f"Trigger pad {number}",
+                  hint="Plays this slot once in the displayed sample pad bank. Repeated presses restart the sound; holding the key does not repeat it. Other slots can play at the same time. Blank disables the shortcut.")
+        f.add(form, "sample_pad_shortcuts.stop_all", "Stop all pads in this bank",
+              hint="Stops all playing or starting sounds in the displayed bank. Other audio sources and sample pad banks continue. Blank disables the shortcut.")
 
     def read(self):
         values = self.form.read()
@@ -140,14 +149,16 @@ class SettingsDialog(CenteredDialog):
             values["console"]["password_hash"] = ""
         if self.password.text():
             values["console"]["password_hash"] = hash_password(self.password.text())
-        used = set()
-        for text in values["shortcuts"].values():
+        used = []
+        for text in [*values["shortcuts"].values(), *values["sample_pad_shortcuts"].values()]:
             if not text:
                 continue
             sequence = QtGui.QKeySequence(text)
-            if sequence.isEmpty() or sequence.toString() in used:
-                raise ValueError("Choose valid, different keyboard shortcuts, or leave a shortcut blank.")
-            used.add(sequence.toString())
+            if sequence.isEmpty() or not sequence.toString() or any(
+                    sequence.matches(other) != QtGui.QKeySequence.SequenceMatch.NoMatch or
+                    other.matches(sequence) != QtGui.QKeySequence.SequenceMatch.NoMatch for other in used):
+                raise ValueError("Choose valid shortcuts that do not duplicate or prefix another studio or sample pad shortcut, or leave the field blank.")
+            used.append(sequence)
         return values
 
     def select_destination(self, identifier):

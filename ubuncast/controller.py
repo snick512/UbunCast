@@ -136,6 +136,19 @@ class Controller:
             self.apply_settings(values)
         elif action == "replay.save":
             self.engine.save_replay()
+        elif action in {"sample.trigger", "sample.stop_all"}:
+            identifier = args.get("id")
+            if not isinstance(identifier, str):
+                raise ValueError("Choose a sample pad in the active scene.")
+            source = self.store.source(identifier)
+            if source["scene_id"] != self.scene_id or source["kind"] != "sample_pad":
+                raise ValueError("Choose a sample pad in the active scene.")
+            number = args.get("number")
+            if action == "sample.trigger" and (type(number) is not int or not 1 <= number <= 10):
+                raise ValueError("Choose a pad from 1 to 10.")
+            self.engine.sample_command(identifier, number if action == "sample.trigger" else None)
+            if action == "sample.trigger":
+                self.count("sample_pad_trigger")
         elif action in {"source.mute", "source.gain", "source.visible"}:
             source = self.store.source(args.get("id", ""))
             if source["scene_id"] != self.scene_id:
@@ -213,6 +226,7 @@ class Controller:
             sources[-1]["levels"] = measured.get(source["id"], {"peak": -90, "rms": -90})
             sources[-1]["has_audio"] = has_audio(source)
         state = {"outputs": output_states, "destinations": destinations, "scene_id": self.scene_id, "scenes": self.store.scenes(),
+                 "sample_pads": self.engine.sample_status(),
                  "sources": sources, "master": master,
                  "replay": self.engine.replay.status() if self.engine.replay else {"seconds": 0, "megabytes": 0, "segments": 0},
                  "exporting": self.engine.exporting, "modules": dict(self.config.values["modules"]),

@@ -1,6 +1,6 @@
 import copy
 
-from ..config import AUDIO_KINDS, PRESETS, source_defaults, validate_source
+from ..config import AUDIO_KINDS, PRESETS, SAMPLE_PAD_COUNT, source_defaults, validate_source
 from ..devices import audio_devices, camera_devices
 from ..qt import QtWidgets as W
 from .forms import CenteredDialog, Form
@@ -9,7 +9,7 @@ from .accessibility import identify, label_tabs, Message
 
 KINDS = [("USB / system microphone", "microphone"), ("Desktop audio", "desktop_audio"),
          ("Camera", "camera"), ("Screen / window share", "screen"),
-         ("Video file", "video_file"), ("Audio file", "audio_file"), ("Image", "image"),
+         ("Video file", "video_file"), ("Audio file", "audio_file"), ("Sample pad", "sample_pad"), ("Image", "image"),
          ("Text", "text"), ("Color layer", "color"), ("Test pattern", "test_pattern"), ("Test tone", "tone")]
 
 
@@ -70,7 +70,16 @@ class SourceDialog(CenteredDialog):
             if kind == "desktop_audio":
                 settings["device"] = "@DEFAULT_MONITOR@"
         self.form = f = Form({"settings": settings})
-        form = f.page(self.tabs, "Source", "Changes to capture or processing restart only this source. Live mute and faders are on the main dashboard.")
+        description = ("Assign up to 10 WAV, FLAC or MP3 sounds. Empty slots are allowed. Click a pad below Sources to play it once; click again to restart. Different pads can overlap. Editing this bank stops its sounds."
+                       if kind == "sample_pad" else "Changes to capture or processing restart only this source. Live mute and faders are on the main dashboard.")
+        form = f.page(self.tabs, "Samples" if kind == "sample_pad" else "Source", description)
+        if kind == "sample_pad":
+            for number in range(1, SAMPLE_PAD_COUNT + 1):
+                f.add(form, f"settings.pads.{number}.label", f"Pad {number} label",
+                      hint="Optional button name. Leave blank to use the sound's filename. This does not rename the file.")
+                f.add(form, f"settings.pads.{number}.path", f"Pad {number} sound", "file",
+                      name_filter="Audio samples (*.wav *.flac *.mp3 *.WAV *.FLAC *.MP3)",
+                      hint="Choose a WAV, FLAC or MP3 file. Clear this field to empty the slot. Files stay in their original location; keep them available while using the pad.")
         if kind in {"microphone", "desktop_audio", "camera"}:
             picker = W.QComboBox()
             identify(picker, "Detected capture devices")
@@ -221,6 +230,11 @@ class SourceDialog(CenteredDialog):
                 from pathlib import Path
                 if not Path(settings["path"]).is_file():
                     raise ValueError("Choose an existing media file.")
+            if kind == "sample_pad":
+                from pathlib import Path
+                for number, pad in settings["pads"].items():
+                    if pad["path"] and not Path(pad["path"]).expanduser().is_file():
+                        raise ValueError(f"Pad {number}: choose an existing WAV, FLAC or MP3 file, or clear the slot.")
             source = copy.deepcopy(self.source) if self.source else {"scene_id": self.scene_id, "gain_db": 0, "muted": False, "visible": True}
             source.update(name=name, kind=kind, settings=settings)
             self.result_source = source
