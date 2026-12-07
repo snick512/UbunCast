@@ -1,0 +1,6 @@
+[
+  {"file": "neon-boot.flac", "title": "Neon Boot", "role": "Intro", "seconds": 60, "description": "A space-synth opening with boot-up bells, pulsing bass, stereo arpeggios, a breakdown and a resolved landing."},
+  {"file": "packet-shift.flac", "title": "Packet Shift", "role": "Segue", "seconds": 8, "description": "A quick chiptune transition with a rising data sweep and a bright musical catch."},
+  {"file": "orbit-offline.flac", "title": "Orbit Offline", "role": "Outro", "seconds": 16, "description": "A closing synth groove that steps down into a soft, spacious sign-off."},
+  {"file": "quantum-quiz.flac", "title": "Quantum Quiz", "role": "Thinking", "seconds": 30, "description": "An original game-show thinking bed with playful computer bells, clock ticks and a final answer chime."}
+]

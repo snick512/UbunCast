@@ -259,6 +259,8 @@ def source_defaults(kind: str) -> dict:
             "recording_tracks": {str(number): False for number in range(2, 7)},
             "processing": copy.deepcopy(RADIO_READY if kind == "microphone" else CLEAN_AUDIO)}
     if kind in PAD_KINDS:
+        # Legacy banks retain silent local playback until explicitly enabled.
+        settings["local_output"] = False
         settings["pads"] = {str(i): {"path": "", "label": ""} for i in range(1, SAMPLE_PAD_COUNT + 1)}
     return settings
 
@@ -282,6 +284,8 @@ def validate_source(kind, settings):
     if any(type(value) is not bool for value in c["recording_tracks"].values()):
         raise ValueError("Recording track assignments must be true or false.")
     if kind in PAD_KINDS:
+        if type(c["local_output"]) is not bool:
+            raise ValueError("Local output must be true or false.")
         pads = settings.get("pads", {})
         if not isinstance(pads, dict) or any(key not in c["pads"] for key in pads):
             raise ValueError("A pad bank supports slots 1 through 10.")
@@ -294,6 +298,9 @@ def validate_source(kind, settings):
             formats = VIDEO_PAD_FORMATS if kind == "video_pad" else SAMPLE_FORMATS
             if pad["path"] and Path(pad["path"]).suffix.lower() not in formats:
                 raise ValueError(f"Pad {key}: choose a supported video file." if kind == "video_pad" else f"Pad {key}: choose a WAV, FLAC or MP3 file.")
+            if pad["path"].startswith("builtin:"):
+                from .media.starter_sounds import pad_media_path
+                pad_media_path(pad["path"])
     if "processing" in settings:
         c["processing"] = processing_settings(settings["processing"])
     for field in ("device", "path", "display", "font_family"):

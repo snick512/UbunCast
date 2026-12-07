@@ -136,7 +136,7 @@ class Controller:
             self.apply_settings(values)
         elif action == "replay.save":
             self.engine.save_replay()
-        elif action in {"sample.trigger", "sample.stop", "sample.stop_all"}:
+        elif action in {"sample.trigger", "sample.stop", "sample.stop_all", "sample.seek"}:
             identifier = args.get("id")
             if not isinstance(identifier, str):
                 raise ValueError("Choose a pad bank in the active scene.")
@@ -146,13 +146,19 @@ class Controller:
             number = args.get("number")
             if action != "sample.stop_all" and (type(number) is not int or not 1 <= number <= 10):
                 raise ValueError("Choose a pad from 1 to 10.")
-            if action == "sample.stop":
+            if action == "sample.seek":
+                seconds = args.get("seconds")
+                if type(seconds) not in (int, float):
+                    raise ValueError("Provide the seek position in seconds.")
+                self.engine.sample_command(identifier, number, position=seconds)
+                self.count(source["kind"] + "_seek")
+            elif action == "sample.stop":
                 self.engine.sample_command(identifier, number, stop=True)
             else:
                 self.engine.sample_command(identifier, number if action == "sample.trigger" else None)
             if action == "sample.trigger":
                 self.count(source["kind"] + "_trigger")
-        elif action in {"source.mute", "source.gain", "source.visible", "source.tracks"}:
+        elif action in {"source.mute", "source.gain", "source.visible", "source.tracks", "source.local_output"}:
             source = self.store.source(args.get("id", ""))
             if source["scene_id"] != self.scene_id:
                 raise ValueError("Select the source's scene first.")
@@ -162,6 +168,10 @@ class Controller:
                 tracks = validate_tracks(args.get("tracks"))
                 source["settings"]["program"] = 1 in tracks
                 source["settings"]["recording_tracks"] = {str(number): number in tracks for number in range(2, 7)}
+            elif action == "source.local_output":
+                if source["kind"] not in PAD_KINDS or type(args.get("value")) is not bool:
+                    raise ValueError("Choose a pad bank and use true or false for local output.")
+                source["settings"]["local_output"] = args["value"]
             elif action == "source.gain":
                 from .config import number
                 number(args.get("value"), -60, 18, "Source gain")
@@ -236,6 +246,8 @@ class Controller:
             sources[-1]["levels"] = measured.get(source["id"], {"peak": -90, "rms": -90})
             sources[-1]["has_audio"] = has_audio(source)
             sources[-1]["tracks"] = source_tracks(source) if has_audio(source) else []
+            if source["kind"] in PAD_KINDS:
+                sources[-1]["local_output"] = source["settings"].get("local_output", False)
         state = {"outputs": output_states, "destinations": destinations, "scene_id": self.scene_id, "scenes": self.store.scenes(),
                  "sample_pads": self.engine.sample_status(),
                  "sources": sources, "master": master,

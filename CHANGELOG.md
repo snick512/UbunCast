@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.0.1.6-alpha — 2026-12-06
+
+- Added a playback strip at the bottom of the program preview for Audio Pad and Video Pad: a sound / clip selector, Play / Pause / Resume, a clickable / draggable seek bar, elapsed / duration and remaining-time readouts. It follows newly triggered slots, supports selecting an overlapping sound, and stays available with the preview hidden.
+- Added accurate forward / backward seeking for file-backed and bundled pads. Playing clips continue; paused or stopped clips stay paused at the new cue position. Paused video seeks display the target frame without consuming soundtrack audio. Video and audio seek from the same offset on the existing mixer clock; other Audio Pad voices and output encoders continue.
+- Probe duration metadata in a separate bounded worker, advance positions only as the mixer consumes samples, and expose sanitized runtime timing through the shared controller. Audio playback remains available if duration inspection fails. Coalesce seek requests by slot and discard stale decoder generations, retaining one video frame while a seek prepares.
+- Added native keyboard seeking, descriptive screen-reader labels and read-only timing, stable selection / drag behavior during refreshes, and cancellation of pending drag actions on media or scene changes. Seek actions use existing usage counters and a validated active-scene command boundary.
+- Show elapsed, duration and remaining time in tenths of a second. Passive timing updates and a focused slider update at most once per second; dragging and accepted playback actions receive immediate feedback.
+- Kept the playback controls readable at 900×600 and with larger fonts in dark / light modes. The preview and scrollable lower pages share space without overlapping, while existing splitter choices are retained when they fit.
+- Added real WAV / FLAC / MP3 and keyframe-spanning video seek checks, pause / resume / end behavior, bundled cueing, overlap isolation, unavailable metadata, bounded requests, native mouse / keyboard controls and an encoded recording check for picture / soundtrack order and paused silence.
+
+Validation: **100 automated tests passed**, followed by **24 focused desktop checks** after the final layout adjustments. Version output, diagnostics, audio benchmark and wheel build passed. The final package was checked against the playback / UI sources and bundled sound / model assets, including their notices and the MIT license. Application version `0.0.1.6-alpha` matches package version `0.0.1.6a0`.
+
+## 0.0.1.5-alpha — 2026-12-06
+
+- Added four original futuristic / chiptune defaults: Neon Boot (60-second intro), Packet Shift (8-second segue), Orbit Offline (16-second outro) and Quantum Quiz (30-second game-show thinking bed). The stereo 48 kHz FLAC files, catalog and MIT notice ship in the package; no sample downloads, new dependencies or runtime synthesis are needed.
+- New Audio Pads start with these four cues. Existing banks keep their assignments and can add the defaults into empty, unlabelled slots from Edit sounds. Portable built-in references survive a change of installation path; normal user media remains in its original location.
+- Added an independent, persistent Play on system output checkbox above each Audio Pad / Video Pad bank and in source settings. New banks enable local playback; legacy banks remain opt-in. The switch follows the displayed bank, is keyboard / screen-reader accessible, and changes live without reopening its media.
+- Share one bounded system-output player between regular pad playback and headphone monitoring. Local pads retain normal source / master gain and mute, and do not double when monitoring is also enabled. Stream and recording assignments remain independent; stopping, pausing, switching scenes and disabling the last local route release or silence playback appropriately.
+- Reduced raw-audio player probing so short cues start promptly rather than waiting for the default analysis buffer. A real FFplay / simulated-device timing check began playback in about 0.13 seconds; physical device latency depends on the user's audio setup.
+- Added file duration / format / level checks, safe default insertion and persistence checks, deterministic mixer route isolation / non-duplication checks, native switch tests and real FFplay output lifecycle checks with a simulated audio device. Included the reproducible NumPy / FFmpeg composition script.
+
 ## 0.0.1.4-alpha — 2026-12-06
 
 - Added six independent stereo mixes: Main / track 1 and recording tracks 2–6. Inputs may feed any combination; new inputs default to Main. Existing program, radio and monitor routes are preserved. Source processing, faders, mute and per-mix master safety remain shared through the existing capture graph.

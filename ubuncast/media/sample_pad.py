@@ -2,14 +2,16 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import copy
-from pathlib import Path
+import math
 import threading
+import time
 
 import numpy as np
 
 from ..config import SAMPLE_PAD_COUNT
-from .sources import Decoder, audio_command
 from .video_pad import VideoVoice
+from .starter_sounds import pad_media_path
+from .pad_timing import AudioVoice, probe_pad_media
 
 
 class SamplePad:
@@ -23,6 +25,9 @@ class SamplePad:
         self.voices, self.pending, self.errors = {}, {}, {}
         self.generations = {i: 0 for i in range(1, SAMPLE_PAD_COUNT + 1)}
         self.states = {i: "ready" if self._pad(i)["path"] else "empty" for i in self.generations}
+        self.metadata, self.positions, self.touched = {}, {i: 0.0 for i in self.generations}, {i: 0.0 for i in self.generations}
+        self.seek_frame = None
+        self.metadata_pool = None
         self.thread = None
 
     def _pad(self, number):
@@ -31,7 +36,23 @@ class SamplePad:
     def start(self):
         self.thread = threading.Thread(target=self._run, name="sample-pad", daemon=True)
         self.thread.start()
+        self.metadata_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pad-metadata")
+        self.metadata_pool.submit(self._inspect)
         return self
+
+    def _inspect(self):
+        for number in self.generations:
+            if self.stopped.is_set():
+                break
+            if not self._pad(number)["path"]:
+                continue
+            try:
+                info = probe_pad_media(pad_media_path(self._pad(number)["path"]), self.config, video=self.is_video)
+                with self.lock:
+                    self.metadata.setdefault(number, info)
+            except Exception:
+                # A duration is optional. Playback reports any real file error.
+                continue
 
     def trigger(self, number):
         if type(number) is not int or not 1 <= number <= SAMPLE_PAD_COUNT:
@@ -41,6 +62,7 @@ class SamplePad:
         with self.lock:
             if self.stopped.is_set():
                 raise ValueError("This pad bank is no longer active.")
+            self.touched[number] = time.monotonic()
             if self.states[number] in {"starting", "playing"}:
                 self.states[number] = "paused"
                 return
@@ -53,14 +75,18 @@ class SamplePad:
                         self._stop_slot(other)
             self.generations[number] += 1
             # One pending command per slot; repeated keys never build a queue.
-            self.pending[number] = (self.generations[number], True)
+            self.pending[number] = (self.generations[number], True, 0.0)
+            self.positions[number] = 0.0
             self.states[number] = "starting"
             self.errors.pop(number, None)
         self.wakeup.set()
 
     def _stop_slot(self, number):
         self.generations[number] += 1
-        self.pending[number] = (self.generations[number], False)
+        self.pending[number] = (self.generations[number], False, 0.0)
+        self.positions[number] = 0.0
+        if self.seek_frame and self.seek_frame[0] == number:
+            self.seek_frame = None
         self.states[number] = "ready" if self._pad(number)["path"] else "empty"
         self.errors.pop(number, None)
 
@@ -77,6 +103,44 @@ class SamplePad:
                 self._stop_slot(number)
         self.wakeup.set()
 
+    def seek(self, number, seconds):
+        if type(number) is not int or number not in self.generations:
+            raise ValueError("Choose a pad from 1 to 10.")
+        if type(seconds) not in (int, float):
+            raise ValueError("Seek position must be a finite number of seconds, zero or greater.")
+        try:
+            seconds = float(seconds)
+        except OverflowError as exc:
+            raise ValueError("Seek position must be a finite number of seconds, zero or greater.") from exc
+        if not math.isfinite(seconds) or seconds < 0:
+            raise ValueError("Seek position must be a finite number of seconds, zero or greater.")
+        with self.lock:
+            if self.stopped.is_set():
+                raise ValueError("This pad bank is no longer active.")
+            duration = self.metadata.get(number, {}).get("duration")
+            if duration is None:
+                raise ValueError("This pad's duration is unavailable or still loading.")
+            seconds = min(seconds, duration)
+            self.touched[number] = time.monotonic()
+            if seconds >= duration:
+                self._stop_slot(number)
+                self.positions[number] = duration
+            else:
+                resume = self.states[number] in {"starting", "playing"}
+                old = self.voices.get(number)
+                if self.is_video:
+                    if old and old[1].last_frame is not None:
+                        self.seek_frame = (number, (old[1].last_frame, old[1].width, old[1].height))
+                    for other in self.generations:
+                        if other != number:
+                            self._stop_slot(other)
+                self.generations[number] += 1
+                self.positions[number] = seconds
+                self.pending[number] = (self.generations[number], True, seconds)
+                self.states[number] = "starting" if resume else "paused"
+                self.errors.pop(number, None)
+        self.wakeup.set()
+
     def pull(self):
         samples = np.zeros((960, 2), dtype="<f4")
         with self.lock:
@@ -84,6 +148,8 @@ class SamplePad:
                 if generation != self.generations[number] or self.states[number] == "paused":
                     continue
                 block = decoder.pull()
+                duration = self.metadata.get(number, {}).get("duration")
+                self.positions[number] = min(decoder.position, duration) if duration is not None else decoder.position
                 if block is not None:
                     samples += block
         return samples
@@ -92,13 +158,16 @@ class SamplePad:
         with self.lock:
             for number, (generation, voice) in self.voices.items():
                 if generation == self.generations[number] and isinstance(voice, VideoVoice) and voice.last_frame is not None:
+                    self.seek_frame = None
                     return voice.last_frame, voice.width, voice.height
+            if self.seek_frame and self.states[self.seek_frame[0]] in {"starting", "playing", "paused"}:
+                return self.seek_frame[1]
         return None
 
     def _current(self, number, generation):
         return not self.stopped.is_set() and generation == self.generations[number]
 
-    def _switch(self, number, generation, play):
+    def _switch(self, number, generation, play, start_seconds=0.0):
         with self.lock:
             if not self._current(number, generation):
                 return
@@ -112,20 +181,32 @@ class SamplePad:
                 return
         decoder = None
         try:
-            path = Path(self._pad(number)["path"]).expanduser().resolve()
+            path = pad_media_path(self._pad(number)["path"])
             if not path.is_file():
                 raise ValueError("The media file is missing. Choose it again in source settings.")
             source = copy.deepcopy(self.source)
             source["settings"].update(path=str(path), loop=False)
+            try:
+                info = probe_pad_media(path, self.config, video=self.is_video)
+            except Exception:
+                if self.is_video:
+                    raise
+                # Audio playback remains available if duration inspection fails.
+                info = {"duration": None, "has_audio": True}
+            with self.lock:
+                self.metadata[number] = info
+                if not self._current(number, generation):
+                    return
+                if info["duration"] is not None and start_seconds >= info["duration"]:
+                    self.states[number] = "ready"
+                    self.positions[number] = info["duration"]
+                    self.seek_frame = None
+                    return
             if self.is_video:
-                decoder = VideoVoice(source, self.config, self.processing)
+                decoder = VideoVoice(source, self.config, self.processing, start_seconds=start_seconds, metadata=info)
             else:
                 source["kind"] = "audio_file"
-                command = audio_command(source, self.config, self.processing, paced=False)
-                # Keep the last partial 20 ms block, including very short sounds.
-                index = command.index("-af") + 1
-                command[index] += ",apad=pad_len=960"
-                decoder = Decoder(command, 960 * 2 * 4, audio=True, buffered=True)
+                decoder = AudioVoice(source, self.config, self.processing, start_seconds=start_seconds, duration=info["duration"])
                 decoder.start()
             if decoder.state == "failed":
                 raise ValueError(decoder.error or "The sound could not be started.")
@@ -148,6 +229,8 @@ class SamplePad:
         retired = []
         with self.lock:
             for number, (generation, decoder) in list(self.voices.items()):
+                if self._current(number, generation) and self.states[number] == "paused" and isinstance(decoder, VideoVoice):
+                    decoder.prime()
                 done = decoder.state == "failed" or decoder.drained
                 if not done:
                     continue
@@ -155,6 +238,9 @@ class SamplePad:
                 retired.append(decoder)
                 if self._current(number, generation):
                     self.states[number] = "failed" if decoder.state == "failed" else "ready"
+                    self.positions[number] = self.metadata.get(number, {}).get("duration") or decoder.position
+                    if self.seek_frame and self.seek_frame[0] == number:
+                        self.seek_frame = None
                     if decoder.state == "failed":
                         self.errors[number] = decoder.error or "The sound could not be decoded."
         for decoder in retired:
@@ -168,8 +254,8 @@ class SamplePad:
                 with self.lock:
                     commands = list(self.pending.items())
                     self.pending.clear()
-                for number, (generation, play) in commands:
-                    self._switch(number, generation, play)
+                for number, (generation, play, position) in commands:
+                    self._switch(number, generation, play, position)
                 self._reap()
         finally:
             with self.lock:
@@ -185,12 +271,20 @@ class SamplePad:
         self.wakeup.set()
         if self.thread:
             self.thread.join(timeout=8)
+        if self.metadata_pool:
+            self.metadata_pool.shutdown(wait=True, cancel_futures=True)
         self.state = "stopped"
 
     def status(self):
         with self.lock:
-            return [{"number": number, "state": self.states[number], "error": self.errors.get(number, "")}
-                    for number in self.generations]
+            result = []
+            for number in self.generations:
+                duration = self.metadata.get(number, {}).get("duration")
+                position = self.positions[number]
+                result.append({"number": number, "state": self.states[number], "error": self.errors.get(number, ""),
+                               "position": position, "duration": duration, "remaining": max(0, duration - position) if duration is not None else None,
+                               "seekable": duration is not None, "touched": self.touched[number]})
+            return result
 
     @property
     def error(self):

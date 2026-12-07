@@ -5,6 +5,7 @@ from pathlib import Path
 from ..config import SAMPLE_PAD_COUNT
 from ..qt import Qt, QtCore, QtWidgets as W
 from .accessibility import identify
+from .help_text import FIELD_HELP
 
 
 class SamplePadPanel(W.QWidget):
@@ -28,6 +29,11 @@ class SamplePadPanel(W.QWidget):
         self.selector.currentIndexChanged.connect(lambda *_: self.render())
         header.addWidget(self.selector, 1)
         layout.addLayout(header)
+        self.local_output = W.QCheckBox("Play on system output")
+        identify(self.local_output, self.pad_name + " play on system output", FIELD_HELP["settings.local_output"])
+        self.local_output.setToolTip(FIELD_HELP["settings.local_output"])
+        self.local_output.toggled.connect(self.toggle_local_output)
+        layout.addWidget(self.local_output)
         self.scroll = W.QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -127,6 +133,10 @@ class SamplePadPanel(W.QWidget):
     def render(self):
         identifier = self.selector.currentData()
         source = self.sources.get(identifier)
+        self.local_output.blockSignals(True)
+        self.local_output.setChecked(bool(source and source["settings"].get("local_output", False)))
+        self.local_output.setEnabled(bool(source))
+        self.local_output.blockSignals(False)
         statuses = {slot["number"]: slot for slot in self.runtime.get(identifier, [])}
         loaded = 0
         for number, button in enumerate(self.buttons, 1):
@@ -161,6 +171,11 @@ class SamplePadPanel(W.QWidget):
         source = self.sources.get(self.selector.currentData())
         if source and source["settings"]["pads"][str(number)]["path"]:
             self.command("sample.trigger", {"id": source["id"], "number": number})
+
+    def toggle_local_output(self, enabled):
+        identifier = self.selector.currentData()
+        if identifier:
+            self.command("source.local_output", {"id": identifier, "value": enabled})
 
     def stop_all(self):
         identifier = self.selector.currentData()

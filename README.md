@@ -8,7 +8,9 @@ UbunCast is a Linux desktop studio focused on producing **audio casts**: interne
 
 Add the optional **UbunCast Relay** when you want an audio-only broadcast or a cast with a visual presentation to play on your own website.
 
-**UbunCast Desktop 0.0.1.4-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+**UbunCast Desktop 0.0.1.6-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+
+The latest update adds seeking, Play / Pause / Resume, and elapsed / duration / remaining time below the program preview for both pads. It builds on the four original futuristic starter sounds and each bank's independent **Play on system output** switch. See the [changelog](CHANGELOG.md) and [version history](VERSIONING.md).
 
 ![UbunCast desktop studio with synthetic demo sources](docs/studio.png)
 
@@ -41,6 +43,23 @@ Select **Mixing…** below the program VU meters, or **Mixing** beside an input'
 Add an **Audio Pad** source for up to **10 WAV, FLAC, or MP3 sounds**, or a **Video Pad** for up to **10 video clips**. Their square buttons stack below Sources, with Video Pad above Audio Pad when both are loaded. Click to play, click again to pause, and click again to resume. Every tile has a small **■ Stop** button to stop and rewind it; **Stop all** resets the displayed bank.
 
 Audio sounds can overlap. Each Video Pad bank plays one clip at a time, replacing its picture and soundtrack together when you choose another clip. Videos play once; pausing holds the frame, and stopping or finishing clears that video layer to reveal the scene underneath. Bank faders, mute, and Program / Radio / Monitor routes control their audio.
+
+**Seek and control playback below the program preview.** The selector identifies the Audio Pad sound or Video Pad clip being controlled; triggering a pad selects it automatically. Use **Play / Pause / Resume**, click anywhere on the seek bar, or drag and release to change position. The readout shows elapsed time, total duration and time remaining. Keyboard controls include Left / Right for one second, Page Up / Down for ten seconds, and Home / End for the beginning / end.
+
+Seeking while paused keeps the clip paused and shows the new video frame. Seeking a stopped slot cues it at that position, ready to resume. A playing clip continues from its new position, with video and soundtrack seeking together. Seeking one Audio Pad sound preserves other overlapping sounds; Video Pad keeps one clip per bank. Seeking to the end finishes the slot; Play restarts it, and Stop rewinds to zero. The controls remain available when the preview is hidden. Duration inspection runs in the background; a file with no readable duration can still play, with seeking disabled. These controls change the pad heard on its enabled broadcast, recording and local routes.
+
+New Audio Pads include four original futuristic / chiptune sounds, ready to play:
+
+| Slot | Sound | Use | Length |
+| --- | --- | --- | --- |
+| 1 | **Neon Boot** | Space-synth intro with a build, breakdown and landing | 1:00 |
+| 2 | **Packet Shift** | Mid-show segue / musical catch | 0:08 |
+| 3 | **Orbit Offline** | Closing groove and soft sign-off | 0:16 |
+| 4 | **Quantum Quiz** | Original game-show thinking bed with clock ticks and an answer chime | 0:30 |
+
+They ship as stereo 48 kHz lossless FLAC, with matched loudness and faded edges, under the project's MIT license. Replace or clear any slot as usual. For an existing bank, select **Edit sounds → Add starter sounds to empty slots**; assigned files and reserved labels are preserved. Existing banks keep their current assignments.
+
+Each Audio Pad and Video Pad bank has a **Play on system output** switch directly above its tiles and in its source settings. It lets you hear the bank through your default speakers or headphones without enabling **Headphone monitor**. New banks enable it; existing banks keep it off until selected. Source gain, master gain, mute, pause and Stop apply, while stream and recording routing stays independent. If both local playback and monitoring are on, the bank plays once through the same output device. Regular pad playback uses its normal mix level; the Headphone gain setting applies to sources heard through the monitor route. Use headphones when a microphone or desktop capture could pick up the local output.
 
 Use **Studio settings → Shortcuts → Audio Pad** or **Video Pad** for optional play / pause keys and a bank stop shortcut. Each has its own section and starts disabled. Existing Sample Pad assignments and shortcuts are retained as Audio Pad.
 
@@ -267,14 +286,14 @@ Implementation references: [FFmpeg audio filters](https://ffmpeg.org/ffmpeg-filt
 | Screen / window share | Qt desktop picker using the system portal on Wayland, or FFmpeg X11 region capture |
 | Video file | Looping or one-shot video, optional soundtrack, independent audio routes |
 | Audio file | Looping or one-shot audio, with routes and processing |
-| Audio Pad | Up to ten WAV / FLAC / MP3 sounds; play / pause / resume, individual stops, bank gain, mute and audio routes |
-| Video Pad | Up to ten video clips; one-shot picture / soundtrack playback, pause / resume, stop / clear, position and opacity |
+| Audio Pad | Up to ten WAV / FLAC / MP3 sounds; four original starter cues, play / pause / resume, seek / timing, individual stops and independent local playback |
+| Video Pad | Up to ten video clips; one-shot picture / soundtrack playback, pause / resume, synchronized seek / timing, stop / clear, independent local playback, position and opacity |
 | Image / text / color | Position, bounds and opacity; text has its own font, size and color |
 | Test pattern / tone | Synthetic inputs for checking the complete signal chain |
 
 Only the selected scene contributes to the program. Scene changes are cuts; new capture sources initialize after the switch. Hidden visual sources continue decoding so they can be shown immediately. Muting affects all of a source's audio routes. A video source's visibility and soundtrack mute are separate controls.
 
-Source order and all source properties persist. The source editor preserves aspect ratio inside the configured rectangle. File audio and video use separate paced decoders; this first version does not provide frame-accurate seeking or an A/V offset control.
+Source order and all source properties persist. The source editor preserves aspect ratio inside the configured rectangle. Ordinary **Audio file** and **Video file** sources use paced file readers. Interactive seeking is available through **Audio Pad / Video Pad**, where video and soundtrack advance on the shared mixer clock. A per-source A/V offset control is not available.
 
 #### Screen capture on Wayland
 
@@ -292,6 +311,7 @@ Each audio input can feed Main, any combination of recording tracks 2–6, and t
 | Recording tracks 2–6 | Additional stereo mixes saved in six-track recordings |
 | Radio | Icecast output only |
 | Monitor | Default system playback output, when headphone monitoring is enabled |
+| Regular pad playback | Default system output for banks with **Play on system output** enabled, independently of headphone monitoring |
 
 For example, send your microphone to both program and radio, while keeping a video soundtrack out of the radio mix. The USB microphone is opened once and shared across outputs. Live mute, gain and route changes do not reopen it. Capture and processing changes restart the affected source.
 
@@ -320,17 +340,18 @@ Removing an input from Main removes it from RTMP, Main-only recordings and repla
 ### Audio Pad and Video Pad setup
 
 1. Select **Add source → Audio Pad** or **Video Pad** and name the bank.
-2. In **Sounds** or **Clips**, choose up to ten files and optional button labels. Audio Pad accepts WAV, FLAC and MP3. Video Pad accepts MP4, M4V, MKV, MOV, WebM, AVI, MPEG / MPG and TS, subject to FFmpeg's codec support. Blank labels use filenames; clear a file field to empty that slot. Files stay in their original location.
-3. Configure **Audio routes**. Video Pad also offers **Include soundtrack** and **Position** settings. New Video Pad sources start at the front of the scene; use source ordering, position, visibility and opacity to arrange the presentation.
+2. In **Sounds** or **Clips**, choose up to ten files and optional button labels. New Audio Pads start with the four included jingles listed above; replace or clear them as needed. Use **Add starter sounds to empty slots** to add them to an existing bank. Audio Pad accepts WAV, FLAC and MP3. Video Pad accepts MP4, M4V, MKV, MOV, WebM, AVI, MPEG / MPG and TS, subject to FFmpeg's codec support. Blank labels use filenames; clear a file field to empty that slot. Your files stay in their original location; included sounds ship with the application.
+3. Choose **Play on system output** to hear the bank without enabling Headphone monitor. New banks enable this switch; existing banks remain opt-in. Configure **Audio routes** for the stream and recording mixes. Video Pad also offers **Include soundtrack** and **Position** settings; enable the soundtrack to hear its audio. New Video Pad sources start at the front of the scene; use source ordering, position, visibility and opacity to arrange the presentation.
 4. Save. Controls appear below Sources, with Video Pad above Audio Pad when both exist. Drag the Sources divider to resize the area; the grid adapts to its width and the bank stack scrolls on smaller windows. **Edit sounds** / **Edit clips** reopens the displayed bank's settings.
 5. Click a tile to play once, click again to pause, and click again to resume from the same position. The tile's small **■** button stops and rewinds that slot. **Stop all** resets the displayed bank. Empty slots are disabled.
-6. For keyboard control, open **Studio settings → Shortcuts → Audio Pad** or **Video Pad**. For example, assign `Ctrl+1` to audio slot 1 and `Alt+1` to video slot 1. Optional keys perform the same play / pause / resume action. Each type has a bank stop shortcut. Blank entries disable keys; duplicates and prefix conflicts across all shortcut sections are rejected.
+6. Use the playback strip **below the program preview** to select a sound / clip, Play / Pause / Resume, and seek by clicking or dragging the slider. The strip follows newly triggered slots and shows elapsed time, duration and time remaining in tenths of a second. Paused or stopped clips stay paused at a new cue position; playing clips continue. With the slider focused, Left / Right seek one second, Page Up / Down ten seconds, and Home / End the beginning / end. The controls stay available when the preview is hidden.
+7. For pad trigger shortcuts, open **Studio settings → Shortcuts → Audio Pad** or **Video Pad**. For example, assign `Ctrl+1` to audio slot 1 and `Alt+1` to video slot 1. Optional keys perform the same play / pause / resume action. Each type has a bank stop shortcut. Blank entries disable keys; duplicates and prefix conflicts across all shortcut sections are rejected.
 
 Audio slots can overlap. Each Video Pad bank has one current clip: choosing a different slot stops the previous clip and switches both video and soundtrack. Pause holds the current frame and silences that clip's audio; resume continues both. Stop and natural completion remove the Video Pad picture so other scene sources or the canvas background become visible. A later Play begins at the start. To send video, turn off the relevant output's audio-only switch.
 
 Selecting a pad source or choosing its bank below Sources changes that type's shortcut target. Shortcuts act in the main studio window; holding a key does not repeatedly trigger a pad. Leaving a scene, removing a bank, or editing its media / processing configuration stops it. Returning does not start it automatically. Existing audio-bank names, files and shortcut assignments remain saved through the Sample Pad rename.
 
-Media decodes on demand into bounded buffers. Paused decoders retain their buffered position instead of skipping ahead; no full-file memory cache is required. Allow for FFmpeg startup and buffering. Video and soundtrack advance on the shared mixer clock, including hidden or silent video clips. Optional source processing applies to each sound / soundtrack; source faders, mute and routes control the bank mix sent to streams, recordings, replay and headphones. Video composition and encoding remain CPU based. Leave headroom when overlapping audio.
+Duration inspection runs in the background; decoding starts when a pad is played or cued. Media decodes into bounded buffers. Paused decoders retain their buffered position instead of skipping ahead; no full-file memory cache is required. Allow for FFmpeg startup and buffering. Video and soundtrack advance on the shared mixer clock, including hidden or silent video clips. Optional source processing applies to each sound / soundtrack; source faders, mute and routes control the bank mix sent to streams, recordings, replay and local output. Regular pad playback and headphone monitoring share one output player, so a bank enabled on both is heard once. Video composition and encoding remain CPU based. Leave headroom when overlapping audio.
 
 </details>
 
@@ -515,7 +536,9 @@ Switching back to SQLite copies the current data back and makes dated private ba
 QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v
 ```
 
-The tests exercise the actual FFmpeg encoders, simultaneous recording / replay, audio-only recording, replay exports and pruning, recorded mute behavior, radio DSP ceilings, route isolation, failure isolation, SQL persistence / migration logic, appearance controls, and HTTP authentication / CSRF handling. Synthetic inputs avoid opening a microphone or camera. Network endpoints, physical devices, portal permissions, headphone playback, and a real MySQL server still need verification on the target machine.
+Recorded validation for **0.0.1.6-alpha**: **100 automated tests passed**, followed by **24 focused desktop checks** after the final layout adjustments. CLI diagnostics, the audio benchmark and the wheel build also passed; package contents and the normalized version were verified.
+
+The tests exercise actual FFmpeg encoders, simultaneous recording / replay, six-track audio and video files, replay exports and pruning, recorded mute behavior, radio DSP ceilings, route isolation, failure isolation, SQL persistence / migration logic, appearance controls, and HTTP authentication / CSRF handling. Pad checks cover the bundled sounds, regular system playback, seek / pause / resume / end behavior, picture / soundtrack synchronization, recorded seek order and paused silence, overlap isolation, native mouse / keyboard controls and compact dark / light layouts. Device playback checks use a simulated audio output. Network endpoints, physical devices, portal permissions, headphone playback, and a real MySQL server still need verification on the target machine.
 
 For an unattended studio, configure the console and non-interactive sources first, then run `./run.sh --headless`. Headless mode does not open the interactive desktop picker and never automatically starts an output. Stop with Ctrl+C; encoders are finalized before exit.
 

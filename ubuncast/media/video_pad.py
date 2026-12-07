@@ -1,37 +1,30 @@
 """One-shot video and soundtrack driven by the shared 20 ms audio clock."""
 
 import copy
-import json
 import math
-import subprocess
 
 import numpy as np
 
 from .sources import Decoder, audio_command, video_command
+from .pad_timing import probe_pad_media
 
 
 class VideoVoice:
-    def __init__(self, source, config, plan):
-        path = source["settings"]["path"]
-        result = subprocess.run([config["encoder"]["ffprobe"], "-v", "error", "-show_entries",
-                                 "stream=codec_type", "-of", "json", path],
-                                capture_output=True, timeout=5, check=False)
-        if result.returncode:
-            raise ValueError("Cannot read this video. Check the file and its codecs.")
-        streams = {stream["codec_type"] for stream in json.loads(result.stdout).get("streams", [])}
-        if "video" not in streams:
-            raise ValueError("Choose a file containing video.")
-        self.fps, self.position, self.frame_index = config["video"]["fps"], 0.0, -1
+    def __init__(self, source, config, plan, *, start_seconds=0, metadata=None):
+        metadata = metadata or probe_pad_media(source["settings"]["path"], config, video=True)
+        self.duration = metadata["duration"]
+        self.offset = start_seconds
+        self.fps, self.position, self.frame_index = config["video"]["fps"], start_seconds, -1
         self.started, self.done, self.last_frame = False, False, None
         source = copy.deepcopy(source)
         source["kind"] = "video_file"
         source["settings"]["loop"] = False
-        command, self.width, self.height = video_command(source, config, paced=False)
+        command, self.width, self.height = video_command(source, config, paced=False, start_seconds=start_seconds)
         self.video = Decoder(command, self.width * self.height * 3, buffered=True)
         self.audio = None
-        if "audio" in streams and source["settings"]["media_audio"]:
+        if metadata["has_audio"] and source["settings"]["media_audio"]:
             source["kind"] = "audio_file"
-            command = audio_command(source, config, plan, paced=False)
+            command = audio_command(source, config, plan, paced=False, start_seconds=start_seconds)
             command[command.index("-af") + 1] += ",apad=pad_len=960"
             self.audio = Decoder(command, 960 * 2 * 4, audio=True, buffered=True)
         try:
@@ -42,17 +35,30 @@ class VideoVoice:
             self.stop()
             raise
 
+    def prime(self):
+        """Show the seek target while paused without consuming any soundtrack."""
+        if self.done or self.state == "failed":
+            return False
+        if not self.started:
+            if self.video.drained:
+                self.done, self.last_frame = True, None
+                return False
+            if not self.video.ready or (self.audio and not self.audio.ready and not self.audio.drained):
+                return False
+            frame = self.video.pull()
+            if frame is None:
+                return False
+            self.frame_index, self.last_frame = 0, frame
+            self.started = True
+        return True
+
     def pull(self):
         silence = np.zeros((960, 2), dtype="<f4")
-        if self.done or self.state == "failed":
+        if not self.prime():
             return silence
-        if not self.started:
-            if not self.video.ready or (self.audio and not self.audio.ready and not self.audio.drained):
-                return silence
-            self.started = True
         # Consume pictures even when hidden or the preview is disabled. The
         # compositor only reads the retained image; it never advances playback.
-        target = math.floor((self.position + 1e-8) * self.fps)
+        target = math.floor((self.position - self.offset + 1e-8) * self.fps)
         while self.frame_index < target:
             frame = self.video.pull()
             if frame is None:

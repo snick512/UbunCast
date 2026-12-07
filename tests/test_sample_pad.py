@@ -101,7 +101,7 @@ class PadPlaybackTests(unittest.TestCase):
             time.sleep(.02)
         self.fail(str(self.bank.status()))
 
-    def test_wav_flac_and_mp3_play_once_and_idle_does_not_open_files(self):
+    def test_wav_flac_and_mp3_play_once_and_idle_does_not_start_decoders(self):
         for number, suffix in ((2, "flac"), (3, "mp3")):
             path = self.directory / ("sound." + suffix)
             subprocess.run(["ffmpeg", "-v", "error", "-i", str(self.wav), str(path)], capture_output=True, timeout=10, check=True)
@@ -247,7 +247,8 @@ class PadDesktopTests(unittest.TestCase):
             pads = self.store.source(identifier)["settings"]["pads"]
             self.assertEqual(len(pads), 10)
             self.assertEqual(pads["10"]["label"], "Closing jingle")
-            self.assertEqual(pads["1"]["path"], "")
+            self.assertEqual(pads["1"]["path"], "builtin:neon-boot.flac")
+            self.assertEqual(sum(bool(pad["path"]) for pad in pads.values()), 5)
         finally:
             dialog.close()
 

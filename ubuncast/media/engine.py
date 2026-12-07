@@ -56,6 +56,7 @@ class Engine:
         self.monitor_error = ""
         self.monitor_queue = queue.Queue(maxsize=12)
         self.monitor_stop = threading.Event()
+        self.playback_lock = threading.Lock()
         self.threads = []
         replay_root = self.directory / "replay-cache"
         # Only our disposable session directories; exported replays are elsewhere.
@@ -83,7 +84,7 @@ class Engine:
         s = source["settings"]
         if source["kind"] in PAD_KINDS:
             visual = [s["width"], s["height"], s["media_audio"], config["video"], config["encoder"]["ffprobe"]] if source["kind"] == "video_pad" else None
-            return json.dumps([source["kind"], s["pads"], s["processing"], config["encoder"]["ffmpeg"], visual], sort_keys=True)
+            return json.dumps([source["kind"], s["pads"], s["processing"], config["encoder"]["ffmpeg"], config["encoder"]["ffprobe"], visual], sort_keys=True)
         keys = ("device", "backend", "path", "loop", "processing", "frequency") if source["kind"] in AUDIO_KINDS else (
             "device", "path", "loop", "capture_width", "capture_height", "capture_fps", "capture_x", "capture_y", "display", "screen_backend", "width", "height")
         return json.dumps([source["kind"], {k: s.get(k) for k in keys}, config["video"]], sort_keys=True)
@@ -149,15 +150,20 @@ class Engine:
             self.images = {k: v for k, v in self.images.items() if k in original_ids}
             self.portal_frames = {k: v for k, v in self.portal_frames.items() if k in original_ids}
             self.source_errors = {k: v for k, v in self.source_errors.items() if k in wanted}
+        self._sync_playback()
 
     def update_mix(self, source):
+        local_changed = False
         with self.lock:
             for index, old in enumerate(self.sources):
                 if old["id"] == source["id"]:
+                    local_changed = old["settings"].get("local_output", False) != source["settings"].get("local_output", False)
                     self.sources[index] = copy.deepcopy(source)
                     break
+        if local_changed:
+            self.source_pool.submit(self._sync_playback)
 
-    def sample_command(self, identifier, number=None, *, stop=False):
+    def sample_command(self, identifier, number=None, *, stop=False, position=None):
         with self.lock:
             source = next((s for s in self.sources if s["id"] == identifier and s["kind"] in PAD_KINDS), None)
             decoder = self.decoders.get(identifier)
@@ -165,7 +171,9 @@ class Engine:
                 raise ValueError("Choose an Audio Pad or Video Pad in the active scene.")
             if not isinstance(decoder, SamplePad) or decoder.fingerprint != self._fingerprint(source, self.config):
                 raise ValueError("The pad bank is preparing. Try again in a moment.")
-            if stop:
+            if position is not None:
+                decoder.seek(number, position)
+            elif stop:
                 decoder.stop_pad(number)
             elif number is None:
                 decoder.stop_all()
@@ -189,15 +197,18 @@ class Engine:
             with self.lock:
                 sources, decoders, outputs = list(self.sources), dict(self.decoders), list(self.outputs.values())
                 settings = dict(self.config["audio"])
-            buses = {key: np.zeros((960, 2), dtype="<f4") for key in ("program", "radio", "monitor")}
+            buses = {key: np.zeros((960, 2), dtype="<f4") for key in ("program", "radio", "monitor", "local")}
             tracks = {number: np.zeros((960, 2), dtype="<f4") for number in range(2, 7)}
             measured = {}
+            local_enabled = False
             for source in sources:
                 decoder = decoders.get(source["id"] + (":audio" if source["kind"] == "video_file" else ""))
                 # Video Pad pictures also advance on this clock without a soundtrack.
                 video_samples = decoder.pull() if source["kind"] == "video_pad" and decoder else None
                 if not has_audio(source):
                     continue
+                direct = source["kind"] in PAD_KINDS and source["settings"].get("local_output", False)
+                local_enabled |= direct
                 samples = video_samples if source["kind"] == "video_pad" else decoder.pull() if decoder else None
                 if samples is None:
                     samples = np.zeros((960, 2), dtype="<f4")
@@ -208,9 +219,15 @@ class Engine:
                 if source["muted"]:
                     continue
                 samples = samples * amplitude(source["gain_db"])
-                for key in buses:
+                for key in ("program", "radio"):
                     if source["settings"].get(key, True):
                         buses[key] += samples
+                # Union the two local routes: a pad is never heard twice when
+                # both its regular output and headphone monitoring are enabled.
+                if direct:
+                    buses["local"] += samples
+                elif settings["monitor"] and source["settings"].get("monitor", True):
+                    buses["monitor"] += samples
                 for number in tracks:
                     if source["settings"].get("recording_tracks", {}).get(str(number), False):
                         tracks[number] += samples
@@ -225,8 +242,9 @@ class Engine:
                           if any(output.multitrack for output in outputs) else None)
             for output in outputs:
                 output.offer_audio(multitrack if output.multitrack else radio if output.kind == "icecast" else program)
-            if settings["monitor"]:
-                monitor = (buses["monitor"] * amplitude(settings["monitor_gain_db"])).astype("<f4").tobytes()
+            if settings["monitor"] or local_enabled:
+                monitor = ceiling(buses["local"] + buses["monitor"] * amplitude(settings["monitor_gain_db"]),
+                                  settings["limiter_db"]).astype("<f4").tobytes()
                 try:
                     self.monitor_queue.put_nowait(monitor)
                 except queue.Full:
@@ -399,6 +417,18 @@ class Engine:
     def set_monitor(self, enabled):
         with self.lock:
             self.config["audio"]["monitor"] = enabled
+        self._sync_playback()
+
+    def _sync_playback(self):
+        # Source reconciliation and GUI monitoring changes share one device.
+        with self.playback_lock:
+            with self.lock:
+                enabled = not self.stop_event.is_set() and (self.config["audio"]["monitor"] or any(
+                    source["kind"] in PAD_KINDS and has_audio(source) and source["settings"].get("local_output", False)
+                    for source in self.sources))
+            self._set_playback(enabled)
+
+    def _set_playback(self, enabled):
         if enabled and self.monitor is None:
             self.monitor_stop.clear()
             self.monitor_error = ""
@@ -408,10 +438,11 @@ class Engine:
                 except queue.Empty:
                     break
             command = [self.config["encoder"]["ffplay"], "-hide_banner", "-loglevel", "error", "-nodisp", "-autoexit",
+                       "-probesize", "32", "-analyzeduration", "1",
                        "-f", "f32le", "-ar", "48000", "-ch_layout", "stereo", "-i", "pipe:0"]
             try:
                 self.monitor = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, bufsize=0)
-                self.monitor_thread = threading.Thread(target=self._monitor, args=(self.monitor,), daemon=True, name="headphone-monitor")
+                self.monitor_thread = threading.Thread(target=self._monitor, args=(self.monitor,), daemon=True, name="system-audio-output")
                 self.monitor_thread.start()
             except OSError as exc:
                 self.monitor_error = str(exc)
@@ -436,7 +467,8 @@ class Engine:
                     count = process.stdin.write(view)
                     view = view[count:]
         except (BrokenPipeError, OSError):
-            self.monitor_error = process.stderr.read(1000).decode(errors="replace") or "Audio monitoring stopped."
+            if not self.monitor_stop.is_set() and not self.stop_event.is_set():
+                self.monitor_error = process.stderr.read(1000).decode(errors="replace") or "System audio playback stopped."
         finally:
             process.stdin.close()
 

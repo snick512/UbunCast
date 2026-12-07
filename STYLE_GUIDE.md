@@ -34,6 +34,8 @@ Semantic signal colors remain green / yellow / red regardless of the accent. Met
 - Give every input an accessible name on its actual focus target. Associate visible labels with that input; name chooser buttons and icon-only actions by purpose. Keep password controls protected. Expose native checked / disabled states and readable numeric units.
 - Preserve table items and keyboard focus during refreshes. Supply keyboard alternatives for preview dragging and double-click actions. Keep focus indicators visible in dark and light modes. Announce meaningful transitions and errors, not every meter or clock update.
 - Keep broadcast server selections and per-server controls in Broadcast destinations, with separate RTMP / Icecast pages. Main output cards remain aggregate controls.
+- Keep **Play on system output** visible above each displayed pad bank. Its native checked state follows the selected bank and persists independently of headphone monitoring. Starter sounds have descriptive role / title / duration labels; adding defaults fills empty, unlabelled slots without replacing user choices.
+- Keep pad playback controls directly below the program preview, including for audio-only scenes or a hidden preview. Identify the bank / slot in a selector, place Play / Pause beside the seek slider, and show elapsed / duration / remaining time beneath it. Preserve the user's seek handle and target during refreshes; commit mouse seeks on release and provide native keyboard steps and labelled read-only timing.
 
 ## Mobile console
 

@@ -20,6 +20,7 @@ from .accessibility import identify, label_tabs, announce, sync_tree, Message
 from .destinations import DestinationsPage
 from .sample_pad import SamplePadPanel
 from .mixing import MixingDialog
+from .pad_transport import PadTransport
 
 
 def label(text, name=None):
@@ -176,6 +177,7 @@ class Window(W.QMainWindow):
     def build_center(self):
         self.center_splitter = W.QSplitter(Qt.Orientation.Vertical)
         preview_panel, layout = panel()
+        self.preview_panel = preview_panel
         row = W.QHBoxLayout()
         row.addWidget(label("PROGRAM", "eyebrow"))
         row.addStretch()
@@ -185,8 +187,14 @@ class Window(W.QMainWindow):
         self.preview = Preview(self.engine)
         self.preview.moved.connect(self.move_source)
         layout.addWidget(self.preview, 1)
+        self.pad_transport = PadTransport(self.command)
+        layout.addWidget(self.pad_transport)
         self.center_splitter.addWidget(preview_panel)
         bottom, bottom_layout = panel()
+        # These pages already scroll; let them yield height to the transport
+        # instead of forcing the two splitter children to overlap at large fonts.
+        bottom.setSizePolicy(W.QSizePolicy.Policy.Expanding, W.QSizePolicy.Policy.Ignored)
+        bottom.setMinimumHeight(120)
         self.tabs = W.QTabWidget()
         label_tabs(self.tabs, "Studio sections")
         bottom_layout.addWidget(self.tabs)
@@ -372,6 +380,19 @@ class Window(W.QMainWindow):
             pads.set_shortcuts(config[section])
         self.save_replay.setText("Save replay" + ("  ·  " + config["shortcuts"]["save_replay"] if config["shortcuts"]["save_replay"] else ""))
         self.tabs.setTabVisible(3, config["modules"]["stats"])
+        self.fit_preview()
+
+    def fit_preview(self):
+        # Leave space for readable controls at 900×600 and larger font sizes.
+        self.preview.setMinimumHeight(60 if not self.pad_transport.isHidden() else 150)
+        layout = self.preview_panel.layout()
+        layout.invalidate()
+        layout.activate()
+        minimum = layout.minimumSize().height()
+        self.preview_panel.setMinimumHeight(minimum)
+        sizes = self.center_splitter.sizes()
+        if len(sizes) == 2 and sizes[0] < minimum:
+            self.center_splitter.setSizes([minimum, max(120, sum(sizes) - minimum)])
 
     def toggle_theme(self):
         values = self.controller.config.snapshot()
@@ -430,6 +451,7 @@ class Window(W.QMainWindow):
     def selected_source(self):
         self.sample_pad.select_source(self.current_source_id())
         self.video_pad.select_source(self.current_source_id())
+        self.pad_transport.select_source(self.current_source_id())
         for pads in (self.video_pad, self.sample_pad):
             if self.current_source_id() in pads.sources:
                 self.pad_stack.ensureWidgetVisible(pads)
@@ -527,6 +549,8 @@ class Window(W.QMainWindow):
         was_hidden = self.pad_stack.isHidden()
         self.sample_pad.update_sources(definitions)
         self.video_pad.update_sources(definitions)
+        self.pad_transport.update_sources(definitions)
+        self.fit_preview()
         self.pad_stack.setVisible(bool(self.sample_pad.sources or self.video_pad.sources))
         if was_hidden and not self.pad_stack.isHidden():
             sizes = self.splitter.sizes()
@@ -594,6 +618,7 @@ class Window(W.QMainWindow):
             self.update_sources(definitions)
             self.sample_pad.update_runtime(state["sample_pads"])
             self.video_pad.update_runtime(state["sample_pads"])
+            self.pad_transport.update_runtime(state["sample_pads"])
             self.preview.update()
             live = []
             for key, (group, status, toggle, initial) in self.output_cards.items():
@@ -652,7 +677,8 @@ class Window(W.QMainWindow):
         if self.tabs.currentIndex() == 1:
             self.load_recordings()
         if self.tabs.currentIndex() == 3:
-            pad_metrics = {"sample_pad_trigger": "Audio Pad actions", "video_pad_trigger": "Video Pad actions"}
+            pad_metrics = {"sample_pad_trigger": "Audio Pad actions", "video_pad_trigger": "Video Pad actions",
+                           "sample_pad_seek": "Audio Pad seeks", "video_pad_seek": "Video Pad seeks"}
             sync_tree(self.stats_table, [(stat["metric"], [pad_metrics.get(stat["metric"], stat["metric"].replace("_", " ").capitalize()), str(stat["total"])]) for stat in self.controller.store.stats()])
         for identifier, state in self.engine.source_status().items():
             warning = state.get("warning", "")
@@ -675,7 +701,7 @@ class Window(W.QMainWindow):
                 if item.data(0, Qt.ItemDataRole.UserRole) == identifier:
                     item.setToolTip(0, "\n".join(value for value in (state["state"], state.get("processing"), warning, redact(state["error"], self.controller.config.values)) if value))
         if self.engine.monitor_error:
-            self.show_notice("Headphone monitor: " + self.engine.monitor_error, True)
+            self.show_notice("System audio output: " + self.engine.monitor_error, True)
 
     def closeEvent(self, event):
         if self.engine.is_busy():

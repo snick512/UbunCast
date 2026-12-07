@@ -39,7 +39,7 @@ def base_command(config):
             "-threads", "2", "-filter_threads", "1"]
 
 
-def audio_command(source, config, plan=None, *, paced=True):
+def audio_command(source, config, plan=None, *, paced=True, start_seconds=0):
     s, kind = source["settings"], source["kind"]
     command = base_command(config)
     if kind in {"microphone", "desktop_audio"}:
@@ -47,14 +47,15 @@ def audio_command(source, config, plan=None, *, paced=True):
     elif kind == "tone":
         command += ["-re", "-f", "lavfi", "-i", f"sine=frequency={s['frequency']}:sample_rate=48000"]
     elif kind == "audio_file":
-        command += (["-re"] if paced else []) + (["-stream_loop", "-1"] if s["loop"] else []) + ["-i", s["path"]]
+        command += (["-re"] if paced else []) + (["-stream_loop", "-1"] if s["loop"] else [])
+        command += (["-ss", f"{start_seconds:.6f}"] if start_seconds > 0 else []) + ["-i", s["path"]]
     else:
         raise ValueError("Not an audio source.")
     return command + ["-vn", "-af", radio_filter(s["processing"], config["encoder"]["ffmpeg"], plan), "-ar", "48000", "-ac", "2",
                       "-c:a", "pcm_f32le", "-flush_packets", "1", "-f", "f32le", "pipe:1"]
 
 
-def video_command(source, config, *, paced=True):
+def video_command(source, config, *, paced=True, start_seconds=0):
     s, kind, v = source["settings"], source["kind"], config["video"]
     command = base_command(config)
     if kind == "camera":
@@ -67,7 +68,8 @@ def video_command(source, config, *, paced=True):
     elif kind == "test_pattern":
         command += ["-re", "-f", "lavfi", "-i", f"testsrc2=size={v['width']}x{v['height']}:rate={v['fps']}"]
     elif kind == "video_file":
-        command += (["-re"] if paced else []) + (["-stream_loop", "-1"] if s["loop"] else []) + ["-i", s["path"]]
+        command += (["-re"] if paced else []) + (["-stream_loop", "-1"] if s["loop"] else [])
+        command += (["-ss", f"{start_seconds:.6f}"] if start_seconds > 0 else []) + ["-i", s["path"]]
     else:
         raise ValueError("Not a video decoder source.")
     width, height = min(s["width"], v["width"]), min(s["height"], v["height"])

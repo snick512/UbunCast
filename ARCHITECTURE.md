@@ -9,7 +9,9 @@
 | `controller.py` | Shared commands, persistence, remote command queue, public state snapshots |
 | `media/sources.py` | Bounded FFmpeg capture / decoder readers |
 | `media/sample_pad.py` | Audio Pad / Video Pad state, bounded commands, pause / stop, bank mixing and voice cleanup |
+| `media/starter_sounds.py`, `assets/audio/` | Original packaged cues, catalog, portable references and non-destructive default insertion |
 | `media/video_pad.py` | Coordinated one-shot video / soundtrack decoding and retained presentation frames |
+| `media/pad_timing.py` | Small FFprobe metadata reads and audio positions driven by consumed mixer blocks |
 | `media/dsp.py` | Radio filter graph, live mix gain, measurement, master safety ceiling |
 | `media/isolation.py` | Cached FFmpeg / model checks, CPU speech suppression, explicit FFT fallback |
 | `media/production.py` | Cancellable two-pass completed-file mastering, safe new copies and CPU benchmark |
@@ -22,9 +24,18 @@
 | `ui/accessibility.py` | Native control labels, readable messages and stable table updates |
 | `ui/destinations.py` | Separate RTMP / Icecast destination selections and per-server controls |
 | `ui/sample_pad.py` | Responsive Audio Pad / Video Pad tiles, individual Stop controls and bank selection |
+| `ui/pad_transport.py` | Preview-bottom pad selection, native seeking, Play / Pause and clip timing |
 | `ui/mixing.py` | Six-track input assignment matrix, live mix meters and recording mode |
 
 ## Signal path
+
+Audio Pad / Video Pad banks may also route to regular system playback independently of the global headphone-monitor switch. The mixer sends each local pad once at its normal post-fader / master level; only other monitor-routed inputs receive headphone gain. The combined local block has a safety ceiling and uses the existing bounded playback queue and one FFplay process. Source reconciliation and live checkbox changes reconcile that process outside the audio clock, serializing its lifecycle with global monitor changes. With neither route needed, or on shutdown, the device closes. This route does not change program, radio or recording-track membership.
+
+New-source UI initialization fills four original starter sounds into an Audio Pad and enables regular output for both pad types. Validation defaults stay empty / local-off so existing scenes do not acquire unexpected media or sound. Starter references use `builtin:<catalog filename>` in SQL; the pad decoder resolves them against the installed package only when triggered, restricting resolution to catalog entries. User files keep their ordinary paths. The composition script in `tools/` uses existing NumPy / FFmpeg dependencies at development time; all four finished files ship with wheels.
+
+Each pad bank probes its assigned media on one metadata worker, with five-second per-file timeouts and bounded slot counts. UI / controller polling only reads cached timing. The existing command worker handles seek decoder replacement and refreshes metadata when opening media. Seek requests replace the pending request for that slot and increment its generation before touching a process, silencing stale audio immediately. A paused seek stays paused; VideoVoice primes its first picture without consuming the soundtrack. Video and audio readers use the same accurate input seek offset; the video frame index is relative to that offset, while the displayed position is absolute. Playback advances only when shared-clock reads consume data. The stream / recording clocks keep running across seeks. Finish retains the ending position; explicit Stop resets it.
+
+The preview-bottom transport lists assigned slots by bank and type, follows the latest accepted pad trigger / seek, and supports choosing another overlapping Audio Pad voice. Duration and remaining time are runtime data, not saved playheads. Native slider values use milliseconds (seconds for unusually long media), with one- and ten-second keyboard steps. Dragging previews a position locally; release sends one validated seek command. Polling preserves a drag, and definition changes cancel stale drag targets. Timing and slot state snapshots omit media paths.
 
 Capture opens each audio input once. FFmpeg applies the configured source processing and outputs stereo 48 kHz float PCM. Radio Ready Production downmixes voice to mono for one RNNoise inference path before the decoder duplicates it into the stereo mix. Suppression precedes the gate, EQ, dual compressors and optional oversampled source limiter. Economy uses FFT reduction; Increased adds a mild FFT residual pass to RNNoise. The source worker checks capabilities and model loading once per cached binary / model revision, and records an explicit fallback warning. It does not run model checks on the audio clock.
 

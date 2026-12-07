@@ -3,6 +3,7 @@ import copy
 from ..config import AUDIO_KINDS, PAD_KINDS, PRESETS, SAMPLE_PAD_COUNT, VIDEO_PAD_FORMATS, source_defaults, validate_source
 from ..devices import audio_devices, camera_devices
 from ..qt import QtWidgets as W
+from ..media.starter_sounds import add_starter_sounds, pad_media_path
 from .forms import CenteredDialog, Form
 from .accessibility import identify, label_tabs, Message
 
@@ -67,21 +68,36 @@ class SourceDialog(CenteredDialog):
         settings = validate_source(kind, self.source["settings"]) if self.source else source_defaults(kind)
         if not self.source:
             settings.update(width=self.video["width"], height=self.video["height"])
+            if kind in PAD_KINDS:
+                settings["local_output"] = True
+            if kind == "sample_pad":
+                add_starter_sounds(settings["pads"])
             if kind == "desktop_audio":
                 settings["device"] = "@DEFAULT_MONITOR@"
         self.form = f = Form({"settings": settings})
-        description = ("Assign up to 10 videos. Click to play, pause, or resume. Each clip plays once. Starting a different clip replaces this bank's picture and soundtrack. A tile's Stop button rewinds it and clears its video layer."
-                       if kind == "video_pad" else "Assign up to 10 WAV, FLAC or MP3 sounds. Click to play, pause, or resume. Each sound plays once; different sounds can overlap. A tile's Stop button rewinds it."
+        description = ("Assign up to 10 videos. Click to play, pause, or resume. Each clip plays once. Starting a different clip replaces this bank's picture and soundtrack. A tile's Stop button rewinds it and clears its video layer. Seek and read clip timing below the program preview."
+                       if kind == "video_pad" else "Assign up to 10 WAV, FLAC or MP3 sounds. Click to play, pause, or resume. Each sound plays once; different sounds can overlap. A tile's Stop button rewinds it. Seek and read sound timing below the program preview."
                        if kind == "sample_pad" else "Changes to capture or processing restart only this source. Live mute and faders are on the main dashboard.")
         form = f.page(self.tabs, "Clips" if kind == "video_pad" else "Sounds" if kind == "sample_pad" else "Source", description)
         if kind in PAD_KINDS:
+            f.add(form, "settings.local_output", "Play on system output", "bool")
+            if kind == "sample_pad":
+                self.load_starters = W.QPushButton("Add starter sounds to empty slots")
+                identify(self.load_starters, "Add futuristic starter sounds", "Adds the 60-second intro, 8-second segue, 16-second outro and 30-second quiz-thinking bed to empty, unlabelled slots. Existing sounds and labels are kept.")
+                self.load_starters.setToolTip(self.load_starters.accessibleDescription())
+                self.load_starters.clicked.connect(self.load_starter_sounds)
+                form.addRow(self.load_starters)
+                self.starter_status = Message("Starter sounds")
+                self.starter_status.setObjectName("muted")
+                self.starter_status.hide()
+                form.addRow(self.starter_status)
             formats = " ".join("*" + suffix for suffix in sorted(VIDEO_PAD_FORMATS))
             for number in range(1, SAMPLE_PAD_COUNT + 1):
                 f.add(form, f"settings.pads.{number}.label", f"Pad {number} label",
                       hint="Optional button name. Leave blank to use the media filename. This does not rename the file.")
                 f.add(form, f"settings.pads.{number}.path", f"Pad {number} video" if kind == "video_pad" else f"Pad {number} sound", "file",
                       name_filter=f"Videos ({formats} {formats.upper()})" if kind == "video_pad" else "Audio samples (*.wav *.flac *.mp3 *.WAV *.FLAC *.MP3)",
-                      hint="Choose a supported local media file. Clear this field to empty the slot. Files stay in their original location; keep them available while using the pad.")
+                      hint="Choose a supported local media file. Clear this field to empty the slot. Files stay in their original location; keep them available while using the pad. A builtin: reference uses a sound included with UbunCast.")
         if kind in {"microphone", "desktop_audio", "camera"}:
             picker = W.QComboBox()
             identify(picker, "Detected capture devices")
@@ -204,6 +220,13 @@ class SourceDialog(CenteredDialog):
                 (widget.currentIndexChanged if field_kind == "combo" else widget.toggled).connect(self.processing_controls)
             self.processing_controls()
 
+    def load_starter_sounds(self):
+        values = self.form.read()
+        count = add_starter_sounds(values["settings"]["pads"])
+        self.form.set_values(values)
+        self.starter_status.show()
+        self.starter_status.show_message(f"Added {count} starter sounds to empty slots." if count else "Starter sounds are already assigned, or no empty, unlabelled slots are available.")
+
     def processing_controls(self, *_):
         p = self.form.read()["settings"]["processing"]
         groups = {"highpass_enabled": ("highpass_hz",), "lowpass_enabled": ("lowpass_hz",),
@@ -236,9 +259,8 @@ class SourceDialog(CenteredDialog):
                 if not Path(settings["path"]).is_file():
                     raise ValueError("Choose an existing media file.")
             if kind in PAD_KINDS:
-                from pathlib import Path
                 for number, pad in settings["pads"].items():
-                    if pad["path"] and not Path(pad["path"]).expanduser().is_file():
+                    if pad["path"] and not pad_media_path(pad["path"]).is_file():
                         raise ValueError(f"Pad {number}: choose an existing media file, or clear the slot.")
             source = copy.deepcopy(self.source) if self.source else {"scene_id": self.scene_id, "gain_db": 0, "muted": False, "visible": True}
             source.update(name=name, kind=kind, settings=settings)

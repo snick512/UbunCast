@@ -19,7 +19,7 @@ mysql = ["PyMySQL>=1.1,<2"]
 ubuncast = "ubuncast.app:main"
 
 [tool.setuptools.package-data]
-ubuncast = ["web/*.html", "web/*.css", "web/*.js", "assets/*.svg", "assets/models/*.rnnn", "assets/models/*.md"]
+ubuncast = ["web/*.html", "web/*.css", "web/*.js", "assets/*.svg", "assets/models/*.rnnn", "assets/models/*.md", "assets/audio/*.flac", "assets/audio/*.json", "assets/audio/*.md"]
 
 [tool.setuptools.dynamic]
 version = {attr = "ubuncast.__version__"}
