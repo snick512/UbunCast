@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Rebuilt the README as an illustrated feature tour with quick links to the relay guide, installation, and first-show instructions. Added real demo screenshots of Studio, Playlists, pads, mixing, voice processing, recording, metadata, destinations, and appearance, including light mode.
+- Preserved the complete feature and technical reference in `docs/desktop-guide.md`. Added an offscreen screenshot capture script that uses an isolated temporary profile, original demo media, real playback and local recording / replay, and no connected broadcast destinations.
+
 ## 0.0.1.9-alpha — 2026-12-08
 
 - Fixed Add files / Add folder silently returning when the playlist library was empty. Both now open their picker on first use and create / select a playlist after media is chosen. Cancelling does not create an empty playlist or change playback settings. Keep the import's original destination if the editor selection changes while its picker is open, and clear the destination's search filter so newly added tracks are visible.

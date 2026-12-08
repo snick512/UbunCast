@@ -1,0 +1,67 @@
+{
+  "version": "0.0.1.9-alpha",
+  "capture": "Real Qt widgets and FFmpeg playback; isolated temporary profile",
+  "media": "Bundled sounds and original synthetic demo media; no network destinations started",
+  "screenshots": [
+    {
+      "file": "studio.png",
+      "width": 1780,
+      "height": 1120
+    },
+    {
+      "file": "studio-light.png",
+      "width": 1780,
+      "height": 1120
+    },
+    {
+      "file": "playlists.png",
+      "width": 1780,
+      "height": 1120
+    },
+    {
+      "file": "video-pad.png",
+      "width": 1780,
+      "height": 1120
+    },
+    {
+      "file": "mixing.png",
+      "width": 1080,
+      "height": 860
+    },
+    {
+      "file": "voice-isolation.png",
+      "width": 1080,
+      "height": 860
+    },
+    {
+      "file": "production-tone.png",
+      "width": 1080,
+      "height": 860
+    },
+    {
+      "file": "metadata.png",
+      "width": 1052,
+      "height": 610
+    },
+    {
+      "file": "destinations.png",
+      "width": 1052,
+      "height": 610
+    },
+    {
+      "file": "recording-settings.png",
+      "width": 1080,
+      "height": 860
+    },
+    {
+      "file": "production-copy.png",
+      "width": 1080,
+      "height": 860
+    },
+    {
+      "file": "appearance.png",
+      "width": 1080,
+      "height": 860
+    }
+  ]
+}
