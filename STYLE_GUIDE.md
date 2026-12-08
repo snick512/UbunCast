@@ -36,6 +36,7 @@ Semantic signal colors remain green / yellow / red regardless of the accent. Met
 - Keep broadcast server selections and per-server controls in Broadcast destinations, with separate RTMP / Icecast pages. Main output cards remain aggregate controls.
 - Keep **Play on system output** visible above each displayed pad bank. Its native checked state follows the selected bank and persists independently of headphone monitoring. Starter sounds have descriptive role / title / duration labels; adding defaults fills empty, unlabelled slots without replacing user choices.
 - Keep pad playback controls directly below the program preview, including for audio-only scenes or a hidden preview. Identify the bank / slot in a selector, place Play / Pause beside the seek slider, and show elapsed / duration / remaining time beneath it. Preserve the user's seek handle and target during refreshes; commit mouse seeks on release and provide native keyboard steps and labelled read-only timing.
+- Show per-slot Loop as a native checked toggle on each pad and beside its selected preview controls. Preserve the current voice when it changes. Place Metadata beside Audio mixer / Recordings, retain unsaved typing during polls, and distinguish desired titles from each server's accepted title or error. Keep the full form scrollable and allow long rows to wrap on small windows.
 
 ## Mobile console
 

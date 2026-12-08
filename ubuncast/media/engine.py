@@ -23,6 +23,7 @@ from .isolation import isolation_plan
 from .output import Output
 from .replay import ReplayRing
 from .sample_pad import SamplePad
+from .metadata import IcecastMetadata
 from .sources import Decoder, audio_command, video_command, stop_process
 
 
@@ -36,6 +37,7 @@ def unique_file(directory, prefix, suffix):
 class Engine:
     def __init__(self, config, directory):
         self.config, self.directory = copy.deepcopy(config), Path(directory)
+        self.metadata = IcecastMetadata()
         self.lock = threading.RLock()
         self.sources, self.decoders, self.images, self.portal_frames = [], {}, {}, {}
         self.outputs, self.finalizing = {}, set()
@@ -84,7 +86,8 @@ class Engine:
         s = source["settings"]
         if source["kind"] in PAD_KINDS:
             visual = [s["width"], s["height"], s["media_audio"], config["video"], config["encoder"]["ffprobe"]] if source["kind"] == "video_pad" else None
-            return json.dumps([source["kind"], s["pads"], s["processing"], config["encoder"]["ffmpeg"], config["encoder"]["ffprobe"], visual], sort_keys=True)
+            pads = {key: {field: value for field, value in pad.items() if field != "loop"} for key, pad in s["pads"].items()}
+            return json.dumps([source["kind"], pads, s["processing"], config["encoder"]["ffmpeg"], config["encoder"]["ffprobe"], visual], sort_keys=True)
         keys = ("device", "backend", "path", "loop", "processing", "frequency") if source["kind"] in AUDIO_KINDS else (
             "device", "path", "loop", "capture_width", "capture_height", "capture_fps", "capture_x", "capture_y", "display", "screen_backend", "width", "height")
         return json.dumps([source["kind"], {k: s.get(k) for k in keys}, config["video"]], sort_keys=True)
@@ -115,6 +118,9 @@ class Engine:
                 with self.lock:
                     self.decoders.pop(identifier, None)
             if present:
+                if isinstance(current, SamplePad):
+                    for number, pad in s["pads"].items():
+                        current.set_loop(int(number), pad.get("loop", False))
                 continue
             try:
                 if kind in PAD_KINDS:
@@ -160,6 +166,10 @@ class Engine:
                     local_changed = old["settings"].get("local_output", False) != source["settings"].get("local_output", False)
                     self.sources[index] = copy.deepcopy(source)
                     break
+            decoder = self.decoders.get(source["id"])
+            if isinstance(decoder, SamplePad) and decoder.fingerprint == self._fingerprint(source, self.config):
+                for number, pad in source["settings"]["pads"].items():
+                    decoder.set_loop(int(number), pad.get("loop", False))
         if local_changed:
             self.source_pool.submit(self._sync_playback)
 
@@ -496,6 +506,7 @@ class Engine:
             return result
 
     def shutdown(self):
+        self.metadata.close()
         # Keep the clocks alive until all encoders have received EOF and finalized.
         for kind in list(self.outputs):
             self.stop_output(kind)

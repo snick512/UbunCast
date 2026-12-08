@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.1.7-alpha — 2026-12-07
+
+- Added Metadata beside Audio mixer and Recordings, with a manual title / song setter and automatic Audio Pad, Video Pad or combined modes. Save target-server selections and a fallback show title; publish a manual override or clear the current song while broadcasting.
+- Follow the most recently started / resumed audible pad routed to radio. Read embedded artist / title tags with label / filename fallbacks, ignore paused / stopped / muted / silent clips, and restore a still-playing background bed or idle title when a foreground clip ends. Seeking and automatic repeats preserve title priority.
+- Send independent, coalesced UTF-8 title updates to each selected active Icecast mount using its saved source account. Verify success responses, retry failures separately, deduplicate unchanged titles and resend on reconnect. Requests run off the GUI / mixer clocks, use timeouts, reject redirects and omit credentials / endpoints from public status. MP3 / AAC are supported; Ogg/Opus is explicitly reported as requiring in-stream metadata.
+- Added a saved Loop switch for every Audio Pad and Video Pad slot: a tile toggle, preview transport checkbox and source-editor setting. Default and legacy slots remain one-shot. Turning Loop off finishes the current pass; pause / resume / seek / individual Stop / Stop all and scene cleanup remain available.
+- Preload one upcoming repeat per active looping slot into bounded buffers. Preserve partial audio blocks across repeat boundaries and switch video / soundtrack together. Loop changes do not restart the current voice, and repeats do not change automatic metadata priority.
+- Preserve untouched high-precision numeric settings when saving rounded form controls, so editing a loop preference does not inadvertently change DSP values and restart media. Updated tab handling to use widget identity as Metadata sits beside Recordings.
+- Added request encoding / response / auth / codec / retry / privacy checks, real embedded-tag reads, metadata policy and native control tests, audio / video loop playback and cleanup tests, and a two-radio-encoder test for foreground titles over a looping bed with live manual override.
+
+Validation: **115 automated tests passed**, plus a final compact Metadata page check. CLI version / diagnostics, CPU audio benchmark and wheel build passed; package version `0.0.1.7a0` and its current sources / bundled assets were verified. Radio encoders are real; metadata requests / acknowledgements and audio-device playback are simulated. A live Icecast server handshake was not tested here.
+
 ## 0.0.1.6-alpha — 2026-12-06
 
 - Added a playback strip at the bottom of the program preview for Audio Pad and Video Pad: a sound / clip selector, Play / Pause / Resume, a clickable / draggable seek bar, elapsed / duration and remaining-time readouts. It follows newly triggered slots, supports selecting an overlapping sound, and stays available with the preview hidden.

@@ -54,6 +54,8 @@ DEFAULTS = {
                 "password_hash": "", "session_hours": 12},
     "database": {"backend": "sqlite", "host": "127.0.0.1", "port": 3306,
                  "name": "ubuncast", "username": "", "password": ""},
+    "metadata": {"enabled": False, "mode": "manual", "manual_title": "", "idle_title": "",
+                 "destinations": {"icecast": True, "icecast_2": True}},
     "shortcuts": {"record": "Ctrl+R", "rtmp": "Ctrl+Shift+S", "icecast": "Ctrl+I",
                   "replay": "Ctrl+B", "save_replay": "F9", "mute_all": "Ctrl+M"},
     "sample_pad_shortcuts": {**{str(i): "" for i in range(1, SAMPLE_PAD_COUNT + 1)}, "stop_all": ""},
@@ -212,6 +214,9 @@ def validate(config: dict) -> dict:
         raise ValueError("Set a console password before enabling mobile / LAN access.")
     number(c["console"]["session_hours"], 1, 72, "Session lifetime", True)
     choice("database", "backend", {"sqlite", "mysql"})
+    choice("metadata", "mode", {"manual", "audio_pad", "video_pad", "pads"})
+    for field in ("manual_title", "idle_title"):
+        single_line(c["metadata"][field], "Icecast " + field.replace("_", " "), 512)
     if not re.fullmatch(r"[a-zA-Z0-9_]{1,64}", c["database"]["name"]):
         raise ValueError("Database name may contain letters, numbers and underscores.")
     choice("encoder", "preset", {"ultrafast", "superfast", "veryfast", "faster", "fast", "medium"})
@@ -261,7 +266,7 @@ def source_defaults(kind: str) -> dict:
     if kind in PAD_KINDS:
         # Legacy banks retain silent local playback until explicitly enabled.
         settings["local_output"] = False
-        settings["pads"] = {str(i): {"path": "", "label": ""} for i in range(1, SAMPLE_PAD_COUNT + 1)}
+        settings["pads"] = {str(i): {"path": "", "label": "", "loop": False} for i in range(1, SAMPLE_PAD_COUNT + 1)}
     return settings
 
 
@@ -293,6 +298,8 @@ def validate_source(kind, settings):
             if not isinstance(pad, dict):
                 raise ValueError(f"Pad {key} settings must be an object.")
         for key, pad in c["pads"].items():
+            if type(pad["loop"]) is not bool:
+                raise ValueError(f"Pad {key} loop must be true or false.")
             single_line(pad["label"], f"Pad {key} label", 80)
             single_line(pad["path"], f"Pad {key} file")
             formats = VIDEO_PAD_FORMATS if kind == "video_pad" else SAMPLE_FORMATS

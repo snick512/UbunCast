@@ -21,6 +21,7 @@ from .destinations import DestinationsPage
 from .sample_pad import SamplePadPanel
 from .mixing import MixingDialog
 from .pad_transport import PadTransport
+from .metadata import MetadataPage
 
 
 def label(text, name=None):
@@ -209,6 +210,8 @@ class Window(W.QMainWindow):
         mixer_scroll.setWidget(self.mixer_page)
         self.tabs.addTab(mixer_scroll, "Audio mixer")
         self.build_recordings()
+        self.metadata_page = MetadataPage(self.command, self.controller.config.values["metadata"])
+        self.tabs.addTab(self.metadata_page, "Metadata")
         self.activity = W.QTreeWidget()
         identify(self.activity, "Studio activity", "Recent notices and errors. Select a row to read its time and full detail.")
         self.activity.setHeaderLabels(["Time", "Activity"])
@@ -223,12 +226,14 @@ class Window(W.QMainWindow):
         self.tabs.addTab(self.stats_table, "Statistics")
         self.destinations = DestinationsPage(self.command, self.settings)
         self.tabs.addTab(self.destinations, "Broadcast destinations")
+        label_tabs(self.tabs, "Studio sections")
         self.center_splitter.addWidget(bottom)
         self.center_splitter.setSizes([430, 310])
         self.splitter.addWidget(self.center_splitter)
 
     def build_recordings(self):
         widget = W.QWidget()
+        self.recordings_page = widget
         layout = W.QVBoxLayout(widget)
         row = W.QHBoxLayout()
         self.recording_search = W.QLineEdit()
@@ -379,7 +384,7 @@ class Window(W.QMainWindow):
                 self.shortcuts.append(shortcut)
             pads.set_shortcuts(config[section])
         self.save_replay.setText("Save replay" + ("  ·  " + config["shortcuts"]["save_replay"] if config["shortcuts"]["save_replay"] else ""))
-        self.tabs.setTabVisible(3, config["modules"]["stats"])
+        self.tabs.setTabVisible(self.tabs.indexOf(self.stats_table), config["modules"]["stats"])
         self.fit_preview()
 
     def fit_preview(self):
@@ -619,6 +624,7 @@ class Window(W.QMainWindow):
             self.sample_pad.update_runtime(state["sample_pads"])
             self.video_pad.update_runtime(state["sample_pads"])
             self.pad_transport.update_runtime(state["sample_pads"])
+            self.metadata_page.update_state(self.controller.config.values, state)
             self.preview.update()
             live = []
             for key, (group, status, toggle, initial) in self.output_cards.items():
@@ -674,11 +680,12 @@ class Window(W.QMainWindow):
         for event in events:
             item = items[event["id"]]
             item.setToolTip(1, event["detail"])
-        if self.tabs.currentIndex() == 1:
+        if self.tabs.currentWidget() is self.recordings_page:
             self.load_recordings()
-        if self.tabs.currentIndex() == 3:
+        if self.tabs.currentWidget() is self.stats_table:
             pad_metrics = {"sample_pad_trigger": "Audio Pad actions", "video_pad_trigger": "Video Pad actions",
-                           "sample_pad_seek": "Audio Pad seeks", "video_pad_seek": "Video Pad seeks"}
+                           "sample_pad_seek": "Audio Pad seeks", "video_pad_seek": "Video Pad seeks",
+                           "sample_pad_loop": "Audio Pad loop changes", "video_pad_loop": "Video Pad loop changes"}
             sync_tree(self.stats_table, [(stat["metric"], [pad_metrics.get(stat["metric"], stat["metric"].replace("_", " ").capitalize()), str(stat["total"])]) for stat in self.controller.store.stats()])
         for identifier, state in self.engine.source_status().items():
             warning = state.get("warning", "")

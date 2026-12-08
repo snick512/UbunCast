@@ -13,12 +13,12 @@ import numpy as np
 from .dsp import radio_filter
 
 
-def exact_read(handle, size):
+def exact_read(handle, size, *, partial=False):
     data = bytearray()
     while len(data) < size:
         chunk = handle.read(size - len(data))
         if not chunk:
-            return None
+            return bytes(data) if partial and data else None
         data.extend(chunk)
     return bytes(data)
 
@@ -78,9 +78,10 @@ def video_command(source, config, *, paced=True, start_seconds=0):
 
 
 class Decoder:
-    def __init__(self, command, block_bytes, audio=False, *, buffered=False):
+    def __init__(self, command, block_bytes, audio=False, *, buffered=False, keep_partial=False):
         self.command, self.block_bytes, self.audio = command, block_bytes, audio
         self.buffered = buffered
+        self.keep_partial = keep_partial
         self.frames = deque(maxlen=8 if audio else 3 if buffered else 1)
         self.lock = threading.Lock()
         self.condition = threading.Condition(self.lock)
@@ -115,7 +116,7 @@ class Decoder:
 
     def _read(self):
         while not self.stopped.is_set():
-            data = exact_read(self.process.stdout, self.block_bytes)
+            data = exact_read(self.process.stdout, self.block_bytes, partial=self.keep_partial)
             if data is None:
                 break
             self.state = "active"

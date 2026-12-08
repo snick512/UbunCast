@@ -40,8 +40,8 @@ class StarterSoundTests(unittest.TestCase):
         pads["1"].update(path="/media/own.wav", label="My jingle")
         pads["2"]["label"] = "Reserved for my guest"
         self.assertEqual(add_starter_sounds(pads), 4)
-        self.assertEqual(pads["1"], {"path": "/media/own.wav", "label": "My jingle"})
-        self.assertEqual(pads["2"], {"path": "", "label": "Reserved for my guest"})
+        self.assertEqual(pads["1"], {"path": "/media/own.wav", "label": "My jingle", "loop": False})
+        self.assertEqual(pads["2"], {"path": "", "label": "Reserved for my guest", "loop": False})
         self.assertEqual(pads["3"]["path"], "builtin:neon-boot.flac")
         before = copy.deepcopy(pads)
         self.assertEqual(add_starter_sounds(pads), 0)

@@ -12,6 +12,7 @@
 | `media/starter_sounds.py`, `assets/audio/` | Original packaged cues, catalog, portable references and non-destructive default insertion |
 | `media/video_pad.py` | Coordinated one-shot video / soundtrack decoding and retained presentation frames |
 | `media/pad_timing.py` | Small FFprobe metadata reads and audio positions driven by consumed mixer blocks |
+| `media/metadata.py` | Radio-routed pad title selection and independent asynchronous Icecast mount updates |
 | `media/dsp.py` | Radio filter graph, live mix gain, measurement, master safety ceiling |
 | `media/isolation.py` | Cached FFmpeg / model checks, CPU speech suppression, explicit FFT fallback |
 | `media/production.py` | Cancellable two-pass completed-file mastering, safe new copies and CPU benchmark |
@@ -25,6 +26,7 @@
 | `ui/destinations.py` | Separate RTMP / Icecast destination selections and per-server controls |
 | `ui/sample_pad.py` | Responsive Audio Pad / Video Pad tiles, individual Stop controls and bank selection |
 | `ui/pad_transport.py` | Preview-bottom pad selection, native seeking, Play / Pause and clip timing |
+| `ui/metadata.py` | Manual / automatic current-song settings and per-server confirmation status |
 | `ui/mixing.py` | Six-track input assignment matrix, live mix meters and recording mode |
 
 ## Signal path
@@ -58,6 +60,12 @@ The Sources splitter has a scrolling lower bank stack, with Video Pad above Audi
 Queues and decoder frame stores are bounded. Latest-frame video capture is retained, source audio buffering is limited, and headphone queues may drop delayed monitor blocks. Encoder queues instead fail the overloaded output to avoid silently dropping frames and changing the encoded A/V timeline. Video and audio retain their nominal frame / sample clocks; the UI reports missed deadlines and missing input blocks.
 
 ## Output lifecycle
+
+Icecast title updates are separate from the streaming encoders. The controller resolves a manual title or the most recently started / resumed eligible pad using cached runtime tags. A looping bed retains its priority across repeats and seeks; paused, muted, silent and non-radio inputs are excluded. Preferences and selected target servers live in private JSON; loop flags remain in each source's SQL-backed pad settings.
+
+One metadata job per Icecast destination may run at a time on a two-worker pool. New titles replace pending desired state, acknowledgements are matched to their request / output session, and retries use capped backoff without blocking the GUI or audio clock. Requests reuse source credentials, encode UTF-8 query values, verify XML success, use socket timeouts and reject redirects. Each server has its own deduplication / error / reconnect state. Only MP3 and AAC mounts use this external title-update path; Opus needs in-stream tags. Engine shutdown closes this pool before finalizing encoders.
+
+Pad loops retain the existing finite readers and prepare one next voice per active looping slot. The mixer swaps a ready repeat on its clock, merging a partial audio tail with the next pass; decoder creation and retirement stay on the pad worker. Video uses a coordinated next VideoVoice. Stop, seek and scene changes invalidate pending generations and discard preloaded repeats. Turning a loop flag off retires the upcoming voice and lets the current pass end. Loop flags are excluded from capture fingerprints; source reconciliation and live mix updates apply them without reopening the current reader.
 
 An output moves through starting, active, stopping and stopped, or failed. Active status requires FFmpeg progress. Stops drain bounded queues, close the raw input pipes and wait for FFmpeg to write its trailer; termination is a fallback and incomplete recordings are cataloged as such. File completion and failure events return to the controller through a queue. Shutdown finalizes outputs before stopping the shared clocks and closing capture processes.
 

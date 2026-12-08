@@ -87,6 +87,11 @@ class PadTransport(W.QWidget):
         self.play_pause.setAutoRepeat(False)
         self.play_pause.clicked.connect(self.toggle)
         controls.addWidget(self.play_pause)
+        self.loop = W.QCheckBox("Loop")
+        identify(self.loop, "Loop selected pad", "Repeat this sound or video until stopped. Turning Loop off lets the current pass finish. Pause and seeking remain available.")
+        self.loop.setToolTip(self.loop.accessibleDescription())
+        self.loop.toggled.connect(self.toggle_loop)
+        controls.addWidget(self.loop)
         self.slider = SeekSlider()
         self.slider.setMinimumWidth(60)
         self.slider.sliderPressed.connect(self._pressed)
@@ -118,7 +123,7 @@ class PadTransport(W.QWidget):
                     continue
                 name = pad["label"] or Path(pad["path"]).stem
                 kind = "Video" if source["kind"] == "video_pad" else "Audio"
-                entries[f"{source['id']}/{number}"] = {"id": source["id"], "number": int(number), "path": pad["path"],
+                entries[f"{source['id']}/{number}"] = {"id": source["id"], "number": int(number), "path": pad["path"], "loop": pad.get("loop", False),
                                                        "label": f"{kind} · {source['name']} · {number}: {name}"}
         signature = [(key, value["label"], value["path"]) for key, value in entries.items()]
         self.entries = entries
@@ -177,6 +182,11 @@ class PadTransport(W.QWidget):
         self.play_pause.setText(action)
         self.play_pause.setEnabled(bool(entry and status))
         name = entry["label"] if entry else "No assigned pad"
+        self.loop.blockSignals(True)
+        self.loop.setChecked(bool(entry and entry["loop"]))
+        self.loop.setEnabled(bool(entry))
+        self.loop.blockSignals(False)
+        identify(self.loop, "Loop " + name, self.loop.accessibleDescription())
         identify(self.play_pause, f"{action} {name}", "Play or pause the selected pad without changing other Audio Pad sounds. Video Pad keeps one clip per bank.")
         seekable = bool(status.get("seekable") and duration is not None and duration > 0)
         editing = self.drag_target is not None or self.keyboard_timer.isActive()
@@ -214,6 +224,11 @@ class PadTransport(W.QWidget):
         entry = self.entries.get(self.selector.currentData())
         if entry:
             self.command("sample.trigger", {"id": entry["id"], "number": entry["number"]})
+
+    def toggle_loop(self, enabled):
+        entry = self.entries.get(self.selector.currentData())
+        if entry:
+            self.command("sample.loop", {"id": entry["id"], "number": entry["number"], "value": enabled})
 
     def _pressed(self):
         self.keyboard_timer.stop()

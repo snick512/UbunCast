@@ -27,6 +27,9 @@ class SamplePad:
         self.states = {i: "ready" if self._pad(i)["path"] else "empty" for i in self.generations}
         self.metadata, self.positions, self.touched = {}, {i: 0.0 for i in self.generations}, {i: 0.0 for i in self.generations}
         self.seek_frame = None
+        self.loops = {i: self._pad(i).get("loop", False) for i in self.generations}
+        self.started = {i: 0.0 for i in self.generations}
+        self.next_voices, self.retired, self.loop_errors = {}, [], {}
         self.metadata_pool = None
         self.thread = None
 
@@ -68,6 +71,7 @@ class SamplePad:
                 return
             if self.states[number] == "paused":
                 self.states[number] = "playing"
+                self.started[number] = time.monotonic()
                 return
             if self.is_video:
                 for other in self.generations:
@@ -78,10 +82,13 @@ class SamplePad:
             self.pending[number] = (self.generations[number], True, 0.0)
             self.positions[number] = 0.0
             self.states[number] = "starting"
+            self.started[number] = time.monotonic()
             self.errors.pop(number, None)
+            self.loop_errors.pop(number, None)
         self.wakeup.set()
 
     def _stop_slot(self, number):
+        self._discard_next(number)
         self.generations[number] += 1
         self.pending[number] = (self.generations[number], False, 0.0)
         self.positions[number] = 0.0
@@ -89,6 +96,27 @@ class SamplePad:
             self.seek_frame = None
         self.states[number] = "ready" if self._pad(number)["path"] else "empty"
         self.errors.pop(number, None)
+        self.loop_errors.pop(number, None)
+
+    def _discard_next(self, number):
+        voice = self.next_voices.pop(number, None)
+        if voice is not None:
+            self.retired.append(voice)
+
+    def set_loop(self, number, enabled):
+        if type(number) is not int or number not in self.generations or type(enabled) is not bool:
+            raise ValueError("Choose a pad from 1 to 10 and use true or false for looping.")
+        with self.lock:
+            if self.loops[number] == enabled:
+                return
+            self.loops[number] = enabled
+            self.source["settings"]["pads"][str(number)]["loop"] = enabled
+            if number in self.loop_errors:
+                self.errors.pop(number, None)
+            self.loop_errors.pop(number, None)
+            if not enabled:
+                self._discard_next(number)
+        self.wakeup.set()
 
     def stop_pad(self, number):
         if type(number) is not int or not 1 <= number <= SAMPLE_PAD_COUNT:
@@ -126,6 +154,7 @@ class SamplePad:
                 self._stop_slot(number)
                 self.positions[number] = duration
             else:
+                self._discard_next(number)
                 resume = self.states[number] in {"starting", "playing"}
                 old = self.voices.get(number)
                 if self.is_video:
@@ -139,6 +168,7 @@ class SamplePad:
                 self.pending[number] = (self.generations[number], True, seconds)
                 self.states[number] = "starting" if resume else "paused"
                 self.errors.pop(number, None)
+                self.loop_errors.pop(number, None)
         self.wakeup.set()
 
     def pull(self):
@@ -147,7 +177,27 @@ class SamplePad:
             for number, (generation, decoder) in self.voices.items():
                 if generation != self.generations[number] or self.states[number] == "paused":
                     continue
+                picture = (decoder.last_frame, decoder.width, decoder.height) if self.is_video and decoder.last_frame is not None else None
                 block = decoder.pull()
+                if self.loops[number] and decoder.drained and number not in self.loop_errors:
+                    if picture is not None:
+                        self.seek_frame = (number, picture)
+                    following = self.next_voices.get(number)
+                    if following is not None and following.ready:
+                        self.next_voices.pop(number)
+                        self.voices[number] = (generation, following)
+                        self.retired.append(decoder)
+                        if self.is_video:
+                            block = following.pull()
+                        else:
+                            used = decoder.valid_frames
+                            if block is None:
+                                block = np.zeros((960, 2), dtype="<f4")
+                            tail = following.take(960 - used)
+                            block[used:used + len(tail)] = tail
+                        decoder = following
+                        self.seek_frame = None
+                        self.wakeup.set()
                 duration = self.metadata.get(number, {}).get("duration")
                 self.positions[number] = min(decoder.position, duration) if duration is not None else decoder.position
                 if block is not None:
@@ -225,25 +275,68 @@ class SamplePad:
             if decoder:
                 decoder.stop()
 
+    def _prepare_loops(self):
+        for number in self.generations:
+            with self.lock:
+                current = self.voices.get(number)
+                if (self.stopped.is_set() or not self.loops[number] or current is None
+                        or not self._current(number, current[0]) or number in self.next_voices
+                        or number in self.loop_errors or current[1].state == "failed"):
+                    continue
+                generation = current[0]
+                info = copy.deepcopy(self.metadata.get(number, {}))
+            voice = None
+            try:
+                source = copy.deepcopy(self.source)
+                source["settings"].update(path=str(pad_media_path(self._pad(number)["path"])), loop=False)
+                if self.is_video:
+                    voice = VideoVoice(source, self.config, self.processing, metadata=info)
+                else:
+                    source["kind"] = "audio_file"
+                    voice = AudioVoice(source, self.config, self.processing, duration=info.get("duration")).start()
+                with self.lock:
+                    if self._current(number, generation) and self.loops[number] and number not in self.next_voices:
+                        self.next_voices[number] = voice
+                        voice = None
+            except Exception as exc:
+                with self.lock:
+                    if self._current(number, generation):
+                        self.loop_errors[number] = str(exc)[:600]
+                        self.errors[number] = "Cannot prepare the next repeat: " + str(exc)[:600]
+            finally:
+                if voice:
+                    voice.stop()
+
     def _reap(self):
         retired = []
         with self.lock:
             for number, (generation, decoder) in list(self.voices.items()):
+                following = self.next_voices.get(number)
+                if following is not None and following.state == "failed":
+                    self.loop_errors[number] = following.error or "The next repeat could not be decoded."
+                    self.errors[number] = self.loop_errors[number]
+                    self._discard_next(number)
                 if self._current(number, generation) and self.states[number] == "paused" and isinstance(decoder, VideoVoice):
                     decoder.prime()
                 done = decoder.state == "failed" or decoder.drained
+                if done and decoder.state != "failed" and self.loops[number] and number not in self.loop_errors and self._current(number, generation):
+                    continue
                 if not done:
                     continue
                 self.voices.pop(number)
                 retired.append(decoder)
                 if self._current(number, generation):
-                    self.states[number] = "failed" if decoder.state == "failed" else "ready"
+                    self.states[number] = "failed" if decoder.state == "failed" or number in self.loop_errors else "ready"
                     self.positions[number] = self.metadata.get(number, {}).get("duration") or decoder.position
                     if self.seek_frame and self.seek_frame[0] == number:
                         self.seek_frame = None
                     if decoder.state == "failed":
                         self.errors[number] = decoder.error or "The sound could not be decoded."
         for decoder in retired:
+            decoder.stop()
+        with self.lock:
+            old, self.retired = self.retired, []
+        for decoder in old:
             decoder.stop()
 
     def _run(self):
@@ -257,13 +350,16 @@ class SamplePad:
                 for number, (generation, play, position) in commands:
                     self._switch(number, generation, play, position)
                 self._reap()
+                self._prepare_loops()
         finally:
             with self.lock:
-                voices = [decoder for _, decoder in self.voices.values()]
+                voices = [decoder for _, decoder in self.voices.values()] + list(self.next_voices.values()) + self.retired
                 self.voices.clear()
+                self.next_voices.clear()
+                self.retired = []
                 self.pending.clear()
             if voices:
-                with ThreadPoolExecutor(max_workers=len(voices)) as workers:
+                with ThreadPoolExecutor(max_workers=min(8, len(voices))) as workers:
                     list(workers.map(lambda decoder: decoder.stop(), voices))
 
     def stop(self):
@@ -283,7 +379,10 @@ class SamplePad:
                 position = self.positions[number]
                 result.append({"number": number, "state": self.states[number], "error": self.errors.get(number, ""),
                                "position": position, "duration": duration, "remaining": max(0, duration - position) if duration is not None else None,
-                               "seekable": duration is not None, "touched": self.touched[number]})
+                               "seekable": duration is not None, "touched": self.touched[number], "started": self.started[number],
+                               "loop": self.loops[number], "title": self.metadata.get(number, {}).get("title", ""),
+                               "artist": self.metadata.get(number, {}).get("artist", ""),
+                               "has_audio": self.metadata.get(number, {}).get("has_audio", False)})
             return result
 
     @property

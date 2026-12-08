@@ -8,9 +8,9 @@ UbunCast is a Linux desktop studio focused on producing **audio casts**: interne
 
 Add the optional **UbunCast Relay** when you want an audio-only broadcast or a cast with a visual presentation to play on your own website.
 
-**UbunCast Desktop 0.0.1.6-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+**UbunCast Desktop 0.0.1.7-alpha** · Linux · MIT · © 2026 Tyeme Clifford
 
-The latest update adds seeking, Play / Pause / Resume, and elapsed / duration / remaining time below the program preview for both pads. It builds on the four original futuristic starter sounds and each bank's independent **Play on system output** switch. See the [changelog](CHANGELOG.md) and [version history](VERSIONING.md).
+The latest update adds an **Icecast Metadata** tab for manual song titles or automatic titles from pad playback, plus a **Loop** switch on every Audio Pad / Video Pad slot for background beds. The existing preview controls retain seeking, Play / Pause / Resume and clip timing. See the [changelog](CHANGELOG.md) and [version history](VERSIONING.md).
 
 ![UbunCast desktop studio with synthetic demo sources](docs/studio.png)
 
@@ -42,7 +42,9 @@ Select **Mixing…** below the program VU meters, or **Mixing** beside an input'
 
 Add an **Audio Pad** source for up to **10 WAV, FLAC, or MP3 sounds**, or a **Video Pad** for up to **10 video clips**. Their square buttons stack below Sources, with Video Pad above Audio Pad when both are loaded. Click to play, click again to pause, and click again to resume. Every tile has a small **■ Stop** button to stop and rewind it; **Stop all** resets the displayed bank.
 
-Audio sounds can overlap. Each Video Pad bank plays one clip at a time, replacing its picture and soundtrack together when you choose another clip. Videos play once; pausing holds the frame, and stopping or finishing clears that video layer to reveal the scene underneath. Bank faders, mute, and Program / Radio / Monitor routes control their audio.
+Audio sounds can overlap. Each Video Pad bank plays one clip at a time, replacing its picture and soundtrack together when you choose another clip. Slots play once by default. Pausing holds a video's frame, and stopping or finishing clears that video layer to reveal the scene underneath. Bank faders, mute, and Program / Radio / Monitor routes control their audio.
+
+For a background bed during talk, enable the tile's **↻ Loop** button or **Loop** beside the preview's playback controls. The setting is saved for that slot and is also editable in **Edit sounds / Edit clips**. Turning Loop on does not start an idle slot; turning it off lets the current pass finish. Pause, resume, seek and Stop still work. One upcoming repeat is preloaded in bounded buffers, without caching the entire file. Use the bank fader to place a bed behind your microphone.
 
 **Seek and control playback below the program preview.** The selector identifies the Audio Pad sound or Video Pad clip being controlled; triggering a pad selects it automatically. Use **Play / Pause / Resume**, click anywhere on the seek bar, or drag and release to change position. The readout shows elapsed time, total duration and time remaining. Keyboard controls include Left / Right for one second, Page Up / Down for ten seconds, and Home / End for the beginning / end.
 
@@ -62,6 +64,14 @@ They ship as stereo 48 kHz lossless FLAC, with matched loudness and faded edges,
 Each Audio Pad and Video Pad bank has a **Play on system output** switch directly above its tiles and in its source settings. It lets you hear the bank through your default speakers or headphones without enabling **Headphone monitor**. New banks enable it; existing banks keep it off until selected. Source gain, master gain, mute, pause and Stop apply, while stream and recording routing stays independent. If both local playback and monitoring are on, the bank plays once through the same output device. Regular pad playback uses its normal mix level; the Headphone gain setting applies to sources heard through the monitor route. Use headphones when a microphone or desktop capture could pick up the local output.
 
 Use **Studio settings → Shortcuts → Audio Pad** or **Video Pad** for optional play / pause keys and a bank stop shortcut. Each has its own section and starts disabled. Existing Sample Pad assignments and shortcuts are retained as Audio Pad.
+
+### Set the song title your Icecast listeners see
+
+Open **Metadata**, beside **Audio mixer** and **Recordings**. Enter a song / title and select **Publish manual title**, or choose **Follow Audio Pad**, **Follow Video Pad**, or **Follow Audio and Video Pads**, then **Save & apply**. Choose either or both Icecast servers; each active destination has its own confirmation and retry status.
+
+Automatic mode uses the most recently started or resumed pad sent to the radio mix. It reads embedded artist / title tags, then falls back to the pad label or filename. Paused, stopped, muted, silent and non-radio clips are excluded. Repeating beds and seeking do not replace a newer foreground title. Set **Title between pad clips** to your show name, or leave it blank to clear the previous song when no eligible pad is playing. Manual publishing switches back to Manual mode.
+
+Live title changes use Icecast's mount metadata interface with the source account already saved in Broadcast destinations. **MP3 and AAC** mounts support this method; **Ogg/Opus** needs in-stream metadata and is reported as unsupported here. Updates run separately from the audio engine and retain the current stream connection. New installations leave title updates disabled until enabled or a manual title is published.
 
 ### Reach more listeners at once
 
@@ -286,8 +296,8 @@ Implementation references: [FFmpeg audio filters](https://ffmpeg.org/ffmpeg-filt
 | Screen / window share | Qt desktop picker using the system portal on Wayland, or FFmpeg X11 region capture |
 | Video file | Looping or one-shot video, optional soundtrack, independent audio routes |
 | Audio file | Looping or one-shot audio, with routes and processing |
-| Audio Pad | Up to ten WAV / FLAC / MP3 sounds; four original starter cues, play / pause / resume, seek / timing, individual stops and independent local playback |
-| Video Pad | Up to ten video clips; one-shot picture / soundtrack playback, pause / resume, synchronized seek / timing, stop / clear, independent local playback, position and opacity |
+| Audio Pad | Up to ten WAV / FLAC / MP3 sounds; four original starter cues, optional per-slot looping, play / pause / resume, seek / timing, individual stops and independent local playback |
+| Video Pad | Up to ten video clips; optional per-slot looping, synchronized picture / soundtrack playback and seeking, pause / resume, stop / clear, independent local playback, position and opacity |
 | Image / text / color | Position, bounds and opacity; text has its own font, size and color |
 | Test pattern / tone | Synthetic inputs for checking the complete signal chain |
 
@@ -346,12 +356,15 @@ Removing an input from Main removes it from RTMP, Main-only recordings and repla
 5. Click a tile to play once, click again to pause, and click again to resume from the same position. The tile's small **■** button stops and rewinds that slot. **Stop all** resets the displayed bank. Empty slots are disabled.
 6. Use the playback strip **below the program preview** to select a sound / clip, Play / Pause / Resume, and seek by clicking or dragging the slider. The strip follows newly triggered slots and shows elapsed time, duration and time remaining in tenths of a second. Paused or stopped clips stay paused at a new cue position; playing clips continue. With the slider focused, Left / Right seek one second, Page Up / Down ten seconds, and Home / End the beginning / end. The controls stay available when the preview is hidden.
 7. For pad trigger shortcuts, open **Studio settings → Shortcuts → Audio Pad** or **Video Pad**. For example, assign `Ctrl+1` to audio slot 1 and `Alt+1` to video slot 1. Optional keys perform the same play / pause / resume action. Each type has a bank stop shortcut. Blank entries disable keys; duplicates and prefix conflicts across all shortcut sections are rejected.
+8. Enable **Loop** on any slot you want to repeat. Use the tile's **↻** button, the selected slot's preview control, or **Loop pad …** in source settings. Switching it off finishes the current pass. Stop, Stop all, scene changes and seeking to the end finish the active playback even when the saved Loop preference is on.
 
-Audio slots can overlap. Each Video Pad bank has one current clip: choosing a different slot stops the previous clip and switches both video and soundtrack. Pause holds the current frame and silences that clip's audio; resume continues both. Stop and natural completion remove the Video Pad picture so other scene sources or the canvas background become visible. A later Play begins at the start. To send video, turn off the relevant output's audio-only switch.
+Audio slots can overlap. Each Video Pad bank has one current clip: choosing a different slot stops the previous clip and switches both video and soundtrack. Pause holds the current frame and silences that clip's audio; resume continues both. Stop and completion with Loop off remove the Video Pad picture so other scene sources or the canvas background become visible. A later Play begins at the start. Loop repeats the same clip's picture and soundtrack together. To send video, turn off the relevant output's audio-only switch.
 
 Selecting a pad source or choosing its bank below Sources changes that type's shortcut target. Shortcuts act in the main studio window; holding a key does not repeatedly trigger a pad. Leaving a scene, removing a bank, or editing its media / processing configuration stops it. Returning does not start it automatically. Existing audio-bank names, files and shortcut assignments remain saved through the Sample Pad rename.
 
 Duration inspection runs in the background; decoding starts when a pad is played or cued. Media decodes into bounded buffers. Paused decoders retain their buffered position instead of skipping ahead; no full-file memory cache is required. Allow for FFmpeg startup and buffering. Video and soundtrack advance on the shared mixer clock, including hidden or silent video clips. Optional source processing applies to each sound / soundtrack; source faders, mute and routes control the bank mix sent to streams, recordings, replay and local output. Regular pad playback and headphone monitoring share one output player, so a bank enabled on both is heard once. Video composition and encoding remain CPU based. Leave headroom when overlapping audio.
+
+Looping prepares at most one upcoming playback voice per active slot; a video voice coordinates picture and soundtrack readers. Audio keeps valid partial blocks and fills repeat boundaries from the next pass, while video replaces its picture and soundtrack together on the shared clock. Turning the loop switch on or off does not reopen the current voice. Playback position wraps for each pass; automatic title selection retains the original start / resume priority.
 
 </details>
 
@@ -376,6 +389,23 @@ In **Studio settings → Icecast**, supply:
 Use a matching mount extension for your selected codec. MP3 is the compatibility default. TLS must match your server's actual listener. RTMP and Icecast have separate buttons, statuses and failure handling. A failed network output does not stop local recording or other outputs. Reconnect by starting the failed output again.
 
 Protocol details: [FFmpeg Icecast and RTMP documentation](https://ffmpeg.org/ffmpeg-protocols.html).
+
+### Icecast current-song metadata
+
+The **Metadata** tab saves its mode, manual / idle titles and target-server selections in private JSON preferences. Use **Publish manual title** for an immediate manual override; a blank title clears the song. **Save & apply** enables or disables following pads and can be used while broadcasting. The configured title is also sent when an Icecast destination becomes active again.
+
+| Title control | Behavior |
+| --- | --- |
+| Manual | Publish the exact entered title / song text |
+| Follow Audio Pad | Follow eligible Audio Pad sounds only |
+| Follow Video Pad | Follow eligible Video Pad soundtracks only |
+| Follow Audio and Video Pads | The most recently started / resumed eligible slot wins |
+
+Only unmuted, playing slots with audio and a radio route qualify. When a foreground clip finishes or pauses, a still-playing background bed can supply the title again. With no eligible clip, the idle title is used. Seek operations and automatic repeats preserve priority. Embedded tags are read by the existing FFprobe dependency; no music database or cloud lookup is involved.
+
+Each selected active server receives its own authenticated UTF-8 `/admin/metadata` request. The client checks Icecast's success response, coalesces superseded titles, limits update frequency, retries failures independently and reapplies the title after reconnecting. Failed title requests do not stop audio, recording, replay or other destinations. Credentials, server addresses and request details are omitted from the public metadata status. Source accounts need permission to update their mount; no additional administrator password is stored.
+
+This title-update method supports MP3 and AAC / ADTS mounts. Ogg/Opus would require new in-stream tags from the encoder and is explicitly marked unsupported for live title changes. See the [Icecast admin interface](https://www.icecast.org/docs/icecast-latest/admin_interface/) and its [metadata-update form and codec notice](https://github.com/xiph/Icecast-Server/blob/master/admin/updatemetadata.xsl).
 
 ### Multiple broadcast destinations
 
@@ -512,8 +542,8 @@ The default private data directory is `$XDG_CONFIG_HOME/ubuncast` or `~/.config/
 
 | File | Contents |
 | --- | --- |
-| `config.json` | Appearance, modules, encoder / output settings, shortcuts, console password hash and service credentials |
-| `studio.sqlite3` | Scenes, sources, recording catalog and bounded activity history |
+| `config.json` | Appearance, modules, encoder / output settings, metadata mode / manual / idle titles, shortcuts, console password hash and service credentials |
+| `studio.sqlite3` | Scenes, sources and per-slot loop settings, recording catalog and bounded activity history |
 | `usage.sqlite3` | Daily launch / console visit / control action counters |
 | `replay-cache/session-*` | Disposable rolling replay segments |
 
@@ -536,9 +566,9 @@ Switching back to SQLite copies the current data back and makes dated private ba
 QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v
 ```
 
-Recorded validation for **0.0.1.6-alpha**: **100 automated tests passed**, followed by **24 focused desktop checks** after the final layout adjustments. CLI diagnostics, the audio benchmark and the wheel build also passed; package contents and the normalized version were verified.
+Recorded validation for **0.0.1.7-alpha**: **115 automated tests passed**, followed by a focused compact-layout check after the final Metadata page adjustments. CLI diagnostics, the audio benchmark and the wheel build also passed; package contents and the normalized version were verified.
 
-The tests exercise actual FFmpeg encoders, simultaneous recording / replay, six-track audio and video files, replay exports and pruning, recorded mute behavior, radio DSP ceilings, route isolation, failure isolation, SQL persistence / migration logic, appearance controls, and HTTP authentication / CSRF handling. Pad checks cover the bundled sounds, regular system playback, seek / pause / resume / end behavior, picture / soundtrack synchronization, recorded seek order and paused silence, overlap isolation, native mouse / keyboard controls and compact dark / light layouts. Device playback checks use a simulated audio output. Network endpoints, physical devices, portal permissions, headphone playback, and a real MySQL server still need verification on the target machine.
+The tests exercise actual FFmpeg encoders, simultaneous recording / replay, six-track audio and video files, replay exports and pruning, recorded mute behavior, radio DSP ceilings, route isolation, failure isolation, SQL persistence / migration logic, appearance controls, and HTTP authentication / CSRF handling. Pad checks cover the bundled sounds, regular system playback, seek / pause / resume / end behavior, picture / soundtrack synchronization, recorded seek order and paused silence, overlapping and looping beds, native mouse / keyboard controls and compact dark / light layouts. Metadata checks cover encoded requests / responses, artist / title tags, retries, privacy, manual overrides and foreground selection with two independently encoded radio outputs. Device playback uses a simulated output, and metadata network calls use HTTP fixtures / simulated acknowledgements. Live Icecast handshakes, other network endpoints, physical devices, portal permissions, headphone playback, and a real MySQL server still need verification on the target machine.
 
 For an unattended studio, configure the console and non-interactive sources first, then run `./run.sh --headless`. Headless mode does not open the interactive desktop picker and never automatically starts an output. Stop with Ctrl+C; encoders are finalized before exit.
 

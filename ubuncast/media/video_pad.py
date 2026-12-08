@@ -52,6 +52,10 @@ class VideoVoice:
             self.started = True
         return True
 
+    @property
+    def ready(self):
+        return self.prime()
+
     def pull(self):
         silence = np.zeros((960, 2), dtype="<f4")
         if not self.prime():

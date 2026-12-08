@@ -42,7 +42,7 @@ class SamplePadPanel(W.QWidget):
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setSpacing(6)
         self.grid.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        self.buttons, self.stop_buttons, self.cells = [], [], []
+        self.buttons, self.stop_buttons, self.loop_buttons, self.cells = [], [], [], []
         for number in range(1, SAMPLE_PAD_COUNT + 1):
             cell = W.QWidget()
             button = W.QPushButton(str(number), cell)
@@ -57,6 +57,13 @@ class SamplePadPanel(W.QWidget):
             stop.setAutoRepeat(False)
             stop.clicked.connect(lambda checked=False, slot=number: self.stop_pad(slot))
             self.stop_buttons.append(stop)
+            loop = W.QToolButton(cell)
+            loop.setObjectName("padStop")
+            loop.setText("↻")
+            loop.setCheckable(True)
+            loop.setAutoRepeat(False)
+            loop.toggled.connect(lambda enabled, slot=number: self.toggle_loop(slot, enabled))
+            self.loop_buttons.append(loop)
             self.cells.append(cell)
         self.scroll.setWidget(content)
         self.scroll.viewport().installEventFilter(self)
@@ -97,10 +104,11 @@ class SamplePadPanel(W.QWidget):
                 self.grid.addWidget(cell, index // columns, index % columns)
             self.columns = columns
         side = max(minimum, min(112, (width - 6 * (columns - 1)) // columns))
-        for cell, button, stop in zip(self.cells, self.buttons, self.stop_buttons):
+        for cell, button, stop, loop in zip(self.cells, self.buttons, self.stop_buttons, self.loop_buttons):
             cell.setFixedSize(side, side)
             button.setFixedSize(side, side)
             stop.setGeometry(side - 26, side - 24, 24, 22)
+            loop.setGeometry(2, side - 24, 24, 22)
         rows = (SAMPLE_PAD_COUNT + columns - 1) // columns
         self.scroll.setFixedHeight(rows * side + (rows - 1) * 6 + 2)
         self.render()
@@ -160,6 +168,13 @@ class SamplePadPanel(W.QWidget):
             identify(stop, f"Stop {self.pad_name} {number}: {name}", "Stop and rewind this slot. Video Pad also clears its picture from the stream.")
             stop.setToolTip(f"Stop and rewind pad {number}" + ("; clear video" if self.kind == "video_pad" else ""))
             stop.setEnabled(bool(pad["path"]) and number in statuses)
+            loop = self.loop_buttons[number - 1]
+            loop.blockSignals(True)
+            loop.setChecked(pad.get("loop", False))
+            loop.blockSignals(False)
+            loop.setEnabled(bool(pad["path"]))
+            identify(loop, f"Loop {self.pad_name} {number}: {name}", "Checked means repeat until stopped. Turning it off lets the current pass finish. This setting is saved for this slot.")
+            loop.setToolTip(loop.accessibleDescription())
             loaded += bool(pad["path"])
         self.edit.setEnabled(bool(source))
         self.stop.setEnabled(bool(source))
@@ -176,6 +191,11 @@ class SamplePadPanel(W.QWidget):
         identifier = self.selector.currentData()
         if identifier:
             self.command("source.local_output", {"id": identifier, "value": enabled})
+
+    def toggle_loop(self, number, enabled):
+        identifier = self.selector.currentData()
+        if identifier:
+            self.command("sample.loop", {"id": identifier, "number": number, "value": enabled})
 
     def stop_all(self):
         identifier = self.selector.currentData()

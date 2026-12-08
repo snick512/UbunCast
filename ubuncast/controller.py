@@ -136,7 +136,17 @@ class Controller:
             self.apply_settings(values)
         elif action == "replay.save":
             self.engine.save_replay()
-        elif action in {"sample.trigger", "sample.stop", "sample.stop_all", "sample.seek"}:
+        elif action in {"metadata.configure", "metadata.publish"}:
+            values = self.config.snapshot()
+            settings = args.get("settings", {})
+            if not isinstance(settings, dict) or any(key not in values["metadata"] for key in settings):
+                raise ValueError("Provide valid Icecast metadata settings.")
+            values["metadata"].update(copy.deepcopy(settings))
+            if action == "metadata.publish":
+                values["metadata"].update(enabled=True, mode="manual", manual_title=args.get("title"))
+            self.apply_settings(values)
+            self.count("metadata_publish" if action == "metadata.publish" else "metadata_configure")
+        elif action in {"sample.trigger", "sample.stop", "sample.stop_all", "sample.seek", "sample.loop"}:
             identifier = args.get("id")
             if not isinstance(identifier, str):
                 raise ValueError("Choose a pad bank in the active scene.")
@@ -146,7 +156,14 @@ class Controller:
             number = args.get("number")
             if action != "sample.stop_all" and (type(number) is not int or not 1 <= number <= 10):
                 raise ValueError("Choose a pad from 1 to 10.")
-            if action == "sample.seek":
+            if action == "sample.loop":
+                if type(args.get("value")) is not bool:
+                    raise ValueError("Use true or false for looping.")
+                source["settings"]["pads"][str(number)]["loop"] = args["value"]
+                self.store.save_source(source)
+                self.engine.update_mix(source)
+                self.count(source["kind"] + "_loop")
+            elif action == "sample.seek":
                 seconds = args.get("seconds")
                 if type(seconds) not in (int, float):
                     raise ValueError("Provide the seek position in seconds.")
@@ -228,6 +245,8 @@ class Controller:
             measured = copy.deepcopy(self.engine.source_levels)
             master = dict(self.engine.master_levels)
             track_levels = copy.deepcopy(self.engine.track_levels)
+            sessions = {key: {**actual[key], "session": id(self.engine.outputs[key]) if key in self.engine.outputs else None}
+                        for key in ("icecast", "icecast_2")}
         destinations = [{"id": key, "kind": kind, "name": self.config.values[key]["label"],
                          "selected": self.config.values[key]["selected"], "configured": destination_ready(self.config.values, key),
                          **actual[key]} for key, kind in NETWORK_OUTPUTS.items()]
@@ -241,15 +260,18 @@ class Controller:
                                    "active_count": sum(d["state"] == "active" for d in members),
                                    "selected_count": sum(d["selected"] for d in destinations if d["kind"] == kind)}
         sources = []
-        for source in self.store.sources(self.scene_id):
+        definitions = self.store.sources(self.scene_id)
+        for source in definitions:
             sources.append({key: source[key] for key in ("id", "name", "kind", "muted", "visible", "gain_db")})
             sources[-1]["levels"] = measured.get(source["id"], {"peak": -90, "rms": -90})
             sources[-1]["has_audio"] = has_audio(source)
             sources[-1]["tracks"] = source_tracks(source) if has_audio(source) else []
             if source["kind"] in PAD_KINDS:
                 sources[-1]["local_output"] = source["settings"].get("local_output", False)
+        pads = self.engine.sample_status()
+        metadata = self.engine.metadata.reconcile(self.config.values, definitions, pads, sessions)
         state = {"outputs": output_states, "destinations": destinations, "scene_id": self.scene_id, "scenes": self.store.scenes(),
-                 "sample_pads": self.engine.sample_status(),
+                 "sample_pads": pads, "metadata": metadata,
                  "sources": sources, "master": master,
                  "recording_tracks": [{"number": number, **level} for number, level in track_levels.items()],
                  "replay": self.engine.replay.status() if self.engine.replay else {"seconds": 0, "megabytes": 0, "segments": 0},

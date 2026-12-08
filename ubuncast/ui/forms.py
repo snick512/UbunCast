@@ -41,6 +41,7 @@ class Form:
     def __init__(self, values):
         self.values = copy.deepcopy(values)
         self.fields = {}
+        self.display_values = {}
 
     def page(self, tabs, title, description="", *, inline_help=False):
         container = W.QWidget()
@@ -184,6 +185,8 @@ class Form:
             widget.setAccessibleDescription(help_text)
         self.add_row(form, label, wrapper or widget, help_text)
         self.fields[path] = (widget, kind)
+        if kind == "float":
+            self.display_values[path] = widget.value()
         return widget
 
     def read(self):
@@ -201,6 +204,10 @@ class Form:
                 value = widget.currentFont().family()
             elif kind in {"int", "float"}:
                 value = widget.value()
+                if kind == "float" and value == self.display_values.get(path):
+                    # An untouched rounded display must not rewrite precise DSP
+                    # values and restart playback when another setting changes.
+                    value = target[parts[-1]]
             elif kind == "multiline":
                 value = widget.toPlainText()
             else:
@@ -219,6 +226,8 @@ class Form:
                 widget.setCurrentIndex(widget.findData(value))
             elif kind in {"int", "float"}:
                 widget.setValue(value)
+                if kind == "float":
+                    self.display_values[path] = widget.value()
             elif kind == "font":
                 widget.setCurrentFont(QtGui.QFont(value))
             elif kind == "multiline":

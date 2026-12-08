@@ -75,8 +75,8 @@ class SourceDialog(CenteredDialog):
             if kind == "desktop_audio":
                 settings["device"] = "@DEFAULT_MONITOR@"
         self.form = f = Form({"settings": settings})
-        description = ("Assign up to 10 videos. Click to play, pause, or resume. Each clip plays once. Starting a different clip replaces this bank's picture and soundtrack. A tile's Stop button rewinds it and clears its video layer. Seek and read clip timing below the program preview."
-                       if kind == "video_pad" else "Assign up to 10 WAV, FLAC or MP3 sounds. Click to play, pause, or resume. Each sound plays once; different sounds can overlap. A tile's Stop button rewinds it. Seek and read sound timing below the program preview."
+        description = ("Assign up to 10 videos. Click to play, pause, or resume. A clip plays once unless Loop is enabled. Starting a different clip replaces this bank's picture and soundtrack. A tile's Stop button rewinds it and clears its video layer. Seek and read clip timing below the program preview."
+                       if kind == "video_pad" else "Assign up to 10 WAV, FLAC or MP3 sounds. Click to play, pause, or resume. A sound plays once unless Loop is enabled; different sounds can overlap. A tile's Stop button rewinds it. Seek and read sound timing below the program preview."
                        if kind == "sample_pad" else "Changes to capture or processing restart only this source. Live mute and faders are on the main dashboard.")
         form = f.page(self.tabs, "Clips" if kind == "video_pad" else "Sounds" if kind == "sample_pad" else "Source", description)
         if kind in PAD_KINDS:
@@ -98,6 +98,8 @@ class SourceDialog(CenteredDialog):
                 f.add(form, f"settings.pads.{number}.path", f"Pad {number} video" if kind == "video_pad" else f"Pad {number} sound", "file",
                       name_filter=f"Videos ({formats} {formats.upper()})" if kind == "video_pad" else "Audio samples (*.wav *.flac *.mp3 *.WAV *.FLAC *.MP3)",
                       hint="Choose a supported local media file. Clear this field to empty the slot. Files stay in their original location; keep them available while using the pad. A builtin: reference uses a sound included with UbunCast.")
+                f.add(form, f"settings.pads.{number}.loop", f"Loop pad {number}", "bool",
+                      hint="Repeat this slot until stopped. Useful for background beds during talk. Turning it off lets the current pass finish; it does not start an idle slot.")
         if kind in {"microphone", "desktop_audio", "camera"}:
             picker = W.QComboBox()
             identify(picker, "Detected capture devices")
