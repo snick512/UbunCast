@@ -62,6 +62,11 @@ class PlaylistLibrary:
                           "AND (title LIKE ? OR artist LIKE ? OR path LIKE ?) ORDER BY position,id",
                           (identifier, *([f"%{search}%"] * 3)), True)
 
+    def contains(self, identifier, path):
+        key = hashlib.sha256(str(Path(path).expanduser().resolve()).encode()).hexdigest()
+        return bool(self.query(f"SELECT id FROM {self.table('playlist_entries')} WHERE playlist_id=? AND path_key=?",
+                               (identifier, key), True))
+
     def add(self, identifier, path, metadata):
         path = str(Path(path).expanduser().resolve())
         single_line(path, "Media path")

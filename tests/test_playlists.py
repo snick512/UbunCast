@@ -339,6 +339,114 @@ class PlayoutTests(LibraryFixture, unittest.TestCase):
         self.assertEqual(self.player.status()["state"], "playing")
         self.assertLess(self.player.status()["music_seconds"], .1)
 
+    def test_import_reports_unsupported_files_and_continues_after_unreadable_folder(self):
+        good = self.add_tone(self.music, "Good")
+        self.library.remove(self.music, [good["id"]])
+        root = self.config.directory / "Import"
+        (root / "bad").mkdir(parents=True)
+        shutil.copy(good["path"], root / "good.wav")
+        (root / "notes.txt").write_text("Not media")
+        original = Path.iterdir
+        def listing(path):
+            if path.name == "bad":
+                raise PermissionError("Folder is not readable")
+            return original(path)
+        self.importer = PlaylistImporter(self.library, self.config.values)
+        with patch.object(Path, "iterdir", listing):
+            self.importer.submit(self.music, [str(root)])
+            self.wait(lambda: not self.importer.status()["active"])
+        status = self.importer.status()
+        self.assertEqual((status["added"], status["failed"], status["unsupported"]), (1, 1, 1))
+        self.assertIn("Folder is not readable", status["error"])
+
+    def test_import_publishes_first_track_before_completion_and_cancels(self):
+        paths = [self.add_tone(self.music, f"Song {i}")["path"] for i in range(3)]
+        self.library.remove(self.music, [entry["id"] for entry in self.library.entries(self.music)])
+        self.importer = PlaylistImporter(self.library, self.config.values)
+        from ubuncast.media.pad_timing import probe_pad_media
+        entered, release = threading.Event(), threading.Event()
+        def probe(path, config):
+            if path == paths[1]:
+                entered.set()
+                release.wait(3)
+            return probe_pad_media(path, config)
+        try:
+            with patch("ubuncast.media.playlist.probe_pad_media", probe):
+                self.importer.submit(self.music, paths)
+                self.assertTrue(entered.wait(2))
+                self.assertTrue(self.importer.status()["active"])
+                self.assertEqual(len(self.library.entries(self.music)), 1)
+                self.assertFalse(self.importer.events.empty())
+                self.importer.cancelled.set()
+                release.set()
+                self.wait(lambda: not self.importer.status()["active"])
+            self.assertEqual(self.importer.status()["name"], "Import cancelled")
+            self.assertEqual(len(self.library.entries(self.music)), 2)
+        finally:
+            release.set()
+
+    def test_library_reload_during_play_does_not_finish_using_stale_empty_catalog(self):
+        values = self.config.snapshot()
+        values["playlists"].update(primary=self.music, local_output=False)
+        original = self.library.entries
+        entered, release = threading.Event(), threading.Event()
+        def entries(identifier, search=""):
+            rows = original(identifier, search)
+            if identifier == self.music and not entered.is_set():
+                entered.set()
+                release.wait(3)
+            return rows
+        try:
+            with patch.object(self.library, "entries", entries):
+                self.player = PlaylistPlayer(self.library, values)
+                self.assertTrue(entered.wait(2))
+                self.add_tone(self.music, "Just imported")
+                self.player.reload()
+                self.player.command("play")
+                release.set()
+                self.wait(lambda: self.player.status()["state"] == "playing")
+            self.assertEqual(self.player.status()["current"]["title"], "Just imported")
+        finally:
+            release.set()
+
+    def test_track_selection_while_reload_pending_uses_new_entry(self):
+        self.add_tone(self.music, "Old")
+        self.start()
+        original = self.library.entries
+        entered, release = threading.Event(), threading.Event()
+        def entries(identifier, search=""):
+            rows = original(identifier, search)
+            if identifier == self.music and not entered.is_set():
+                entered.set()
+                release.wait(3)
+            return rows
+        try:
+            with patch.object(self.library, "entries", entries):
+                self.player.reload()
+                self.assertTrue(entered.wait(2))
+                new = self.add_tone(self.music, "New")
+                self.player.reload()
+                self.player.command("track", entry_id=new["id"])
+                release.set()
+                self.wait(lambda: (self.player.status()["current"] or {}).get("id") == new["id"])
+        finally:
+            release.set()
+
+    def test_previous_skips_deleted_history_instead_of_going_forward(self):
+        tracks = [self.add_tone(self.music, title, seconds=1) for title in ("A", "B", "C")]
+        self.start()
+        for track in tracks[1:]:
+            self.player.command("next")
+            self.wait(lambda: (self.player.status()["current"] or {}).get("id") == track["id"])
+        self.library.remove(self.music, [tracks[0]["id"]])
+        self.player.reload()
+        self.wait(lambda: tracks[0]["id"] not in self.player.catalog[self.music]["by_id"])
+        self.player.command("previous")
+        self.wait(lambda: (self.player.status()["current"] or {}).get("id") == tracks[1]["id"])
+        self.player.command("previous")
+        self.wait(lambda: not self.player.status()["loading"])
+        self.assertEqual(self.player.status()["current"]["id"], tracks[1]["id"])
+
 
 class PlaylistMetadataTests(unittest.TestCase):
     def test_follow_playlist_titles_respects_radio_mute_pause_and_manual_override(self):

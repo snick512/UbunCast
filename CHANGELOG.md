@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.1.9-alpha — 2026-12-08
+
+- Fixed Add files / Add folder silently returning when the playlist library was empty. Both now open their picker on first use and create / select a playlist after media is chosen. Cancelling does not create an empty playlist or change playback settings. Keep the import's original destination if the editor selection changes while its picker is open, and clear the destination's search filter so newly added tracks are visible.
+- Publish imported tracks during a job, coalesce refresh notifications, and include the destination, duplicates, unsupported files and actionable errors in progress. Continue past unreadable subfolders, support cancellation and retries, skip already-imported paths before probing, and retain each job's encoder configuration. Empty / unsupported selections and failed inspection no longer appear as unexplained successful imports.
+- Preserve unsaved playlist / rotation settings when live mixer gain or routes change. Disable editing actions that have no applicable playlist or track selection, and retain space for controls when import errors or long metadata are displayed.
+- Fixed Play and track selection racing with an in-flight library refresh. Discard outdated catalogs and resolve queued track selections after the current refresh. Previous / Next skip deleted entries in playback history instead of navigating in the wrong direction.
+- Added native button / file-dialog regressions from an empty studio, full playlist editing and rotation-form checks, import failure / retry / cancellation / nested-folder coverage, and deterministic refresh / history tests. Rechecked ordered playback, Real Shuffle, transports, secondary rotation, routing, persistence and scene / workspace independence.
+
+Validation: **150 automated tests passed**, including actual native file / folder picker flows for first use and saved libraries. CLI version / diagnostics, audio CPU benchmark and wheel build passed; normalized version `0.0.1.9a0`, current sources, README, bundled assets / notices and MIT license were verified. Encoders use real local output files; physical audio devices and live server handshakes remain outside these automated checks.
+
 ## 0.0.1.8-alpha — 2026-12-08
 
 - Added top-left Studio / Playlists workspace tabs with Alt+1 / Alt+2 shortcuts and a saved workspace choice. Playlist playback, streams and recordings continue when changing workspaces or scenes.

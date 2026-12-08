@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 import queue
+import subprocess
 import threading
 import time
 
@@ -30,50 +31,86 @@ class PlaylistImporter:
     def __init__(self, library, config):
         self.library, self.config = library, copy.deepcopy(config)
         self.jobs = queue.Queue(maxsize=2)
-        self.events = queue.Queue()
+        self.events = queue.Queue(maxsize=1)
         self.cancelled = threading.Event()
         self.closed = threading.Event()
         self.lock = threading.Lock()
-        self.progress = {"active": False, "added": 0, "skipped": 0, "failed": 0, "name": ""}
+        self.progress = self._progress()
         self.thread = threading.Thread(target=self._work, name="playlist-import", daemon=True)
         self.thread.start()
 
     def submit(self, identifier, paths):
-        if not isinstance(paths, list) or not paths or len(paths) > 10000:
+        if not isinstance(paths, list) or not paths or len(paths) > 10000 or any(not isinstance(path, (str, Path)) or not str(path) for path in paths):
             raise ValueError("Choose files or a folder to import.")
+        playlist = self.library.get(identifier)
         with self.lock:
+            if self.closed.is_set():
+                raise ValueError("The playlist importer has stopped. Reopen the studio before importing.")
             if self.progress["active"] or not self.jobs.empty():
                 raise ValueError("Wait for the current import, or cancel it first.")
             self.cancelled.clear()
-            self.progress = {"active": True, "added": 0, "skipped": 0, "failed": 0, "name": "Preparing import…"}
-            self.jobs.put_nowait((identifier, list(paths)))
+            self.progress = self._progress(active=True, name="Preparing import…", playlist=identifier, playlist_name=playlist["name"])
+            self.jobs.put_nowait((identifier, list(paths), copy.deepcopy(self.config)))
+
+    @staticmethod
+    def _progress(**values):
+        return {"active": False, "added": 0, "skipped": 0, "failed": 0, "unsupported": 0,
+                "name": "", "error": "", "errors": [], "playlist": "", "playlist_name": "", **values}
 
     def status(self):
         with self.lock:
-            return dict(self.progress)
+            return copy.deepcopy(self.progress)
+
+    def _notify(self, identifier):
+        # The GUI only needs to know that the library changed, not every file.
+        try:
+            self.events.put_nowait(identifier)
+        except queue.Full:
+            pass
+
+    def _failure(self, path, exc):
+        if isinstance(exc, FileNotFoundError) and getattr(exc, "filename", None) not in (None, str(path)):
+            reason = "ffprobe was not found. Check its executable in Studio settings → Video & audio."
+        elif isinstance(exc, subprocess.TimeoutExpired):
+            reason = "Media inspection timed out. Check that the file or mounted folder is accessible."
+        else:
+            reason = str(exc) or type(exc).__name__
+        message = f"{Path(path).name}: {reason}"[:500]
+        with self.lock:
+            self.progress["failed"] += 1
+            self.progress["error"] = message
+            if len(self.progress["errors"]) < 5:
+                self.progress["errors"].append(message)
 
     def _paths(self, paths):
-        for raw in paths:
-            path = Path(raw).expanduser()
-            if path.is_dir():
-                # rglob does not descend directory symlinks; stop checks bound cancellation.
-                for item in sorted(path.iterdir(), key=lambda item: item.name.casefold()):
-                    if self.cancelled.is_set() or self.closed.is_set():
-                        return
-                    if item.is_dir() and not item.is_symlink():
-                        yield from self._paths([str(item)])
-                    elif item.suffix.lower() in PLAYLIST_FORMATS and item.is_file():
-                        yield item
-            elif path.suffix.lower() in PLAYLIST_FORMATS:
-                yield path
+        pending = [Path(path).expanduser() for path in reversed(paths)]
+        while pending:
+            if self.cancelled.is_set() or self.closed.is_set():
+                return
+            path = pending.pop()
+            try:
+                if not path.exists():
+                    raise ValueError("File or folder was not found or is inaccessible.")
+                if path.is_dir():
+                    entries = sorted(path.iterdir(), key=lambda item: item.name.casefold())
+                    pending.extend(item for item in reversed(entries) if not (item.is_symlink() and item.is_dir()))
+                elif path.suffix.lower() in PLAYLIST_FORMATS:
+                    yield path
+                else:
+                    with self.lock:
+                        self.progress["unsupported"] += 1
+            except (OSError, ValueError, RuntimeError) as exc:
+                # A bad subfolder must not discard the rest of a selected tree.
+                self._failure(path, exc)
 
     def _work(self):
         while not self.closed.is_set():
             try:
-                identifier, paths = self.jobs.get(timeout=.1)
+                identifier, paths, config = self.jobs.get(timeout=.1)
             except queue.Empty:
                 continue
             try:
+                last_change = 0
                 for path in self._paths(paths):
                     if self.cancelled.is_set() or self.closed.is_set():
                         break
@@ -82,24 +119,31 @@ class PlaylistImporter:
                     try:
                         if not path.is_file():
                             raise ValueError("Media file not found.")
-                        metadata = probe_pad_media(str(path), self.config)
-                        added = self.library.add(identifier, path, metadata)
-                        field = "added" if added else "skipped"
-                    except Exception:
-                        field = "failed"
-                    with self.lock:
-                        self.progress[field] += 1
-                        total = sum(self.progress[key] for key in ("added", "skipped", "failed"))
-                    if total % 20 == 0:
-                        self.events.put(identifier)
-            except Exception:
-                with self.lock:
-                    self.progress["failed"] += 1
+                        if self.library.contains(identifier, path):
+                            added = False
+                        else:
+                            metadata = probe_pad_media(str(path), config)
+                            added = self.library.add(identifier, path, metadata)
+                        with self.lock:
+                            self.progress["added" if added else "skipped"] += 1
+                        if added and time.monotonic() - last_change >= .25:
+                            self._notify(identifier)
+                            last_change = time.monotonic()
+                    except Exception as exc:
+                        self._failure(path, exc)
+            except Exception as exc:
+                self._failure(Path(paths[0]), exc)
             finally:
                 with self.lock:
+                    if self.cancelled.is_set():
+                        result = "Import cancelled"
+                    elif not (self.progress["added"] or self.progress["skipped"]):
+                        result = "Import failed" if self.progress["failed"] else "No supported media files found"
+                    else:
+                        result = "Import complete"
+                    self.progress["name"] = result
+                    self._notify(identifier)
                     self.progress["active"] = False
-                    self.progress["name"] = "Import cancelled" if self.cancelled.is_set() else "Import complete"
-                self.events.put(identifier)
 
     def close(self):
         self.closed.set()
@@ -204,7 +248,7 @@ class PlaylistPlayer:
                     if not self.settings["primary"]:
                         raise ValueError("Choose a primary playlist first.")
                     primary = self.catalog.get(self.settings["primary"])
-                    if primary and not primary["entries"] and not self.current:
+                    if primary and not primary["entries"] and not self.current and not self.reload_needed:
                         raise ValueError("The primary playlist is empty. Add files before pressing Play.")
                     if self.current and not self.playing:
                         self.started = time.monotonic()
@@ -231,15 +275,20 @@ class PlaylistPlayer:
             elif verb in {"next", "previous", "track"}:
                 plan = None
                 if verb == "previous" and self.history_cursor > 0:
-                    index = self.history_cursor - 1
-                    pid, eid = self.history[index]
-                    plan = self._entry_plan(pid, eid, "primary", history_index=index)
-                elif verb == "previous" and self.current:
-                    return self.command("seek", seconds=0)
+                    for index in range(self.history_cursor - 1, -1, -1):
+                        pid, eid = self.history[index]
+                        plan = self._entry_plan(pid, eid, "primary", history_index=index)
+                        if plan and eid not in self.failed:
+                            break
+                        plan = None
                 elif verb == "track":
-                    plan = self._entry_plan(self.settings["primary"], entry_id, "primary")
-                    if not plan:
+                    if not isinstance(entry_id, str) or not entry_id:
                         raise ValueError("Choose a track from the primary playlist.")
+                    plan = self._entry_plan(self.settings["primary"], entry_id, "primary")
+                    if not plan and not self.reload_needed:
+                        raise ValueError("Choose a track from the primary playlist.")
+                if verb == "previous" and not plan and self.current:
+                    return self.command("seek", seconds=0)
                 if verb in {"track", "previous"}:
                     self.break_left, self.break_seen = 0, set()
                     if self.in_break:
@@ -252,7 +301,8 @@ class PlaylistPlayer:
                 if self.current:
                     self.retired.append(self.current["voice"])
                 self.current = None
-                self.requested = {"kind": "advance", "plan": plan}
+                self.requested = ({"kind": "track", "entry_id": entry_id} if verb == "track" else
+                                  {"kind": "advance", "plan": plan})
                 self.playing, self.state, self.error = True, "loading", ""
             else:
                 raise ValueError("Unknown playlist command.")
@@ -288,12 +338,12 @@ class PlaylistPlayer:
         ids = [row["id"] for row in catalog["entries"]]
         excluded = self.failed | (self.break_seen if role == "secondary" and not begin else set())
         if role == "primary" and self.history_cursor + 1 < len(self.history):
-            index = self.history_cursor + 1
-            pid, eid = self.history[index]
-            if pid == primary and eid not in excluded:
-                plan = self._entry_plan(pid, eid, role, history_index=index)
-                if plan:
-                    return plan
+            for index in range(self.history_cursor + 1, len(self.history)):
+                pid, eid = self.history[index]
+                if pid == primary and eid not in excluded:
+                    plan = self._entry_plan(pid, eid, role, history_index=index)
+                    if plan:
+                        return plan
         eid = self.orders[identifier].peek(ids, catalog["mode"], catalog["memory"],
                                            repeat=True if role == "secondary" else self.settings["repeat"], exclude=excluded)
         if not eid:
@@ -428,18 +478,26 @@ class PlaylistPlayer:
             voice.stop()
         if reload_needed:
             catalogs = {}
+            new_orders = {}
             for row in self.library.lists():
                 entries = self.library.entries(row["id"])
                 catalogs[row["id"]] = {**row, "entries": entries, "by_id": {e["id"]: e for e in entries}}
                 if row["id"] not in self.orders:
-                    self.orders[row["id"]] = TrackOrder(self.library.state(row["id"]))
+                    new_orders[row["id"]] = TrackOrder(self.library.state(row["id"]))
             with self.lock:
+                if self.reload_needed:
+                    return
                 self.catalog = catalogs
+                for identifier, order in new_orders.items():
+                    self.orders.setdefault(identifier, order)
         with self.lock:
+            if self.reload_needed:
+                return
             request = self.requested
             generation = self.generation
             if request:
-                plan = request.get("plan") or self._candidate()
+                plan = (self._entry_plan(self.settings["primary"], request["entry_id"], "primary") if request["kind"] == "track"
+                        else request.get("plan") or self._candidate())
                 if not plan:
                     primary_entries = self.catalog.get(self.settings["primary"], {}).get("entries", [])
                     failed = bool(primary_entries) and all(entry["id"] in self.failed for entry in primary_entries)
@@ -447,6 +505,8 @@ class PlaylistPlayer:
                     self.state = "failed" if failed else "finished"
                     if failed:
                         self.error = "No playable tracks remain. Check the media files, then press Play to retry."
+                    elif request["kind"] == "track":
+                        self.error = "The selected track is no longer in the primary playlist. Choose another track."
                     return
                 seconds = request.get("seconds", 0)
             elif self.current and not self.upcoming:

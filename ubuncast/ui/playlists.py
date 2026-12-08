@@ -96,10 +96,13 @@ class PlaylistWorkspace(W.QWidget):
         self.selector.setSizeAdjustPolicy(W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.selector.currentIndexChanged.connect(self.select)
         library_row.addWidget(self.selector, 1)
+        self.library_buttons = {}
         for caption, callback, hint in (("New", self.create, "Create an empty playlist."),
                                         ("Rename", self.rename, "Rename the selected playlist."),
                                         ("Delete", self.delete, "Remove this playlist and its references. Media files stay on disk.")):
-            library_row.addWidget(self._button(caption, callback, hint))
+            control = self._button(caption, callback, hint)
+            self.library_buttons[caption] = control
+            library_row.addWidget(control)
         column.addLayout(library_row)
         self.search = W.QLineEdit()
         self.search.setPlaceholderText("Search title, artist or filename…")
@@ -115,14 +118,18 @@ class PlaylistWorkspace(W.QWidget):
         self.tracks.setColumnWidth(1, 150)
         identify(self.tracks, "Playlist tracks", "Select tracks to remove or move. Double-click a track in the primary playlist to play it. Adding files does not start playback.")
         self.tracks.itemDoubleClicked.connect(self.play_selected)
+        self.tracks.itemSelectionChanged.connect(self.update_actions)
         column.addWidget(self.tracks, 1)
         actions = W.QHBoxLayout()
+        self.track_buttons = {}
         for caption, callback, hint in (("Add files", self.add_files, "Import one or more audio files or video soundtracks."),
                                         ("Add folder", self.add_folder, "Import supported media in a folder and its subfolders. Duplicate paths in this playlist are skipped."),
                                         ("Remove", self.remove, "Remove selected entries from this playlist. Files stay on disk."),
                                         ("↑", lambda: self.move(-1), "Move the selected track up in playback order."),
                                         ("↓", lambda: self.move(1), "Move the selected track down in playback order.")):
-            actions.addWidget(self._button(caption, callback, hint))
+            control = self._button(caption, callback, hint)
+            self.track_buttons[caption] = control
+            actions.addWidget(control)
         column.addLayout(actions)
         order_row = W.QHBoxLayout()
         self.mode = W.QComboBox()
@@ -164,7 +171,9 @@ class PlaylistWorkspace(W.QWidget):
         splitter.addWidget(scroll)
         splitter.setSizes([780, 360])
         self.import_status = W.QLabel("")
+        self.import_status.setTextFormat(Qt.TextFormat.PlainText)
         self.import_status.setWordWrap(True)
+        self.import_status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         import_row = W.QHBoxLayout()
         import_row.addWidget(self.import_status, 1)
         self.cancel_import = self._button("Cancel import", lambda: self.controller.engine.playlist_importer.cancelled.set(), "Cancel the current import after the file being checked. Entries already imported remain available.")
@@ -187,8 +196,10 @@ class PlaylistWorkspace(W.QWidget):
         try:
             callback()
             self.error.clear()
+            self.error.hide()
         except Exception as exc:
             self.error.show_message(str(exc), error=True)
+            self.error.show()
 
     def refresh_library(self):
         selected = self.selector.currentData()
@@ -242,7 +253,22 @@ class PlaylistWorkspace(W.QWidget):
         items = sync_tree(self.tracks, [(row["id"], [row["title"], row["artist"], clock(row["duration"])]) for row in rows])
         for row in rows:
             items[row["id"]].setToolTip(0, row["path"])
-        self.summary.setText(f"{len(rows)} tracks · {clock(sum(row['duration'] for row in rows))} total" if identifier else "Create a playlist and add media to begin.")
+        self.summary.setText(f"{len(rows)} tracks · {clock(sum(row['duration'] for row in rows))} total" if identifier else "Add files or Add folder to create your first playlist, or choose New.")
+        self.update_actions()
+
+    def update_actions(self):
+        if not hasattr(self, "track_buttons"):
+            return
+        selected = bool(self.selector.currentData())
+        importing = self.controller.engine.playlist_importer.status()["active"]
+        self.library_buttons["Rename"].setEnabled(selected)
+        self.library_buttons["Delete"].setEnabled(selected and not importing)
+        self.track_buttons["Add files"].setEnabled(not importing)
+        self.track_buttons["Add folder"].setEnabled(not importing)
+        items = self.tracks.selectedItems()
+        self.track_buttons["Remove"].setEnabled(bool(items))
+        for caption in ("↑", "↓"):
+            self.track_buttons[caption].setEnabled(len(items) == 1 and not self.search.text())
 
     def changed(self):
         self.controller.playlists_changed()
@@ -292,8 +318,7 @@ class PlaylistWorkspace(W.QWidget):
         self._run(delete)
 
     def add_files(self):
-        if not self.selector.currentData():
-            return
+        target = self.selector.currentData()
         dialog = W.QFileDialog(self, "Add playlist tracks")
         dialog.setOption(W.QFileDialog.Option.DontUseNativeDialog)
         dialog.setFileMode(W.QFileDialog.FileMode.ExistingFiles)
@@ -301,14 +326,39 @@ class PlaylistWorkspace(W.QWidget):
         dialog.resize(760, 480)
         QtCore.QTimer.singleShot(0, lambda: center(dialog))
         if dialog.exec():
-            self._run(lambda: self.controller.engine.playlist_importer.submit(self.selector.currentData(), dialog.selectedFiles()))
+            self._run(lambda: self.start_import(dialog.selectedFiles(), target))
 
     def add_folder(self):
         from .forms import file_picker
-        if self.selector.currentData():
-            path = file_picker(self, directory=True, title="Add playlist folder")
-            if path:
-                self._run(lambda: self.controller.engine.playlist_importer.submit(self.selector.currentData(), [path]))
+        target = self.selector.currentData()
+        path = file_picker(self, directory=True, title="Add playlist folder")
+        if path:
+            self._run(lambda: self.start_import([path], target, folder=True))
+
+    def start_import(self, paths, target, folder=False):
+        if not paths:
+            return
+        if self.controller.engine.playlist_importer.status()["active"]:
+            raise ValueError("Wait for the current import, or cancel it first.")
+        if not target:
+            # First use should work directly from either Add button. Cancelling
+            # its picker does not create a playlist or change playback settings.
+            from ..media.pad_timing import clean_tag
+            name = clean_tag(Path(paths[0]).name)[:180] if folder else "Music"
+            name = name or "Music"
+            existing = {row["name"] for row in self.controller.library.lists()}
+            base, suffix = name, 2
+            while name in existing:
+                name = f"{base} {suffix}"
+                suffix += 1
+            target = self.controller.library.save(name)
+            self.changed()
+            self.selector.setCurrentIndex(self.selector.findData(target))
+        if not self.controller.config.values["playlists"]["primary"]:
+            self.controller.perform("playlist.configure", {"settings": {"primary": target}})
+        self.controller.engine.playlist_importer.submit(target, paths)
+        if target == self.selector.currentData():
+            self.search.clear()
 
     def remove(self):
         ids = [item.data(0, Qt.ItemDataRole.UserRole) for item in self.tracks.selectedItems()]
@@ -367,6 +417,28 @@ class PlaylistWorkspace(W.QWidget):
         if target and target == (self.runtime.get("current") or {}).get("id"):
             self.command("playlist.seek", {"seconds": self.slider.sliderPosition() / 1000})
 
+    def sync_settings(self, config):
+        # Merge external faders/routes into the form without erasing unsaved
+        # rotation edits. The Form baseline remains the last saved config.
+        current = self.form.read()["playlists"]
+        previous = self.form.values["playlists"]
+        dirty = {key: current[key] for key in current if current[key] != previous[key]}
+        self.form.set_values(config)
+        for path, (widget, kind) in self.form.fields.items():
+            key = path.split(".")[1]
+            if key not in dirty:
+                continue
+            blocked = widget.blockSignals(True)
+            if kind == "bool":
+                widget.setChecked(dirty[key])
+            elif kind == "combo":
+                index = widget.findData(dirty[key])
+                if index >= 0:
+                    widget.setCurrentIndex(index)
+            elif kind in {"int", "float"}:
+                widget.setValue(dirty[key])
+            widget.blockSignals(blocked)
+
     def update_state(self, state):
         if self.revision != self.controller.playlist_revision:
             self.refresh_library()
@@ -374,7 +446,7 @@ class PlaylistWorkspace(W.QWidget):
         settings = config["playlists"]
         signature = repr(settings)
         if signature != self.settings_signature:
-            self.form.set_values(config)
+            self.sync_settings(config)
             self.settings_signature = signature
         self.setEnabled(config["modules"]["playlists"])
         runtime = state["playlist"]
@@ -382,6 +454,8 @@ class PlaylistWorkspace(W.QWidget):
         current, following = runtime["current"], runtime["next"]
         title = (f"{current['artist']} — " if current and current["artist"] else "") + (current["title"] if current else "Playlist player")
         self.now.setText(runtime["state"].capitalize() + " · " + title + (" · Rotation break" if current and current["role"] == "secondary" else ""))
+        self.now.setMaximumHeight(self.now.fontMetrics().lineSpacing() * 2 + 8)
+        self.now.setToolTip(self.now.text())
         self.play_pause.setText("Pause" if runtime["playing"] else "Play")
         identify(self.play_pause, "Pause playlist" if runtime["playing"] else "Play playlist", self.play_pause.accessibleDescription())
         next_text = ("Next: " + following["title"] if following else "Next: preparing" if runtime["playing"] else
@@ -391,6 +465,8 @@ class PlaylistWorkspace(W.QWidget):
         if runtime["error"]:
             next_text += " · " + runtime["error"]
         self.next.setText(next_text)
+        self.next.setMaximumHeight(self.next.fontMetrics().lineSpacing() * 3 + 8)
+        self.next.setToolTip(next_text)
         duration = current["duration"] if current else 0
         position = runtime["position"]
         context = ((current or {}).get("id"), runtime["state"], duration)
@@ -413,7 +489,16 @@ class PlaylistWorkspace(W.QWidget):
             self.last_time_update = now
         self.render_context = context
         progress = self.controller.engine.playlist_importer.status()
-        self.import_status.setText(f"{progress['name']} · {progress['added']} added · {progress['skipped']} duplicates · {progress['failed']} unavailable" if progress["name"] else "")
+        text = (f"{progress['playlist_name']} · {progress['name']} · {progress['added']} added · "
+                f"{progress['skipped']} duplicates · {progress['failed']} unavailable" if progress["name"] else "")
+        if progress["unsupported"]:
+            text += f" · {progress['unsupported']} unsupported files skipped"
+        if progress["error"]:
+            text += "\n" + progress["error"]
+        self.import_status.setText(text)
+        self.import_status.setMaximumHeight(self.import_status.fontMetrics().lineSpacing() * 3 + 8)
+        self.import_status.setToolTip("\n".join(progress["errors"]))
         self.import_status.setVisible(bool(progress["name"]))
         self.cancel_import.setVisible(progress["active"])
         self.error.setVisible(bool(self.error.text()))
+        self.update_actions()
