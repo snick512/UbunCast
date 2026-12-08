@@ -9,8 +9,10 @@ import queue
 import threading
 import time
 
-from .config import AUDIO_KINDS, PAD_KINDS, has_audio, source_tracks, validate_tracks, validate, NETWORK_OUTPUTS, destination_ready
+from .config import AUDIO_KINDS, PAD_KINDS, PLAYLIST_SOURCE_ID, has_audio, source_tracks, validate_tracks, validate, NETWORK_OUTPUTS, destination_ready
 from .security import redact
+from .playlists import PlaylistLibrary
+from .media.playlist import PlaylistPlayer, PlaylistImporter, playlist_source
 
 
 @dataclass
@@ -32,6 +34,8 @@ class Controller:
         self.notices = queue.Queue()
         self.console = None
         self._last_poll = 0.0
+        self.playlist_revision = 0
+        self._setup_playlists()
         scenes = self.store.scenes()
         if not scenes:
             self.store.add_scene("Main studio")
@@ -50,6 +54,36 @@ class Controller:
     def refresh_sources(self):
         self.engine.set_sources(self.store.sources(self.scene_id))
 
+    def _setup_playlists(self):
+        self.library = PlaylistLibrary(self.store)
+        self.engine.playlist = PlaylistPlayer(self.library, self.config.values)
+        self.engine.playlist_importer = PlaylistImporter(self.library, self.config.values)
+
+    def playlists_changed(self):
+        self.playlist_revision += 1
+        self.engine.playlist.reload()
+
+    def mix_sources(self):
+        sources = self.store.sources(self.scene_id)
+        if self.config.values["modules"]["playlists"] and self.config.values["playlists"]["primary"]:
+            sources.append(playlist_source(self.config.values))
+        return sources
+
+    def mix_source(self, identifier):
+        return playlist_source(self.config.values) if identifier == PLAYLIST_SOURCE_ID else self.store.source(identifier)
+
+    def save_mix_source(self, source):
+        if source["id"] == PLAYLIST_SOURCE_ID:
+            values = self.config.snapshot()
+            for key in ("gain_db", "muted"):
+                values["playlists"][key] = source[key]
+            for key in ("program", "radio", "monitor", "local_output", "recording_tracks"):
+                values["playlists"][key] = source["settings"][key]
+            self.apply_settings(values)
+        else:
+            self.store.save_source(source)
+            self.engine.update_mix(source)
+
     def request(self, action, args=None, timeout=5):
         """Called by HTTP threads. Only the GUI thread performs commands."""
         request = Request(action, args or {}, time.monotonic() + timeout)
@@ -64,6 +98,20 @@ class Controller:
         return request.result
 
     def tick(self):
+        changed = False
+        while True:
+            try:
+                self.engine.playlist_importer.events.get_nowait()
+                changed = True
+            except queue.Empty:
+                break
+        if changed:
+            self.playlists_changed()
+        while True:
+            try:
+                self.count(self.engine.playlist.events.get_nowait())
+            except queue.Empty:
+                break
         while True:
             try:
                 request = self.requests.get_nowait()
@@ -136,6 +184,24 @@ class Controller:
             self.apply_settings(values)
         elif action == "replay.save":
             self.engine.save_replay()
+        elif kind == "playlist":
+            if verb == "configure":
+                settings = args.get("settings", {})
+                if not isinstance(settings, dict) or any(key not in self.config.values["playlists"] for key in settings):
+                    raise ValueError("Provide valid playlist settings.")
+                values = self.config.snapshot()
+                values["playlists"].update(copy.deepcopy(settings))
+                known = {row["id"] for row in self.library.lists()}
+                if any(values["playlists"][key] and values["playlists"][key] not in known for key in ("primary", "secondary")):
+                    raise ValueError("Choose an existing playlist.")
+                self.apply_settings(values)
+            elif verb in {"play", "pause", "toggle", "stop", "next", "previous", "seek", "track"}:
+                self.engine.playlist.command(verb, entry_id=args.get("entry"), seconds=args.get("seconds"))
+            elif verb == "clear_history":
+                self.library.get(args.get("id"))
+                self.engine.playlist.clear_history(args["id"])
+            else:
+                raise ValueError("Unknown playlist command.")
         elif action in {"metadata.configure", "metadata.publish"}:
             values = self.config.snapshot()
             settings = args.get("settings", {})
@@ -176,8 +242,8 @@ class Controller:
             if action == "sample.trigger":
                 self.count(source["kind"] + "_trigger")
         elif action in {"source.mute", "source.gain", "source.visible", "source.tracks", "source.local_output"}:
-            source = self.store.source(args.get("id", ""))
-            if source["scene_id"] != self.scene_id:
+            source = self.mix_source(args.get("id", ""))
+            if source["id"] != PLAYLIST_SOURCE_ID and source["scene_id"] != self.scene_id:
                 raise ValueError("Select the source's scene first.")
             if action == "source.tracks":
                 if not has_audio(source):
@@ -186,7 +252,7 @@ class Controller:
                 source["settings"]["program"] = 1 in tracks
                 source["settings"]["recording_tracks"] = {str(number): number in tracks for number in range(2, 7)}
             elif action == "source.local_output":
-                if source["kind"] not in PAD_KINDS or type(args.get("value")) is not bool:
+                if (source["kind"] not in PAD_KINDS and source["id"] != PLAYLIST_SOURCE_ID) or type(args.get("value")) is not bool:
                     raise ValueError("Choose a pad bank and use true or false for local output.")
                 source["settings"]["local_output"] = args["value"]
             elif action == "source.gain":
@@ -197,8 +263,7 @@ class Controller:
                 if type(args.get("value")) is not bool:
                     raise ValueError("Use true or false.")
                 source["muted" if action == "source.mute" else "visible"] = args["value"]
-            self.store.save_source(source)
-            self.engine.update_mix(source)
+            self.save_mix_source(source)
         elif action == "scene.select":
             identifier = args.get("id", "")
             if identifier not in {s["id"] for s in self.store.scenes()}:
@@ -211,11 +276,10 @@ class Controller:
         elif action == "master.mute":
             if type(args.get("value")) is not bool:
                 raise ValueError("Use true or false.")
-            for source in self.store.sources(self.scene_id):
+            for source in self.mix_sources():
                 if has_audio(source):
                     source["muted"] = args["value"]
-                    self.store.save_source(source)
-                    self.engine.update_mix(source)
+                    self.save_mix_source(source)
         else:
             raise ValueError("Unknown studio command.")
         self.count("remote_action" if remote else "desktop_action")
@@ -260,7 +324,7 @@ class Controller:
                                    "active_count": sum(d["state"] == "active" for d in members),
                                    "selected_count": sum(d["selected"] for d in destinations if d["kind"] == kind)}
         sources = []
-        definitions = self.store.sources(self.scene_id)
+        definitions = self.mix_sources()
         for source in definitions:
             sources.append({key: source[key] for key in ("id", "name", "kind", "muted", "visible", "gain_db")})
             sources[-1]["levels"] = measured.get(source["id"], {"peak": -90, "rms": -90})
@@ -269,9 +333,10 @@ class Controller:
             if source["kind"] in PAD_KINDS:
                 sources[-1]["local_output"] = source["settings"].get("local_output", False)
         pads = self.engine.sample_status()
-        metadata = self.engine.metadata.reconcile(self.config.values, definitions, pads, sessions)
+        playlist = self.engine.playlist.status()
+        metadata = self.engine.metadata.reconcile(self.config.values, definitions, pads, sessions, playlist)
         state = {"outputs": output_states, "destinations": destinations, "scene_id": self.scene_id, "scenes": self.store.scenes(),
-                 "sample_pads": pads, "metadata": metadata,
+                 "sample_pads": pads, "metadata": metadata, "playlist": playlist,
                  "sources": sources, "master": master,
                  "recording_tracks": [{"number": number, **level} for number, level in track_levels.items()],
                  "replay": self.engine.replay.status() if self.engine.replay else {"seconds": 0, "megabytes": 0, "segments": 0},
@@ -296,12 +361,22 @@ class Controller:
             raise ValueError("Stop outputs and finish replay exports before changing capture, output, module or database settings.")
         old_store = self.store
         new_store = None
+        migrating = old["database"]["backend"] != candidate["database"]["backend"]
+        if migrating:
+            if self.engine.playlist_importer.status()["active"] or self.engine.playlist.status()["state"] not in {"stopped", "finished", "failed"}:
+                raise ValueError("Stop playlist playback and finish or cancel the import before migrating databases.")
+            self.engine.playlist_importer.close()
+            self.engine.playlist.close()  # Flush shuffle history before taking the SQL snapshot.
         if old["database"] != candidate["database"]:
             if old["database"]["backend"] == candidate["database"]["backend"]:
                 if candidate["database"]["backend"] == "mysql":
                     raise ValueError("Switch to SQLite before changing the MySQL destination.")
             else:
-                new_store = self.store.migrate(candidate["database"])
+                try:
+                    new_store = self.store.migrate(candidate["database"])
+                except Exception:
+                    self._setup_playlists()
+                    raise
         try:
             if self.console:
                 self.console.configure(candidate)
@@ -309,12 +384,19 @@ class Controller:
         except Exception:
             if new_store:
                 new_store.close()
+            if migrating:
+                self._setup_playlists()
             if self.console:
                 self.console.configure(old)
             raise
         if new_store:
             self.store = new_store
             old_store.close()
+            self._setup_playlists()
+            self.playlist_revision += 1
+        elif old["playlists"] != candidate["playlists"] or old["encoder"] != candidate["encoder"] or old["modules"]["playlists"] != candidate["modules"]["playlists"]:
+            self.engine.playlist.configure(candidate)
+        self.engine.playlist_importer.config = copy.deepcopy(candidate)
         with self.engine.lock:
             self.engine.config = copy.deepcopy(candidate)
         self.engine.set_monitor(candidate["audio"]["monitor"])

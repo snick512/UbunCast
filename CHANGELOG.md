@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.1.8-alpha — 2026-12-08
+
+- Added top-left Studio / Playlists workspace tabs with Alt+1 / Alt+2 shortcuts and a saved workspace choice. Playlist playback, streams and recordings continue when changing workspaces or scenes.
+- Added SQL-backed playlist creation, renaming, deletion, searchable artist / title / filename entries, ordering, removal, multi-file and recursive folder import. Imports probe metadata on a cancellable worker, skip duplicate paths and retain the original media files. Playlist entries and shuffle state participate in SQLite ↔ MySQL / MariaDB migration.
+- Added ordered playback and UbunTunes-style Real Shuffle with full-cycle exclusions, adjustable recent memory, persistent cycle progress and history, no immediate cross-cycle repeat when another track is available, and Clear history. Cancelled lookahead does not consume a shuffle pick. Previous / Next preserve the recent music timeline.
+- Added a global playlist transport with Play / Pause, Stop, Previous / Next, current / next track, mouse / keyboard seeking, and elapsed / duration / remaining time. Open files through finite FFmpeg decoders with bounded current / upcoming PCM buffers; preserve partial blocks across prepared transitions, reuse lookahead that finishes after EOF and skip unreadable media without retry loops. Startup leaves playback stopped.
+- Added a separate secondary playlist for commercial / station-ID rotation. Defaults are 1–3 tracks after 30–45 minutes of music, with configurable minimum / maximum intervals and track counts in the workspace and Studio settings. Count consumed primary audio only, finish the current song before a break, exclude pause / commercial / skipped seek time, avoid duplicates inside a break, retain secondary position between breaks and resume the primary sequence afterward. Unavailable secondary entries do not stop music.
+- Added Playlist player to Audio mixer and the six-track Mixing matrix. Main and Radio are enabled by default; gain, mute, independent broadcast routes and regular system output are configurable. Share the existing output device without duplicated monitoring. Added Follow playlist player / Follow playlists and pads to Icecast Metadata while retaining manual control.
+- Added scheduling / shuffle / SQL persistence tests, real audio transport and failure recovery checks, a delayed-lookahead regression, secondary rotation checks, native workspace / keyboard / compact dark / light layout checks, database migration coverage and real six-track / two-radio recording validation across scene changes.
+
+Validation: **135 automated tests passed**. CLI version / diagnostics, CPU audio benchmark and wheel build passed; normalized version `0.0.1.8a0`, current sources, bundled assets / notices and license were verified. Radio outputs use real local encoders; device playback and metadata network acknowledgements are simulated. Live server handshakes and a real MySQL server were not tested here.
+
 ## 0.0.1.7-alpha — 2026-12-07
 
 - Added Metadata beside Audio mixer and Recordings, with a manual title / song setter and automatic Audio Pad, Video Pad or combined modes. Save target-server selections and a fallback show title; publish a manual override or clear the current song while broadcasting.

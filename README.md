@@ -8,9 +8,9 @@ UbunCast is a Linux desktop studio focused on producing **audio casts**: interne
 
 Add the optional **UbunCast Relay** when you want an audio-only broadcast or a cast with a visual presentation to play on your own website.
 
-**UbunCast Desktop 0.0.1.7-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+**UbunCast Desktop 0.0.1.8-alpha** · Linux · MIT · © 2026 Tyeme Clifford
 
-The latest update adds an **Icecast Metadata** tab for manual song titles or automatic titles from pad playback, plus a **Loop** switch on every Audio Pad / Video Pad slot for background beds. The existing preview controls retain seeking, Play / Pause / Resume and clip timing. See the [changelog](CHANGELOG.md) and [version history](VERSIONING.md).
+The latest update adds a **Playlists workspace**, **Real Shuffle**, and configurable **secondary-playlist rotation** for commercials or station IDs. Switch back to Studio while the music keeps playing. Icecast Metadata can follow playlist titles, and the existing pad jingles, looping and preview playback controls remain available. See the [changelog](CHANGELOG.md) and [version history](VERSIONING.md).
 
 ![UbunCast desktop studio with synthetic demo sources](docs/studio.png)
 
@@ -65,11 +65,27 @@ Each Audio Pad and Video Pad bank has a **Play on system output** switch directl
 
 Use **Studio settings → Shortcuts → Audio Pad** or **Video Pad** for optional play / pause keys and a bank stop shortcut. Each has its own section and starts disabled. Existing Sample Pad assignments and shortcuts are retained as Audio Pad.
 
+### Play music and rotate commercials in a separate workspace
+
+Select **Playlists** at the top left, or press **Alt+2**. **Studio / Alt+1** returns to the live production view. Workspaces share the same broadcast, recording and audio engine; switching views or scenes keeps playlist playback running.
+
+1. Choose **New**, name a playlist, then **Add files** or **Add folder**. Folder import includes subfolders and skips duplicate paths within that playlist. Imports read artist, title and duration in the background, show progress, and can be cancelled. Audio formats include WAV, FLAC, MP3, Ogg, Opus, AAC, M4A and AIFF; video files can supply their soundtracks.
+2. Search the track list by title, artist or filename. Select entries to remove them, or clear the search and use **↑ / ↓** to change their order. Deleting a playlist or removing entries keeps the media files on disk. Playlists reference the original files, so keep their folders available.
+3. Set each playlist to **In order** or **Real Shuffle**. Real Shuffle follows the UbunTunes concept: play every available track once before another cycle, prefer tracks outside the adjustable recent-memory window, and avoid repeating the last song at the cycle boundary when another is available. The full-cycle exclusion is independent of the memory size. Cycle progress and recent history survive app restarts; **Clear history** starts a fresh cycle while excluding the track still playing.
+4. Choose **Primary playlist**, set **Repeat primary playlist**, and select **Apply rotation & routing**. The editor's playlist selector only chooses what you edit. Use **Play / Pause**, **Stop**, **Previous**, **Next**, or double-click a track in the primary playlist. The seek bar supports mouse and keyboard control, with elapsed, duration and remaining time. Previous / Next follow the recent playback timeline before choosing another shuffle pick.
+5. For commercials or station IDs, create a different playlist, select it as **Secondary playlist**, and enable **rotation breaks**. The defaults insert **1–3 tracks after 30–45 minutes of music**. Configure minimum / maximum music minutes and tracks per break here or in **Studio settings → Playlists**. Set each pair equal for a fixed interval or track count, then apply.
+
+Rotation counts primary audio actually consumed by the mixer. Pauses, commercial playback and time skipped by seeking do not count. A song always finishes before a scheduled break; after the break, music resumes where its ordered or shuffle cycle left off. The secondary playlist has its own playback order and saved position, advances across breaks, and never repeats an entry inside one break. A shorter secondary list limits the break count. Missing / unreadable files are skipped; if all music entries fail, the player stops with a notice. An empty or unavailable secondary list lets music continue.
+
+**Playlist player** appears as an input in Studio's Audio mixer and **Mixing selections**. It feeds Main and Icecast radio by default; assign it to any combination of recording tracks 2–6 as well. Configure its gain, mute, Program / Radio / Monitor routes and **Play through regular output** in the workspace or Studio settings. Regular output uses the default audio device without enabling Monitor and does not duplicate monitored playback. Two bounded decoders prepare current / upcoming tracks; files are not cached or loaded entirely into memory. Playlist playback starts stopped after app launch; streams and recordings still use their own Start controls.
+
+Playlists, searchable track metadata and shuffle state are stored in the studio SQL database and included in optional SQLite ↔ MySQL / MariaDB migration. Rotation and routing preferences live in JSON. Stop playlist playback and finish or cancel imports before migrating databases. The Playlists module can be hidden in Studio settings.
+
 ### Set the song title your Icecast listeners see
 
-Open **Metadata**, beside **Audio mixer** and **Recordings**. Enter a song / title and select **Publish manual title**, or choose **Follow Audio Pad**, **Follow Video Pad**, or **Follow Audio and Video Pads**, then **Save & apply**. Choose either or both Icecast servers; each active destination has its own confirmation and retry status.
+Open **Metadata**, beside **Audio mixer** and **Recordings**. Enter a song / title and select **Publish manual title**, or choose **Follow Audio Pad**, **Follow Video Pad**, **Follow Audio and Video Pads**, **Follow playlist player**, or **Follow playlists and pads**, then **Save & apply**. Choose either or both Icecast servers; each active destination has its own confirmation and retry status.
 
-Automatic mode uses the most recently started or resumed pad sent to the radio mix. It reads embedded artist / title tags, then falls back to the pad label or filename. Paused, stopped, muted, silent and non-radio clips are excluded. Repeating beds and seeking do not replace a newer foreground title. Set **Title between pad clips** to your show name, or leave it blank to clear the previous song when no eligible pad is playing. Manual publishing switches back to Manual mode.
+Automatic mode uses the most recently started or resumed eligible input sent to the radio mix. It reads embedded artist / title tags, then falls back to the pad label or filename. Playlist mode follows the current music or commercial track; the combined mode also considers pad playback. Paused, stopped, muted, silent and non-radio inputs are excluded. Repeating beds and seeking do not replace a newer foreground title. Set **Title when nothing is playing** to your show name, or leave it blank to clear the previous song when no eligible input is playing. Manual publishing switches back to Manual mode.
 
 Live title changes use Icecast's mount metadata interface with the source account already saved in Broadcast destinations. **MP3 and AAC** mounts support this method; **Ogg/Opus** needs in-stream metadata and is reported as unsupported here. Updates run separately from the audio engine and retain the current stream connection. New installations leave title updates disabled until enabled or a manual title is published.
 
@@ -542,9 +558,9 @@ The default private data directory is `$XDG_CONFIG_HOME/ubuncast` or `~/.config/
 
 | File | Contents |
 | --- | --- |
-| `config.json` | Appearance, modules, encoder / output settings, metadata mode / manual / idle titles, shortcuts, console password hash and service credentials |
-| `studio.sqlite3` | Scenes, sources and per-slot loop settings, recording catalog and bounded activity history |
-| `usage.sqlite3` | Daily launch / console visit / control action counters |
+| `config.json` | Appearance, workspaces, modules, encoder / output settings, playlist rotation / routing, metadata titles, shortcuts, console password hash and service credentials |
+| `studio.sqlite3` | Scenes, sources and per-slot loop settings, playlists / searchable media entries / shuffle state, recording catalog and bounded activity history |
+| `usage.sqlite3` | Daily launch / console visit / control action / playlist track and rotation counters |
 | `replay-cache/session-*` | Disposable rolling replay segments |
 
 Configuration is validated and saved atomically. JSON, SQLite files and database backups are private to the current user. RTMP, Icecast and database passwords must be available to their clients; service credentials are stored in the private JSON file, while the console password is hashed. FFmpeg destinations can also be visible in the local process list. Keep credentials out of source control.
@@ -566,9 +582,9 @@ Switching back to SQLite copies the current data back and makes dated private ba
 QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v
 ```
 
-Recorded validation for **0.0.1.7-alpha**: **115 automated tests passed**, followed by a focused compact-layout check after the final Metadata page adjustments. CLI diagnostics, the audio benchmark and the wheel build also passed; package contents and the normalized version were verified.
+Recorded validation for **0.0.1.8-alpha**: **135 automated tests passed**, including the playlist workspace after font / theme changes and its 900×600 layout. CLI version / diagnostics, the audio benchmark and the wheel build also passed; current Python sources, bundled assets / notices, the MIT license and normalized package version `0.0.1.8a0` were verified.
 
-The tests exercise actual FFmpeg encoders, simultaneous recording / replay, six-track audio and video files, replay exports and pruning, recorded mute behavior, radio DSP ceilings, route isolation, failure isolation, SQL persistence / migration logic, appearance controls, and HTTP authentication / CSRF handling. Pad checks cover the bundled sounds, regular system playback, seek / pause / resume / end behavior, picture / soundtrack synchronization, recorded seek order and paused silence, overlapping and looping beds, native mouse / keyboard controls and compact dark / light layouts. Metadata checks cover encoded requests / responses, artist / title tags, retries, privacy, manual overrides and foreground selection with two independently encoded radio outputs. Device playback uses a simulated output, and metadata network calls use HTTP fixtures / simulated acknowledgements. Live Icecast handshakes, other network endpoints, physical devices, portal permissions, headphone playback, and a real MySQL server still need verification on the target machine.
+The tests exercise actual FFmpeg encoders, simultaneous recording / replay, six-track audio and video files, replay exports and pruning, recorded mute behavior, radio DSP ceilings, route isolation, failure isolation, SQL persistence / migration logic, appearance controls, and HTTP authentication / CSRF handling. Playlist checks cover ordered playback, complete shuffle cycles, restart history, edits, background imports, short-track lookahead races, pause / seek / Previous / Next, music-only rotation timing, unique commercial breaks, continued secondary position, missing-file recovery, workspace / scene independence and real six-track / two-radio encodes. Pad checks cover the bundled sounds, regular system playback, seek / pause / resume / end behavior, picture / soundtrack synchronization, recorded seek order and paused silence, overlapping and looping beds, native mouse / keyboard controls and compact dark / light layouts. Metadata checks cover encoded requests / responses, artist / title tags, retries, privacy, manual overrides and foreground selection with two independently encoded radio outputs. Device playback uses a simulated output, and metadata network calls use HTTP fixtures / simulated acknowledgements. Live Icecast handshakes, other network endpoints, physical devices, portal permissions, headphone playback, and a real MySQL server still need verification on the target machine.
 
 For an unattended studio, configure the console and non-interactive sources first, then run `./run.sh --headless`. Headless mode does not open the interactive desktop picker and never automatically starts an output. Stop with Ctrl+C; encoders are finalized before exit.
 
@@ -580,7 +596,7 @@ Source / encoder failures appear in **Activity**, source tooltips and the footer
 
 UbunCast is an alpha audio-casting studio: voice isolation, audio processing and routing, internet radio, multi-destination broadcasting, local recording, and replay are its core purpose. Its video support is deliberately basic, providing scenes and visual sources for presentation alongside the audio. Composition and H.264 encoding use the CPU. The desktop supports two RTMP destinations and two Icecast destinations, with capture adapters targeting Linux.
 
-GPU encoding, OBS plugins, browser sources, scene transitions, automatic network reconnect, media transport/seeking controls, and per-source A/V delay correction are not implemented.
+GPU encoding, OBS plugins, browser sources, scene transitions, automatic network reconnect and per-source A/V delay correction are not implemented. Audio / Video Pads and the playlist player have transport and seeking controls; ordinary file sources still use their source settings.
 
 The relay is a separate application, currently version **0.3.0**. It receives one publisher and creates one encoded HLS quality rendition. Ordinary HLS latency and the single-rendition design should be considered when planning a broadcast. Its rolling media cache is separate from the desktop's recordings and replay exports.
 

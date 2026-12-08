@@ -25,6 +25,7 @@ Semantic signal colors remain green / yellow / red regardless of the accent. Met
 
 - Use the shared theme in `ubuncast/ui/theme.py`; avoid per-dialog copies of the palette.
 - Put sources on the left, the program and mixer in the center, and output controls on the right. Splitters and scroll areas adapt to smaller displays.
+- Put **Studio / Playlists** workspace tabs at the top left, with Alt+1 / Alt+2 shortcuts. Keep playlist transport above its searchable library and scrollable rotation / routing settings. Switching workspaces or scenes preserves audio and output state; selecting a playlist to edit does not start it. Keep each playlist's playback order and shuffle memory separate, and expose the player as a global mixer input.
 - Use restrained panel borders, 12 px panel corners, small eyebrow labels and one prominent stream action.
 - Use the common form builder for spacing, numeric bounds, color pickers, file selection and font selection.
 - Give settings plain-language tooltips and a small, keyboard-accessible ? button that expands an inline explanation. Keep help in the secondary text color and wrap it within the form width. Show explanations initially in Production tone and Voice isolation; keep other forms compact until help is requested. Explain what a control changes, which way to adjust it and any relevant sound-quality tradeoff.

@@ -22,6 +22,7 @@ from .sample_pad import SamplePadPanel
 from .mixing import MixingDialog
 from .pad_transport import PadTransport
 from .metadata import MetadataPage
+from .playlists import PlaylistWorkspace
 
 
 def label(text, name=None):
@@ -85,9 +86,14 @@ class Window(W.QMainWindow):
         layout.setContentsMargins(22, 18, 22, 10)
         layout.setSpacing(16)
         header = W.QHBoxLayout()
+        self.workspace = W.QTabBar()
+        identify(self.workspace, "Studio workspace", "Choose Studio for live production or Playlists for music and rotation breaks. Playback and broadcasts continue when switching. Alt+1 selects Studio; Alt+2 selects Playlists.")
+        self.workspace.setExpanding(False)
+        self.workspace.addTab("Studio")
+        self.workspace.addTab("Playlists")
+        header.addWidget(self.workspace)
         header.addWidget(identify(label("◉  UbunCast", "brand"), "UbunCast"))
         header.addSpacing(16)
-        header.addWidget(label("YOUR BROADCAST STUDIO", "eyebrow"))
         header.addStretch()
         self.badge = label("STANDBY", "liveBadge")
         header.addWidget(self.badge)
@@ -98,11 +104,22 @@ class Window(W.QMainWindow):
         header.addWidget(button("Studio settings", self.settings))
         layout.addLayout(header)
         self.splitter = W.QSplitter(Qt.Orientation.Horizontal)
-        layout.addWidget(self.splitter, 1)
+        self.workspaces = W.QStackedWidget()
+        self.workspaces.addWidget(self.splitter)
+        layout.addWidget(self.workspaces, 1)
         self.build_sources()
         self.build_center()
         self.build_outputs()
         self.splitter.setSizes([250, 830, 285])
+        self.playlist_page = PlaylistWorkspace(self.controller, self.command, self)
+        self.workspaces.addWidget(self.playlist_page)
+        self.workspace.currentChanged.connect(self.select_workspace)
+        self.workspace.setCurrentIndex(1 if self.controller.config.values["studio"]["workspace"] == "playlists" else 0)
+        self.workspace_shortcuts = []
+        for index in range(2):
+            shortcut = QtGui.QShortcut(QtGui.QKeySequence(f"Alt+{index + 1}"), self)
+            shortcut.activated.connect(lambda i=index: self.workspace.setCurrentIndex(i) if self.workspace.isTabVisible(i) else None)
+            self.workspace_shortcuts.append(shortcut)
         self.notice = Message("Studio notice", "Add a microphone or camera to begin. Your first scene is ready.")
         self.notice.setObjectName("muted")
         self.notice.setWordWrap(True)
@@ -112,6 +129,12 @@ class Window(W.QMainWindow):
         self.remote = label("Mobile console off", "muted")
         self.remote.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         self.statusBar().addPermanentWidget(self.remote)
+
+    def select_workspace(self, index):
+        self.workspaces.setCurrentIndex(index)
+        values = self.controller.config.snapshot()
+        values["studio"]["workspace"] = "playlists" if index == 1 else "studio"
+        self.controller.config.save(values)
 
     def build_sources(self):
         widget, layout = panel()
@@ -385,6 +408,9 @@ class Window(W.QMainWindow):
             pads.set_shortcuts(config[section])
         self.save_replay.setText("Save replay" + ("  ·  " + config["shortcuts"]["save_replay"] if config["shortcuts"]["save_replay"] else ""))
         self.tabs.setTabVisible(self.tabs.indexOf(self.stats_table), config["modules"]["stats"])
+        if not config["modules"]["playlists"] and self.workspace.currentIndex() == 1:
+            self.workspace.setCurrentIndex(0)
+        self.workspace.setTabVisible(1, config["modules"]["playlists"])
         self.fit_preview()
 
     def fit_preview(self):
@@ -533,7 +559,8 @@ class Window(W.QMainWindow):
             self.show_notice(str(exc), True)
 
     def update_sources(self, definitions):
-        signature = json.dumps(definitions, sort_keys=True)
+        audio_sources = [s for s in self.controller.mix_sources() if has_audio(s)]
+        signature = json.dumps([definitions, audio_sources], sort_keys=True)
         if signature == self.last_source_signature:
             return
         self.last_source_signature = signature
@@ -565,7 +592,6 @@ class Window(W.QMainWindow):
         self.preview.sources = definitions
         self.preview.selected = self.current_source_id()
         self.preview.describe()
-        audio_sources = [s for s in definitions if has_audio(s)]
         ids = {s["id"] for s in audio_sources}
         for identifier in set(self.strips) - ids:
             self.strips.pop(identifier).deleteLater()
@@ -625,6 +651,7 @@ class Window(W.QMainWindow):
             self.video_pad.update_runtime(state["sample_pads"])
             self.pad_transport.update_runtime(state["sample_pads"])
             self.metadata_page.update_state(self.controller.config.values, state)
+            self.playlist_page.update_state(state)
             self.preview.update()
             live = []
             for key, (group, status, toggle, initial) in self.output_cards.items():

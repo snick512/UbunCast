@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
 import xml.etree.ElementTree as ET
 
-from ..config import has_audio
+from ..config import PLAYLIST_SOURCE_ID, has_audio
 from ..security import redact
 from .pad_timing import clean_tag
 
@@ -19,12 +19,20 @@ from .pad_timing import clean_tag
 ICECAST_DESTINATIONS = ("icecast", "icecast_2")
 
 
-def selected_title(settings, sources, pads):
+def selected_title(settings, sources, pads, playlist=None):
     """Most recently started audible pad wins; repeats and seeks do not steal focus."""
     if settings["mode"] == "manual":
         return settings["manual_title"], "Manual title"
-    kinds = {"sample_pad", "video_pad"} if settings["mode"] == "pads" else {"sample_pad" if settings["mode"] == "audio_pad" else "video_pad"}
+    kinds = ({"sample_pad", "video_pad"} if settings["mode"] in {"pads", "automatic"} else
+             set() if settings["mode"] == "playlist" else {"sample_pad" if settings["mode"] == "audio_pad" else "video_pad"})
     candidates = []
+    if playlist and settings["mode"] in {"playlist", "automatic"} and playlist.get("playing") and playlist.get("current") and playlist.get("state") == "playing":
+        source = next((s for s in sources if s["id"] == PLAYLIST_SOURCE_ID), None)
+        if source and not source["muted"] and source["settings"].get("radio", True):
+            entry = playlist["current"]
+            title, artist = clean_tag(entry["title"]), clean_tag(entry["artist"])
+            candidates.append((playlist.get("started", 0), PLAYLIST_SOURCE_ID, 0,
+                               f"{artist} - {title}" if artist else title, "Playlist player"))
     for source in sources:
         if source["kind"] not in kinds or source["muted"] or not has_audio(source) or not source["settings"].get("radio", True):
             continue
@@ -40,7 +48,7 @@ def selected_title(settings, sources, pads):
             candidates.append((slot.get("started", 0), source["id"], slot["number"], clean_tag(title),
                                f"{source['name']} · Pad {slot['number']}"))
     if not candidates:
-        return settings["idle_title"], "No eligible pad playing · idle title"
+        return settings["idle_title"], "No eligible playback · idle title"
     winner = max(candidates)
     return winner[3], winner[4]
 
@@ -99,8 +107,8 @@ class IcecastMetadata:
                               "state": "disabled", "error": "", "last_title": ""}
                         for key in ICECAST_DESTINATIONS}
 
-    def reconcile(self, config, sources, pads, outputs):
-        title, origin = selected_title(config["metadata"], sources, pads)
+    def reconcile(self, config, sources, pads, outputs, playlist=None):
+        title, origin = selected_title(config["metadata"], sources, pads, playlist)
         with self.lock:
             if self.closed:
                 return self._snapshot(config, title, origin)

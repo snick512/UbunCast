@@ -23,6 +23,9 @@ SCHEMA = {
         "sources": "id VARCHAR(64) PRIMARY KEY, scene_id VARCHAR(64) NOT NULL, name VARCHAR(200) NOT NULL, kind VARCHAR(32) NOT NULL, settings TEXT NOT NULL, muted INTEGER NOT NULL, visible INTEGER NOT NULL, gain_db REAL NOT NULL, sort_order INTEGER NOT NULL",
         "recordings": "id VARCHAR(64) PRIMARY KEY, path TEXT NOT NULL, kind VARCHAR(32) NOT NULL, started_at VARCHAR(40) NOT NULL, ended_at VARCHAR(40) NOT NULL, bytes BIGINT NOT NULL",
         "events": "id VARCHAR(64) PRIMARY KEY, at VARCHAR(40) NOT NULL, kind VARCHAR(64) NOT NULL, detail TEXT NOT NULL",
+        "playlists": "id VARCHAR(64) PRIMARY KEY, name VARCHAR(200) NOT NULL, mode VARCHAR(16) NOT NULL, memory INTEGER NOT NULL, position INTEGER NOT NULL",
+        "playlist_entries": "id VARCHAR(64) PRIMARY KEY, playlist_id VARCHAR(64) NOT NULL, path TEXT NOT NULL, path_key VARCHAR(64) NOT NULL, title VARCHAR(512) NOT NULL, artist VARCHAR(512) NOT NULL, duration REAL NOT NULL, position INTEGER NOT NULL, UNIQUE (playlist_id,path_key)",
+        "playlist_state": "playlist_id VARCHAR(64) PRIMARY KEY, state LONGTEXT NOT NULL",
     },
     "usage": {"counters": "day VARCHAR(10) NOT NULL, metric VARCHAR(64) NOT NULL, count BIGINT NOT NULL, PRIMARY KEY (day, metric)"},
 }

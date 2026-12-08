@@ -1,6 +1,6 @@
 """Six stereo recording mixes with live source assignments and meters."""
 
-from ..config import RECORDING_TRACKS, has_audio, source_tracks
+from ..config import RECORDING_TRACKS, PLAYLIST_SOURCE_ID, has_audio, source_tracks
 from ..qt import Qt, QtCore, QtWidgets as W
 from .accessibility import Message, identify
 from .forms import CenteredDialog
@@ -28,7 +28,7 @@ class MixingDialog(CenteredDialog):
             levels.addLayout(column, 1)
             self.meters[number] = meter
         layout.addLayout(levels)
-        sources = [source for source in controller.store.sources(self.scene_id) if has_audio(source)]
+        sources = [source for source in controller.mix_sources() if has_audio(source)]
         self.table = W.QTableWidget(len(sources), 7)
         identify(self.table, "Input recording track assignments", "Each row is an audio input. Check Main or any tracks 2 through 6. Multiple checks combine this input with other inputs on those tracks.")
         self.table.setHorizontalHeaderLabels(["Input", "Main · 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"])
@@ -121,8 +121,8 @@ class MixingDialog(CenteredDialog):
                 raise ValueError("The active scene changed. Reopen Mixing for its inputs.")
             changes = []
             for identifier, controls in self.assignments.items():
-                source = self.controller.store.source(identifier)
-                if source["scene_id"] != self.scene_id or not has_audio(source):
+                source = self.controller.mix_source(identifier)
+                if (identifier != PLAYLIST_SOURCE_ID and source["scene_id"] != self.scene_id) or not has_audio(source):
                     raise ValueError("The inputs changed. Reopen Mixing to refresh them.")
                 tracks = [number for number, control in controls.items() if control.isChecked()]
                 if tracks != source_tracks(source):

@@ -15,7 +15,7 @@ import uuid
 
 import numpy as np
 
-from ..config import AUDIO_KINDS, PAD_KINDS, RECORDING_TRACKS, has_audio, output_kind
+from ..config import AUDIO_KINDS, PAD_KINDS, RECORDING_TRACKS, PLAYLIST_SOURCE_ID, has_audio, output_kind
 from ..qt import Qt, QtCore, QtGui
 from ..storage import now
 from .dsp import amplitude, ceiling, levels
@@ -24,6 +24,7 @@ from .output import Output
 from .replay import ReplayRing
 from .sample_pad import SamplePad
 from .metadata import IcecastMetadata
+from .playlist import playlist_source
 from .sources import Decoder, audio_command, video_command, stop_process
 
 
@@ -38,6 +39,7 @@ class Engine:
     def __init__(self, config, directory):
         self.config, self.directory = copy.deepcopy(config), Path(directory)
         self.metadata = IcecastMetadata()
+        self.playlist = self.playlist_importer = None
         self.lock = threading.RLock()
         self.sources, self.decoders, self.images, self.portal_frames = [], {}, {}, {}
         self.outputs, self.finalizing = {}, set()
@@ -207,6 +209,9 @@ class Engine:
             with self.lock:
                 sources, decoders, outputs = list(self.sources), dict(self.decoders), list(self.outputs.values())
                 settings = dict(self.config["audio"])
+                if self.playlist and self.config["modules"]["playlists"] and self.config["playlists"]["primary"]:
+                    sources.append(playlist_source(self.config))
+                    decoders[PLAYLIST_SOURCE_ID] = self.playlist
             buses = {key: np.zeros((960, 2), dtype="<f4") for key in ("program", "radio", "monitor", "local")}
             tracks = {number: np.zeros((960, 2), dtype="<f4") for number in range(2, 7)}
             measured = {}
@@ -217,7 +222,7 @@ class Engine:
                 video_samples = decoder.pull() if source["kind"] == "video_pad" and decoder else None
                 if not has_audio(source):
                     continue
-                direct = source["kind"] in PAD_KINDS and source["settings"].get("local_output", False)
+                direct = (source["kind"] in PAD_KINDS or source["id"] == PLAYLIST_SOURCE_ID) and source["settings"].get("local_output", False)
                 local_enabled |= direct
                 samples = video_samples if source["kind"] == "video_pad" else decoder.pull() if decoder else None
                 if samples is None:
@@ -435,7 +440,8 @@ class Engine:
             with self.lock:
                 enabled = not self.stop_event.is_set() and (self.config["audio"]["monitor"] or any(
                     source["kind"] in PAD_KINDS and has_audio(source) and source["settings"].get("local_output", False)
-                    for source in self.sources))
+                    for source in self.sources) or bool(self.playlist and self.config["modules"]["playlists"] and
+                    self.config["playlists"]["primary"] and self.config["playlists"]["local_output"]))
             self._set_playback(enabled)
 
     def _set_playback(self, enabled):
@@ -507,6 +513,8 @@ class Engine:
 
     def shutdown(self):
         self.metadata.close()
+        if self.playlist_importer:
+            self.playlist_importer.close()
         # Keep the clocks alive until all encoders have received EOF and finalized.
         for kind in list(self.outputs):
             self.stop_output(kind)
@@ -517,4 +525,6 @@ class Engine:
         self.source_pool.shutdown(wait=True)
         for decoder in list(self.decoders.values()):
             decoder.stop()
+        if self.playlist:
+            self.playlist.close()
         self.set_monitor(False)

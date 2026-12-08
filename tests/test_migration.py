@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 from ubuncast.config import Config, source_defaults
 from ubuncast.storage import SCHEMA, Store
+from ubuncast.playlists import PlaylistLibrary
 
 
 class Cursor:
@@ -76,6 +77,11 @@ class MigrationTests(unittest.TestCase):
         file = self.directory / "saved.mkv"
         file.write_bytes(b"recording")
         self.store.add_recording(file, "record", "2026-12-04T00:00:00+00:00")
+        library = PlaylistLibrary(self.store)
+        self.playlist = library.save("Station music", mode="shuffle", memory=250)
+        library.add(self.playlist, file, {"title": "Migration song", "artist": "Ty", "duration": 60})
+        self.playlist_state = {"played": [library.entries(self.playlist)[0]["id"]], "recent": [], "last": None}
+        library.save_state(self.playlist, self.playlist_state)
         self.options = {**self.config.values["database"], "backend": "mysql", "name": "test"}
         self.destination = self.directory / "mysql-adapter.sqlite3"
         self.failures = []
@@ -97,11 +103,15 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(len(self.store.recordings("saved")), 1)
         self.assertEqual(self.store.events()[0]["detail"], "Migration marker")
         self.assertEqual(self.store.stats()[0]["total"], 1)
+        self.assertEqual(PlaylistLibrary(self.store).entries(self.playlist)[0]["title"], "Migration song")
+        self.assertEqual(PlaylistLibrary(self.store).state(self.playlist), self.playlist_state)
         extra = self.store.add_scene("Added in MySQL")
         sqlite = self.store.migrate(self.config.values["database"])
         self.store.close()
         self.store = sqlite
         self.assertEqual({s["id"] for s in self.store.scenes()}, {self.scene, extra})
+        self.assertEqual(PlaylistLibrary(self.store).get(self.playlist)["memory"], 250)
+        self.assertEqual(PlaylistLibrary(self.store).state(self.playlist), self.playlist_state)
         backups = list(self.directory.glob("*.backup.sqlite3"))
         self.assertEqual(len(backups), 2)
         self.assertTrue(all(p.stat().st_mode & 0o777 == 0o600 for p in backups))

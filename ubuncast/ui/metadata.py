@@ -29,15 +29,16 @@ class MetadataPage(W.QWidget):
                              hint="Update the selected active Icecast servers without restarting the stream. Uses each server's saved source account.")
         self.mode = f.add(form, "metadata.mode", "Title control", "combo",
                           choices=[("Manual", "manual"), ("Follow Audio Pad", "audio_pad"),
-                                   ("Follow Video Pad", "video_pad"), ("Follow Audio and Video Pads", "pads")],
-                          hint="Automatic mode follows the most recently started or resumed audible pad sent to radio. Paused, stopped, muted and silent clips are excluded. A repeating bed does not replace a newer foreground title.")
+                                   ("Follow Video Pad", "video_pad"), ("Follow Audio and Video Pads", "pads"),
+                                   ("Follow playlist player", "playlist"), ("Follow playlists and pads", "automatic")],
+                          hint="Automatic modes follow the most recently started or resumed eligible pad or playlist track sent to radio. Paused, stopped, muted and silent clips are excluded. A repeating bed does not replace a newer foreground title.")
         self.mode.setSizeAdjustPolicy(W.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.mode.setMinimumContentsLength(8)
         self.manual = f.add(form, "metadata.manual_title", "Manual title / song",
                             hint="Enter exactly what listeners should see, such as Artist - Song. Publish manual title switches to Manual mode and enables updates. A blank title clears the current song.")
         self.manual.setMaxLength(512)
-        self.idle = f.add(form, "metadata.idle_title", "Title between pad clips",
-                          hint="Used by automatic modes when no eligible pad is playing. Enter a show name, or leave blank to clear the previous song.")
+        self.idle = f.add(form, "metadata.idle_title", "Title when nothing is playing",
+                          hint="Used by automatic modes when no eligible input is playing. Enter a show name, or leave blank to clear the previous song.")
         self.idle.setMaxLength(512)
         self.targets = {}
         for key, name in (("icecast", "Icecast 1"), ("icecast_2", "Icecast 2")):

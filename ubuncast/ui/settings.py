@@ -4,6 +4,7 @@ from ..security import hash_password, redact
 from .forms import CenteredDialog, Form
 from .help_text import FIELD_HELP
 from .accessibility import label_tabs, Message
+from .playlists import playlist_settings
 
 
 class SettingsDialog(CenteredDialog):
@@ -89,6 +90,9 @@ class SettingsDialog(CenteredDialog):
                     for field, caption in (("name", "Station name"), ("description", "Description"), ("genre", "Genre"), ("website", "Website")):
                         f.add(form, key + "." + field, caption)
                     f.add(form, key + ".public", "Public station listing", "bool")
+
+        form = f.page(tabs, "Playlists", "Music playback and secondary rotation are also available in the Playlists workspace. Breaks occur between songs, using music playback time only.")
+        playlist_settings(f, form, self.controller)
 
         form = f.page(tabs, "Recording & replay", "Record and keep a rolling replay independently. Replay uses completed segments; its disk use can exceed the limit by one segment while that segment is being written. Saved replays stay in your recordings folder.")
         f.add(form, "recording.directory", "Recordings folder", "directory")

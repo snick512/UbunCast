@@ -23,10 +23,12 @@ SAMPLE_FORMATS = {".wav", ".flac", ".mp3"}
 VIDEO_PAD_FORMATS = {".mp4", ".m4v", ".mkv", ".mov", ".webm", ".avi", ".mpeg", ".mpg", ".ts"}
 PAD_KINDS = {"sample_pad", "video_pad"}  # Retain the saved Audio Pad kind for compatibility.
 RECORDING_TRACKS = {1: "Main", **{number: f"Track {number}" for number in range(2, 7)}}
+PLAYLIST_SOURCE_ID = "__playlist__"
+PLAYLIST_FORMATS = SAMPLE_FORMATS | VIDEO_PAD_FORMATS | {".ogg", ".opus", ".m4a", ".aac", ".aiff", ".aif", ".wma"}
 
 DEFAULTS = {
     "version": 1,
-    "studio": {"active_scene": ""},
+    "studio": {"active_scene": "", "workspace": "studio"},
     "appearance": {"mode": "dark", "accent": "Pink", "background_color": "",
                    "surface_color": "", "text_color": "", "muted_text_color": "",
                    "accent_color": "", "font_family": "", "font_size": 10.5,
@@ -38,7 +40,13 @@ DEFAULTS = {
                 "preset": "veryfast", "video_kbps": 4500, "audio_kbps": 192,
                 "crf": 20, "keyframe_seconds": 2},
     "modules": {"rtmp": True, "icecast": True, "record": True, "replay": True,
-                "console": True, "stats": True},
+                "console": True, "stats": True, "playlists": True},
+    "playlists": {"primary": "", "secondary": "", "repeat": True,
+                  "rotation": False, "interval_min": 30.0, "interval_max": 45.0,
+                  "break_min": 1, "break_max": 3, "local_output": True,
+                  "program": True, "radio": True, "monitor": True,
+                  "gain_db": 0.0, "muted": False,
+                  "recording_tracks": {str(n): False for n in range(2, 7)}},
     "rtmp": {"url": "", "key": "", "audio_only": False, "label": "RTMP 1", "selected": True},
     "icecast": {"host": "", "port": 8000, "mount": "/live.mp3", "username": "source",
                 "password": "", "tls": False, "codec": "mp3", "bitrate_kbps": 192,
@@ -180,6 +188,19 @@ def validate(config: dict) -> dict:
         if c[section][field] not in options:
             raise ValueError(f"Invalid {section} {field}.")
     choice("appearance", "mode", {"dark", "light"})
+    choice("studio", "workspace", {"studio", "playlists"})
+    p = c["playlists"]
+    for field in ("primary", "secondary"):
+        single_line(p[field], "Playlist identifier", 64)
+    for field in ("interval_min", "interval_max"):
+        number(p[field], 0.1, 1440, "Music interval in minutes")
+    for field in ("break_min", "break_max"):
+        number(p[field], 1, 100, "Rotation tracks", True)
+    if p["interval_min"] > p["interval_max"] or p["break_min"] > p["break_max"]:
+        raise ValueError("Rotation minimums must not exceed their maximums.")
+    if p["rotation"] and (not p["secondary"] or p["primary"] == p["secondary"]):
+        raise ValueError("Choose a different secondary playlist for rotation.")
+    number(p["gain_db"], -60, 18, "Playlist gain")
     choice("appearance", "accent", ACCENTS)
     for field in ("background_color", "surface_color", "text_color", "muted_text_color", "accent_color"):
         if c["appearance"][field] and not re.fullmatch(r"#[0-9a-fA-F]{6}", c["appearance"][field]):
@@ -214,7 +235,7 @@ def validate(config: dict) -> dict:
         raise ValueError("Set a console password before enabling mobile / LAN access.")
     number(c["console"]["session_hours"], 1, 72, "Session lifetime", True)
     choice("database", "backend", {"sqlite", "mysql"})
-    choice("metadata", "mode", {"manual", "audio_pad", "video_pad", "pads"})
+    choice("metadata", "mode", {"manual", "audio_pad", "video_pad", "pads", "playlist", "automatic"})
     for field in ("manual_title", "idle_title"):
         single_line(c["metadata"][field], "Icecast " + field.replace("_", " "), 512)
     if not re.fullmatch(r"[a-zA-Z0-9_]{1,64}", c["database"]["name"]):
