@@ -6,9 +6,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
 import mimetypes
+import os
 from pathlib import Path
 import re
 import secrets
+import stat
 import threading
 import time
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -18,6 +20,7 @@ from .config import validate
 from .delivery import bucket_settings, viewer_cors
 from .s3 import S3
 from .security import Sessions, hash_password, verify_password
+from .http_security import RequestError, read_json
 
 
 ROOT = Path(__file__).parent
@@ -64,6 +67,7 @@ class WebServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "UbunCastRelay"
+    sys_version = ""
 
     def setup(self):
         super().setup()
@@ -77,6 +81,8 @@ class Handler(BaseHTTPRequestHandler):
         pass  # Request paths and headers may contain private data.
 
     def allowed_host(self):
+        if len(self.headers.get_all("Host", [])) != 1:
+            return False
         host = self.headers.get("Host", "").lower()
         config = self.relay.config.values["server"]
         port = self.server.server_address[1]
@@ -85,6 +91,8 @@ class Handler(BaseHTTPRequestHandler):
         return host in allowed
 
     def origin_ok(self, public=False):
+        if len(self.headers.get_all("Origin", [])) != 1 or self.headers.get("Sec-Fetch-Site") == "cross-site" and not public:
+            return False
         origin = self.headers.get("Origin", "")
         config = self.relay.config.values["server"]
         allowed = {config["public_url"].rstrip("/"), "http://" + self.headers.get("Host", "")}
@@ -104,34 +112,35 @@ class Handler(BaseHTTPRequestHandler):
         csrf = self.server.sessions.get(self.token())
         if not csrf:
             raise PermissionError("Sign in to the administrator dashboard.")
-        if mutation and (not self.origin_ok() or not secrets.compare_digest(csrf, self.headers.get("X-CSRF-Token", ""))):
+        provided = self.headers.get("X-CSRF-Token", "")
+        if mutation and (not self.origin_ok() or len(self.headers.get_all("X-CSRF-Token", [])) != 1
+                         or not provided.isascii() or not secrets.compare_digest(csrf, provided)):
             raise PermissionError("This action needs a valid dashboard session and origin.")
         return csrf
 
     def body(self):
-        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
-            raise ValueError("Send JSON with Content-Type: application/json.")
-        length = int(self.headers.get("Content-Length", "0"))
-        if not 0 < length <= 65536:
-            raise ValueError("The request must contain 1–65,536 bytes of JSON.")
-        data = json.loads(self.rfile.read(length))
-        if not isinstance(data, dict):
-            raise ValueError("The request must be a JSON object.")
-        return data
+        return read_json(self.headers, self.rfile, 65536)
 
-    def reply(self, code, body=b"", content_type="application/json", extra=None, public=False, cache="no-store"):
+    def reply(self, code, body=b"", content_type="application/json", extra=None, public=False, cache="no-store", *, length=None):
         if isinstance(body, dict):
             body = json.dumps(body, separators=(",", ":")).encode()
         elif isinstance(body, str):
             body = body.encode()
         self.send_response(code)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(len(body) if length is None else length))
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         if content_type.startswith("text/html"):
-            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' https://vjs.zencdn.net; style-src 'self' 'unsafe-inline' https://vjs.zencdn.net; img-src 'self' data:; font-src 'self' data: https://vjs.zencdn.net; connect-src 'self' https: http:; media-src 'self' https: http: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'")
+            if urlsplit(self.path).path.startswith("/watch/"):
+                policy = "default-src 'self'; script-src 'self' https://vjs.zencdn.net; style-src 'self' 'unsafe-inline' https://vjs.zencdn.net; img-src 'self' data:; font-src 'self' data: https://vjs.zencdn.net; connect-src 'self' https: http:; media-src 'self' https: http: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+                self.send_header("X-Frame-Options", "SAMEORIGIN")
+            else:
+                policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+                self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Content-Security-Policy", policy)
         if public:
             origin = self.headers.get("Origin", "")
             if origin and self.origin_ok(public=True):
@@ -147,23 +156,69 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
+    def open_public_file(self, path):
+        """Open regular files below a known root, without following any symlinks.
+
+        Walk using directory descriptors so replacing a checked parent with a
+        symlink cannot redirect the final open. Linux is the supported host.
+        """
+        for root in (ROOT, self.relay.media):
+            try:
+                parts = path.relative_to(root).parts
+            except ValueError:
+                continue
+            if not parts or any(part in {".", ".."} for part in parts):
+                break
+            flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+            directory = os.open(root, flags)
+            try:
+                for part in parts[:-1]:
+                    child = os.open(part, flags, dir_fd=directory)
+                    os.close(directory)
+                    directory = child
+                descriptor = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+                if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                    os.close(descriptor)
+                    raise FileNotFoundError("Not a regular public file.")
+                return os.fdopen(descriptor, "rb")
+            finally:
+                os.close(directory)
+        raise FileNotFoundError("Not a public file.")
+
     def file(self, path, public=False, cache="no-store"):
-        if not path.is_file() or path.is_symlink():
+        try:
+            handle = self.open_public_file(path)
+        except OSError:
             return self.reply(404, {"error": "File is not available yet."}, public=public)
-        data = path.read_bytes()
-        headers = {"Accept-Ranges": "bytes"}
-        code = 200
-        if range_header := self.headers.get("Range"):
-            match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header)
-            if not match or not any(match.groups()):
-                return self.reply(416, b"", extra={"Content-Range": f"bytes */{len(data)}"}, public=public)
-            start = int(match[1]) if match[1] else max(0, len(data) - int(match[2]))
-            end = min(int(match[2]), len(data) - 1) if match[1] and match[2] else len(data) - 1
-            if start > end or start >= len(data):
-                return self.reply(416, b"", extra={"Content-Range": f"bytes */{len(data)}"}, public=public)
-            headers["Content-Range"] = f"bytes {start}-{end}/{len(data)}"
-            data, code = data[start:end + 1], 206
-        return self.reply(code, data, TYPES.get(path.suffix, mimetypes.guess_type(path)[0] or "application/octet-stream"), headers, public, cache)
+        with handle:
+            size = os.fstat(handle.fileno()).st_size
+            start, end, code = 0, size - 1, 200
+            headers = {"Accept-Ranges": "bytes"}
+            ranges = self.headers.get_all("Range", [])
+            if ranges:
+                match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", ranges[0]) if len(ranges) == 1 else None
+                if not match or not any(match.groups()) or not match[1] and int(match[2]) == 0:
+                    return self.reply(416, b"", extra={"Content-Range": f"bytes */{size}"}, public=public)
+                start = int(match[1]) if match[1] else max(0, size - int(match[2]))
+                end = min(int(match[2]), size - 1) if match[1] and match[2] else size - 1
+                if start > end or start >= size:
+                    return self.reply(416, b"", extra={"Content-Range": f"bytes */{size}"}, public=public)
+                headers["Content-Range"], code = f"bytes {start}-{end}/{size}", 206
+            length = max(0, end - start + 1)
+            self.reply(code, b"", TYPES.get(path.suffix, mimetypes.guess_type(path)[0] or "application/octet-stream"),
+                       headers, public, cache, length=length)
+            if self.command != "HEAD":
+                handle.seek(start)
+                remaining = length
+                try:
+                    while remaining:
+                        chunk = handle.read(min(65536, remaining))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        remaining -= len(chunk)
+                except OSError:
+                    self.close_connection = True
 
     def do_HEAD(self):
         self.do_GET()
@@ -309,6 +364,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 return self.reply(404, {"error": "Unknown action."})
             return self.reply(200, {"ok": True})
+        except RequestError as exc:
+            return self.reply(exc.status, {"error": str(exc)})
         except PermissionError as exc:
             return self.reply(403, {"error": str(exc)})
         except (ValueError, OSError, RuntimeError, TypeError) as exc:

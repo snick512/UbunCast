@@ -382,7 +382,10 @@ class Config:
     def __init__(self, directory: Path | str | None = None):
         self.directory = Path(directory) if directory else data_directory()
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(self.directory, 0o700)
         self.path = self.directory / "config.json"
+        if self.path.exists():
+            os.chmod(self.path, 0o600)
         self.values = validate(json.loads(self.path.read_text()) if self.path.exists() else {})
         if not self.values["recording"]["directory"]:
             self.values["recording"]["directory"] = str(Path.home() / "Videos" / "UbunCast")

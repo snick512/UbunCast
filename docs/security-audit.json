@@ -1,0 +1,35 @@
+{
+  "timestamp_utc": "2026-12-17T01:03:31+00:00",
+  "selected_checks_passed": true,
+  "regression_suites": "requested",
+  "external_scans": "not run; use --external before release",
+  "python": "3.14.4",
+  "installed_package_inventory": {
+    "PySide6": "6.12.1",
+    "shiboken6": "6.12.1",
+    "PySide6_Essentials": "6.12.1",
+    "PySide6_Addons": "6.12.1",
+    "numpy": "2.5.5",
+    "PyMySQL": "not installed"
+  },
+  "checks": [
+    {
+      "name": "offline-repository-policy",
+      "status": "pass",
+      "files": 161,
+      "python_sources": 57,
+      "findings": []
+    },
+    {
+      "name": "desktop-regressions",
+      "status": "pass",
+      "detail": "This plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\n----------------------------------------------------------------------\nRan 162 tests in 286.296s\n\nOK (skipped=1)\n"
+    },
+    {
+      "name": "relay-regressions",
+      "status": "pass",
+      "detail": "/usr/lib/python3.14/re/_parser.py:113: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fdc5e25b790>\n  def __init__(self, state, data=None):\nResourceWarning: Enable tracemalloc to get the object allocation traceback\n----------------------------------------------------------------------\nRan 53 tests in 3.375s\n\nOK (skipped=8)\n"
+    }
+  ],
+  "limits": "Policy scan is not a complete SAST, Git-history secret scan, native/JavaScript CVE scan, penetration test, or compliance certification."
+}

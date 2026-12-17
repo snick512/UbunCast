@@ -1,0 +1,232 @@
+# Security policy and audit
+
+Review date: **December 16, 2026 (America/New_York)**. Scope: desktop
+**0.0.1.9-alpha**, relay **0.3.0**, and the security changes in this checkout,
+based on revision `7066a0f`. Fixes below are **unreleased working-tree changes**;
+the version strings alone do not establish that an installation contains them.
+
+## Conclusion
+
+The review reproduced and fixed HTTP validation, public-file serving,
+diagnostic-redaction, and private-file permission gaps. Repeatable repository
+checks and adversarial regression tests now cover these boundaries. The
+desktop remains a trusted local application; the relay administrator remains
+a privileged single-user service.
+
+**This is a scoped code audit, not a compliance certification or a blanket
+approval for public deployment.** Fresh dependency advisories and independent
+Bandit analysis could not be run here: the tools were absent and the attempted
+installation failed because package-index DNS/network access was unavailable.
+The full security gate treats unavailable tools or advisory services as a
+failure. Resolve the open release checks below before signing off a deployment.
+
+## What was reviewed
+
+- Desktop console HTTP parsing, login throttling, sessions, CSRF, Host/Origin
+  checks, command dispatch, and output-state privacy.
+- Relay dashboard, public viewer and HLS routes, byte ranges, settings,
+  password changes, public exports, RTMP authentication and parser bounds.
+- Process invocation, SQL parameter binding, S3 request signing and redirect
+  policy, credential redaction, storage permissions, asset provenance, and
+  existing service-hardening examples.
+
+Tests use temporary profiles, synthetic media, in-memory HTTP/socket fixtures,
+and local FFmpeg encoders. This audit did not use the owner's saved credentials,
+start a production stream, change bucket permissions, or scan a public server.
+
+Trust boundaries matter: an authenticated studio operator can start recording
+and broadcast configured inputs. A relay administrator can change destinations,
+reveal or rotate the publishing key, and configure storage. Local media and
+native decoders execute with the application account's privileges. Public HLS
+delivery is intentionally readable without administrator authentication.
+
+## Findings and fixes
+
+Ratings are review estimates, not CVSS scores. No authentication bypass or
+remote code execution is claimed by the following reproduction tests.
+
+| ID | Severity | Finding | Resolution in this checkout |
+| --- | --- | --- | --- |
+| UC-01 | Medium | Both HTTP interfaces accepted ambiguous framing such as duplicate Content-Length or Transfer-Encoding alongside a length; duplicate Host headers were not rejected. Different parsers/proxies could interpret these requests differently. | Reject duplicate Host, duplicate Origin, duplicate framing/type headers, all Transfer-Encoding, and non-decimal lengths. Existing body limits remain 8 KiB for the console and 64 KiB for the relay. |
+| UC-02 | Medium | JSON endpoints accepted truncated bodies, duplicate members, non-finite numbers, and excessive nesting rather than enforcing a single strict request shape. | Require complete UTF-8 JSON objects, reject duplicate members and non-finite numbers, cap nesting at 32 container levels, and return controlled errors for invalid input. |
+| UC-03 | Low | A non-ASCII CSRF header raised an exception in the desktop handler and produced an inconsistent error in the relay. | Validate ASCII and a single token header before constant-time comparison. Invalid tokens return 403 without executing an action. |
+| UC-04 | Medium, conditional | Relay public-file checks rejected a symlinked leaf but followed a symlinked session directory. A local writer or mistaken filesystem setup could expose an unintended file through an allowed media name. | Open below explicit public roots using directory descriptors and O_NOFOLLOW for every component; require a regular file. This is covered by an external-directory symlink fixture. |
+| UC-05 | Medium | Relay GET, Range, and HEAD loaded the entire public file into memory. Concurrent requests multiplied memory use, even when no body was needed. | Stream GET/Range in chunks of at most 64 KiB; use file metadata for HEAD. Reject malformed, duplicate, oversized, and zero-length suffix ranges with 416. |
+| UC-06 | Low | Existing permissive desktop profile directories/settings files were not repaired at startup; existing relay settings-file permissions were also retained. | Reapply 0700 to the dedicated profile directory and 0600 to settings files before reading them. Existing atomic saves and private SQLite files remain in place. |
+| UC-07 | Low | Relay diagnostics removed raw secrets but could retain URL-encoded variants, with replacement order dependent on set iteration. | Redact raw, percent-encoded, and form-encoded values, longest first. This is bounded diagnostic filtering, not a general data-loss-prevention system. |
+| UC-08 | Defense in depth | The administrator HTML inherited the public player's broader network/CDN CSP. | Give administrator HTML a same-origin script/connect policy and deny framing; retain the separate playback policy for the public viewer. Add browser Permissions-Policy headers and omit Python's version banner. |
+| UC-09 | High, affected builds | TLS-enabled encoder outputs relied on FFmpeg's defaults. The inspected FFmpeg 8.0.1 reports `tls_verify` defaulting to 0, permitting an encrypted connection without peer verification on that build. | Pass `-tls_verify 1` and the destination `-verifyhost` explicitly for RTMPS and TLS-enabled Icecast. Incompatible builds fail rather than silently disabling verification. Actual certificate/hostname validation on the deployment backend remains a required integration check. |
+
+Reproductions and assertions are in
+[`tests/test_security_checkpoints.py`](tests/test_security_checkpoints.py) and
+[`ubuncast-relay/tests/test_security_checkpoints.py`](ubuncast-relay/tests/test_security_checkpoints.py).
+Encoder TLS assertions are in
+[`tests/test_security_transport.py`](tests/test_security_transport.py).
+
+## Repeatable checkpoints
+
+### During development
+
+From the repository root, using the normal desktop environment:
+
+```bash
+.venv/bin/python tools/security_audit.py
+make security
+```
+
+The first command is an offline policy check. `make security` also runs both
+complete regression suites with Qt offscreen. Override the interpreter with
+`make security PYTHON=/path/to/python` when necessary.
+
+The policy check inspects tracked and nonignored new source files. It rejects
+committed private state/key patterns, selected unsafe Python calls, shell-enabled
+subprocesses, explicit TLS verification disabling, and unpinned external CI
+actions. It checks required notices and SHA-256 baselines for the six bundled
+model/audio/catalog assets, and rejects literal native TLS verification disabling.
+Findings print locations and rule descriptions,
+not matching credential values. Negative fixtures verify that the gate fails
+on deliberately unsafe code and private filenames.
+
+This small checker is **not a complete secret scanner or SAST engine**. It does
+not inspect Git history, ignored runtime state, or arbitrary data flows, and it
+does not establish that all secrets are absent. Asset digests detect changes
+against the reviewed baseline; a digest is not proof that a dependency is safe.
+Update [`security/bundled-assets.json`](security/bundled-assets.json) only after
+reviewing changed assets, upstream provenance, and license notices.
+
+### Before a release
+
+Install the development tools on a machine with package-index/advisory access:
+
+```bash
+.venv/bin/python -m pip install -r requirements-security.txt
+make security-full
+```
+
+`security-full` runs the offline gate, both test suites, Bandit at medium-or-higher
+severity/high confidence, and `pip-audit` against the installed environment,
+skipping editable project packages and requiring successful dependency collection.
+Install optional MySQL dependencies before this check when shipping that option.
+Neither tool is a runtime dependency. Network failure, missing tools, test failure,
+or reported findings produce a nonzero exit; there are no blanket ignore lists or
+automatic vulnerability fixes.
+The full gate also requires the desktop runtime, FFmpeg/ffprobe, and the native
+TLS verification/hostname options; it does not turn missing media prerequisites
+into a clean result merely because media tests were skipped.
+
+For machine-readable evidence:
+
+```bash
+QT_QPA_PLATFORM=offscreen .venv/bin/python tools/security_audit.py \
+  --tests --external --json --output /tmp/ubuncast-security.json
+```
+
+Read `external_scans`, each check's status, and the limits field alongside
+`selected_checks_passed`. A successful offline-only command does not imply that
+external checks ran. Keep dated evidence with the exact release revision and
+resolved dependency versions; rerun after relevant changes.
+
+### Continuous integration
+
+[`.gitea/workflows/security.yml`](.gitea/workflows/security.yml) provides push,
+pull-request, manual, and weekly gates for a Gitea/Forgejo Actions runner. It
+uses a commit-pinned checkout action, retains no checkout credentials, grants
+read-only repository permissions where the forge enforces that declaration,
+installs both projects including the optional
+MySQL driver, and runs `make security-full`.
+
+This workflow has **not been enabled or executed on the forge during this
+review**. The owner must enable Actions, supply an isolated disposable Linux
+runner labelled `ubuntu-latest` with Python/venv and package-install privileges,
+and configure branch protection to require the security job. Do not run
+untrusted pull-request jobs on the production broadcast host or a runner holding
+production credentials. Tool versions and action pins require maintenance.
+Verify effective job-token permissions on the installed forge version using its
+[token-permission documentation](https://docs.gitea.com/usage/actions/token-permissions/);
+the workflow declaration alone is not proof of enforcement.
+
+## Evidence and limits
+
+The dated local result is in
+[`docs/security-audit.json`](docs/security-audit.json). The deliberately
+fail-closed external-tool attempt is in
+[`docs/security-external-audit.json`](docs/security-external-audit.json).
+The final offline scan after policy/documentation edits is in
+[`docs/security-policy-audit.json`](docs/security-policy-audit.json).
+Evidence timestamps use UTC, which may be the following calendar day in Eastern
+time. These snapshots are not automatically updated by future code changes.
+
+| Local checkpoint | Recorded result |
+| --- | --- |
+| Complete desktop suite | 162 discovered: 161 passed, 1 skipped |
+| Complete relay suite | 53 discovered: 45 passed, 8 skipped |
+| Total | **206 passed, 9 skipped** |
+| Offline repository policy | Passed; no findings from the implemented rules |
+| Bandit / dependency advisories | Blocked, not a clean scan; required tools unavailable after package-index DNS failure |
+| Native TLS option availability | Passed; this does not replace a real certificate/hostname handshake test |
+
+The full suites exercise actual media encoders and include existing tests for
+password salts/throttling, session expiry/revocation, unauthorized actions,
+CSRF/origin checks, private public-config/viewer exports, parameterized storage,
+RTMP wrong-key and oversized-message rejection, signed S3 requests, and scoped
+upload deletion. A skipped live-socket/device check is not evidence of a live
+production handshake. Review the counts and skip totals in the JSON evidence.
+
+The systemd service example already supplies a separate account, UMask=0077,
+NoNewPrivileges, PrivateTmp, and restricted writable paths. An attempted local
+`systemd-analyze verify` could not complete under the execution sandbox's socket
+restrictions, so host service verification remains pending.
+
+## Open release and deployment checks
+
+| Check | Status and required action |
+| --- | --- |
+| Python advisories and independent static analysis | **Pending.** Run `make security-full` with network access and resolve findings before release. The installed package inventory is recorded; no zero-CVE claim is made. |
+| Native and JavaScript components | **Pending.** Review OS advisories for Python, FFmpeg, Qt and their native libraries, plus the pinned Video.js 8.24.2 bundle. `pip-audit` does not audit all native code or JavaScript embedded in a distribution. |
+| Player supply chain and reproducible installs | **Open.** Video.js downloads/CDN fallback are version-pinned and use HTTPS but lack a verified upstream checksum/SRI lock. Runtime Python dependency ranges are not a complete hash-locked release environment. Verify upstream artifacts, retain their licenses, and review a resolved release lock/SBOM before redistribution. |
+| Transport and public exposure | **Operator verification required.** The desktop console uses HTTP on a trusted local interface. Relay ingest is unencrypted RTMP; use a private network/VPN or TLS TCP proxy for an untrusted path. Keep relay administration on loopback behind an HTTPS proxy with request/time/rate limits. Test actual certificates, cookies, firewall rules, CORS, and proxy behavior. |
+| Availability and untrusted media | **Residual risk.** Bounded request threads and buffers are not comprehensive DoS protection. FFmpeg/Qt decode native media without an application sandbox; use patched binaries and a dedicated unprivileged account. Do not treat arbitrary media as safe because its extension is allowed. |
+| Credentials and authentication | **Operator verification required.** Service credentials remain plaintext in owner-private settings and can appear in encoder process arguments. Protect the account, host, backups and process visibility. Authentication is single-account without MFA; the existing scrypt work factor/password policy has not been certified against an assurance profile. Put internet-facing administration behind stronger access controls. |
+| Database and storage | **Operator verification required.** The optional remote MySQL connection has no configurable TLS policy in this code. Use local/private transport or an authenticated encrypted tunnel. Exercise real database migration, backup/restore and retention on the intended host. |
+| History and incident review | **Not covered.** Run a dedicated Git-history secret scan for a release; if exposure is confirmed, revoke/rotate affected credentials and review logs and artifacts. Never rely on deleting a working-tree file to revoke a key. |
+
+## Compliance and license conclusions
+
+The controls above provide partial evidence relevant to
+[OWASP ASVS](https://asvs.owasp.org/) topics such as authentication, sessions,
+validation, file handling, data protection, and configuration. No ASVS level
+or requirement-by-requirement conformance is asserted. Passing these tests is
+not proof of regulatory compliance for a deployment.
+
+| Area | Evidence and remaining responsibility |
+| --- | --- |
+| Privacy and retention | Relay viewer analytics are opt-in aggregate counts. IP addresses are held temporarily for request throttling; recordings, source paths, settings and activity still require an operator's retention, access and backup policy. Recording consent and the right to broadcast supplied media require deployment-specific review. |
+| Application source | The source MIT notices for 2026 Tyeme Clifford are retained. This does not relicense dependencies or user-supplied music/video. |
+| Qt bindings | [Qt for Python](https://doc.qt.io/qtforpython-6/) has its own LGPL/GPL/commercial terms. The optional PyQt6 fallback has different terms. Review the actual redistributed binding and libraries. |
+| FFmpeg | [FFmpeg licensing](https://ffmpeg.org/legal.html) depends on build options. The inspected system binary reports `--enable-gpl`; do not label all bundled/native components MIT. Packaging binaries needs a review of the actual build and corresponding obligations. |
+| Model and sounds | The model notice records its upstream revision, declared status and SHA-256. Original starter sounds have their own provenance/MIT notice. The offline gate checks notice presence and asset digests; it is not an independent legal review of upstream claims. |
+| Public player | Keep the upstream Apache-2.0 Video.js license with installed/exported player assets and inspect any other bundled dependency notices before distribution. |
+
+Python's own documentation warns that
+[`http.server`](https://docs.python.org/3/library/http.server.html) supplies only
+basic security checks. These custom handlers and fixes do not replace a hardened
+public edge or host-level assessment. FFmpeg's
+[TLS protocol documentation](https://ffmpeg.org/ffmpeg-protocols.html#tls)
+also describes backend-dependent certificate and hostname behavior; inspect the
+installed build instead of assuming its defaults match another version.
+The external tools' scopes are described
+by [Bandit](https://bandit.readthedocs.io/en/latest/start.html) and
+[pip-audit](https://github.com/pypa/pip-audit).
+
+## Reporting and support
+
+Report a suspected vulnerability privately to the repository owner using the
+forge's private reporting facility if available. Otherwise request a private
+contact channel before sending credentials, recordings, or exploit details.
+This audit does not establish a new reporting inbox, response-time promise,
+bug bounty, or support commitment for historical releases.
+
+Include the affected revision, reproduction using synthetic data, expected and
+observed behavior, and deployment context. Redact passwords, publishing keys,
+session cookies, CSRF tokens and private source paths. Current development fixes
+should be tested against both applications before a security release.

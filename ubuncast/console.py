@@ -14,6 +14,7 @@ import threading
 from urllib.parse import urlsplit
 
 from .security import Sessions
+from .http_security import RequestError, read_json
 
 
 class ConsoleServer(ThreadingHTTPServer):
@@ -121,8 +122,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def _host_valid(self):
         try:
-            parsed = urlsplit("http://" + self.headers.get("Host", ""))
-            if parsed.port != self.server.server_address[1] or parsed.username or parsed.path:
+            hosts = self.headers.get_all("Host", [])
+            if len(hosts) != 1 or any(c.isspace() for c in hosts[0]):
+                return False
+            parsed = urlsplit("http://" + hosts[0])
+            if (parsed.port != self.server.server_address[1] or parsed.username or parsed.password
+                    or parsed.netloc != hosts[0] or parsed.path or parsed.query or parsed.fragment):
                 return False
             if parsed.hostname == "localhost":
                 return True
@@ -132,6 +137,8 @@ class Handler(BaseHTTPRequestHandler):
             return False
 
     def _same_origin(self):
+        if len(self.headers.get_all("Origin", [])) > 1:
+            return False
         origin = self.headers.get("Origin")
         return (not origin or origin == "http://" + self.headers.get("Host", "")) and self.headers.get("Sec-Fetch-Site") != "cross-site"
 
@@ -152,6 +159,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
         if cookie:
             self.send_header("Set-Cookie", cookie)
@@ -181,17 +189,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._host_valid() or not self._same_origin():
             return self.reply(403, {"error": "Cross-site requests are not allowed."})
-        if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
-            return self.reply(415, {"error": "Use application/json."})
         try:
-            size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 8192:
-                return self.reply(413, {"error": "Invalid request size."})
-            data = json.loads(self.rfile.read(size))
-            if not isinstance(data, dict):
-                raise ValueError("Expected a JSON object.")
-        except (ValueError, UnicodeError, socket.timeout):
-            return self.reply(400, {"error": "Invalid JSON request."})
+            data = read_json(self.headers, self.rfile, 8192)
+        except RequestError as exc:
+            return self.reply(exc.status, {"error": str(exc)})
         path = urlsplit(self.path).path
         if path == "/api/login":
             try:
@@ -209,7 +210,8 @@ class Handler(BaseHTTPRequestHandler):
         csrf = self.server.sessions.get(token)
         if not csrf:
             return self.reply(401, {"error": "Session expired. Please connect again."})
-        if not hmac.compare_digest(csrf, self.headers.get("X-CSRF-Token", "")):
+        provided = self.headers.get("X-CSRF-Token", "")
+        if len(self.headers.get_all("X-CSRF-Token", [])) != 1 or not provided.isascii() or not hmac.compare_digest(csrf, provided):
             return self.reply(403, {"error": "Invalid request token. Reconnect to the studio."})
         if path == "/api/logout":
             self.server.sessions.logout(token)

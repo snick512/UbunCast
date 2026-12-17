@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a scoped security audit, offline repository/asset/license checkpoints, adversarial HTTP regression tests, and optional fail-closed Bandit/dependency release gates with a pinned Gitea CI workflow. Findings and deployment/compliance limits are documented in `SECURITY.md`.
+- Hardened desktop and relay HTTP framing, JSON validation, Host/Origin and CSRF checks; stream relay public files in bounded chunks without following symlinked paths. Tightened administrator browser policy, repaired existing private-settings permissions, and redacted encoded relay credentials.
+- Require explicit FFmpeg peer verification and the destination hostname for RTMPS and TLS-enabled Icecast outputs instead of relying on build-specific TLS defaults.
+
 - Rebuilt the README as an illustrated feature tour with quick links to the relay guide, installation, and first-show instructions. Added real demo screenshots of Studio, Playlists, pads, mixing, voice processing, recording, metadata, destinations, and appearance, including light mode.
 - Preserved the complete feature and technical reference in `docs/desktop-guide.md`. Added an offscreen screenshot capture script that uses an isolated temporary profile, original demo media, real playback and local recording / replay, and no connected broadcast destinations.
 

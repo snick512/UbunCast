@@ -180,6 +180,7 @@ The [complete desktop guide](docs/desktop-guide.md) retains the detailed setup a
 | [Style guide](STYLE_GUIDE.md) | UI and design conventions |
 | [Desktop changelog](CHANGELOG.md) / [Relay changelog](ubuncast-relay/CHANGELOG.md) | Release history |
 | [Versioning](VERSIONING.md) | Version scheme |
+| [Security audit and policy](SECURITY.md) | Findings, regression checkpoints, release gates, and compliance limits |
 | [Audio validation](docs/audio-validation.md) | Audio verification notes |
 | [Accessibility and destinations](docs/accessibility-and-destinations.md) | Validation coverage and platform limitations |
 | [Screenshot gallery](docs/screenshots/README.md) | Demo captures and how to regenerate them |

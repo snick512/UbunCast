@@ -4,6 +4,10 @@ An independent Python server that receives your studio's RTMP feed, transcodes i
 
 **0.3.0 · MIT · © 2026 Tyeme Clifford**
 
+For the security review, fixed findings, deployment requirements, and audit commands,
+see the repository's [security policy and audit](../SECURITY.md). When copying this
+standalone directory for deployment, retain a copy of that audit with your release evidence.
+
 Everything for this application lives in `ubuncast-relay/`. Copy this directory to another Linux server to run it independently. It does not import, install or change the UbunCast desktop application.
 
 ```mermaid

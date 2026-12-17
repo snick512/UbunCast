@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Hardened HTTP framing/JSON/Host/Origin/CSRF boundaries and administrator CSP. Stream public media and byte ranges in 64 KiB chunks; HEAD uses file metadata, and all public-file path components refuse symlinks.
+- Repair private settings-file permissions at startup and redact URL-encoded credential variants. Added adversarial regression checkpoints; see the repository's `SECURITY.md` for audit evidence, release gates, and remaining deployment checks.
+
 ## 0.3.0 — Unreleased
 
 - Removed the dedicated Cloudflare R2 profile, credential handling, endpoints, dashboard controls and setup documentation.

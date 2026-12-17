@@ -9,7 +9,7 @@ import re
 import secrets
 import tempfile
 import threading
-from urllib.parse import urlsplit
+from urllib.parse import quote, quote_plus, urlsplit
 
 DEFAULTS = {
     "server": {"host": "127.0.0.1", "port": 8788, "public_url": "http://127.0.0.1:8788", "viewer_origin": ""},
@@ -137,6 +137,8 @@ class Config:
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         os.chmod(self.directory, 0o700)
         self.path = self.directory / "settings.json"
+        if self.path.exists():
+            os.chmod(self.path, 0o600)
         self.lock = threading.RLock()
         values = json.loads(self.path.read_text()) if self.path.exists() else copy.deepcopy(DEFAULTS)
         # Remove the retired provider when upgrading an existing private config.
@@ -190,8 +192,8 @@ class Config:
 
     def redact(self, text):
         text = str(text)
-        for section, key in SECRETS:
-            secret = self.values[section][key]
-            if secret:
-                text = text.replace(secret, "[private]")
+        secrets = {self.values[section][key] for section, key in SECRETS} - {""}
+        variants = {value for secret in secrets for value in (secret, quote(secret, safe=""), quote_plus(secret, safe=""))}
+        for secret in sorted(variants, key=len, reverse=True):
+            text = text.replace(secret, "[private]")
         return text[-600:]

@@ -1,0 +1,25 @@
+{
+  "timestamp_utc": "2026-12-17T01:06:15+00:00",
+  "selected_checks_passed": true,
+  "regression_suites": "not run",
+  "external_scans": "not run; use --external before release",
+  "python": "3.14.4",
+  "installed_package_inventory": {
+    "PySide6": "6.12.1",
+    "shiboken6": "6.12.1",
+    "PySide6_Essentials": "6.12.1",
+    "PySide6_Addons": "6.12.1",
+    "numpy": "2.5.5",
+    "PyMySQL": "not installed"
+  },
+  "checks": [
+    {
+      "name": "offline-repository-policy",
+      "status": "pass",
+      "files": 161,
+      "python_sources": 57,
+      "findings": []
+    }
+  ],
+  "limits": "Policy scan is not a complete SAST, Git-history secret scan, native/JavaScript CVE scan, penetration test, or compliance certification."
+}

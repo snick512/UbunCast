@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "purpose": "Reviewed repository assets. Change hashes only after reviewing provenance and licensing; model matches its upstream revision recorded in NOTICE.md.",
+  "sha256": {
+    "ubuncast/assets/audio/neon-boot.flac": "0f49f8f30ceaa266780c38b057229098fe046f2ffc8e4220032001fd3908af7f",
+    "ubuncast/assets/audio/orbit-offline.flac": "5beaf42d507ff31138fbabe3bb4f2a56e53da77eeb5541fdac6fd0d0b2ed0e24",
+    "ubuncast/assets/audio/packet-shift.flac": "a724611e46b8977e0a597c292f2d549aed9e549f1f4e5a6ec8fb9a8d12bfa752",
+    "ubuncast/assets/audio/quantum-quiz.flac": "4e3bf6b5b8b2d0bbf60fdb5aa60fcf5781f7fc0cf7b8f520a8f55c0268c3f5e3",
+    "ubuncast/assets/audio/catalog.json": "6e16c023e4d3202569226fec23009dc21f79e23bb6e80538193495e8c46f58e6",
+    "ubuncast/assets/models/bd.rnnn": "ae3f7411e1e6a884f839a4a145c394408398f09854dbc1216ee02faafc98a17b"
+  }
+}

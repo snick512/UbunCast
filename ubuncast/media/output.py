@@ -9,7 +9,7 @@ import queue
 import subprocess
 import threading
 import time
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from .sources import base_command, stop_process
 from ..security import redact
@@ -73,6 +73,10 @@ def build_output_command(kind, config, audio_fd, video_fd=None, destination=None
                                "opus": ("libopus", "ogg", "audio/ogg"),
                                "aac": ("aac", "adts", "audio/aac")}[c["codec"]]
         url = f"icecast://{quote(c['username'], safe='')}:{quote(c['password'], safe='')}@{c['host']}:{c['port']}/{quote(c['mount'].lstrip('/'), safe='/')}"
+        if c["tls"]:
+            # FFmpeg TLS defaults differ by build. Require peer verification
+            # rather than treating an encrypted socket as authenticated.
+            command += ["-tls_verify", "1", "-verifyhost", c["host"]]
         command += ["-c:a", codec, "-b:a", f"{c['bitrate_kbps']}k", "-content_type", content,
                     "-ice_name", c["name"], "-ice_description", c["description"], "-ice_genre", c["genre"],
                     "-ice_url", c["website"], "-ice_public", str(int(c["public"])),
@@ -90,6 +94,9 @@ def build_output_command(kind, config, audio_fd, video_fd=None, destination=None
         if kind == "rtmp":
             r = config["rtmp"]
             url = r["url"].rstrip("/") + ("/" + r["key"].lstrip("/") if r["key"] else "")
+            endpoint = urlsplit(r["url"])
+            if endpoint.scheme == "rtmps":
+                command += ["-tls_verify", "1", "-verifyhost", endpoint.hostname]
             command += ["-rw_timeout", "10000000", "-f", "flv", "-flvflags", "no_duration_filesize", url]
         elif kind == "replay":
             directory = Path(destination)
