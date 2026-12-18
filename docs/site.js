@@ -41,6 +41,52 @@
     }
   });
 
+
+  // Keep the background layer independent of page content and respect reduced motion.
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const background = document.querySelector(".studio-background");
+  let scheduled = false;
+  const updateParallax = () => {
+    scheduled = false;
+    if (!background) return;
+    if (motion.matches) {
+      background.style.removeProperty("--scene-shift");
+      return;
+    }
+    const range = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    const progress = Math.max(0, Math.min(1, scrollY / range));
+    background.style.setProperty("--scene-shift", ((progress - 0.5) * 12).toFixed(3) + "vh");
+  };
+  const requestParallax = () => {
+    if (!scheduled) { scheduled = true; requestAnimationFrame(updateParallax); }
+  };
+  addEventListener("scroll", requestParallax, {passive: true});
+  addEventListener("resize", requestParallax, {passive: true});
+  motion.addEventListener?.("change", requestParallax);
+  requestParallax();
+
+  // Compact, keyboard-operable mobile navigation; no-JS navigation remains visible.
+  const menu = document.getElementById("menu-toggle");
+  const navigation = document.getElementById("main-navigation");
+  const narrow = matchMedia("(max-width: 760px)");
+  if (menu && navigation) {
+    root.classList.add("nav-enhanced");
+    const setMenu = open => {
+      menu.setAttribute("aria-expanded", String(open));
+      navigation.classList.toggle("is-open", open);
+    };
+    menu.addEventListener("click", () => setMenu(menu.getAttribute("aria-expanded") !== "true"));
+    navigation.addEventListener("click", event => {
+      if (event.target.closest("a") && narrow.matches) setMenu(false);
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && narrow.matches && menu.getAttribute("aria-expanded") === "true") {
+        setMenu(false); menu.focus();
+      }
+    });
+    narrow.addEventListener?.("change", () => setMenu(false));
+  }
+
   // Illustrative faders: native range controls support pointer, touch and keyboard.
   // They update the infographic only; this static site never connects to a studio.
   const faders = [...document.querySelectorAll(".demo-fader")];

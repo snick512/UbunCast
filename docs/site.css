@@ -138,3 +138,97 @@ html.lightbox-open{overflow:hidden}
 .lightbox-figure figcaption{font-size:.88rem;color:var(--muted);margin-top:10px}
 .lightbox-controls span{color:var(--muted);font-size:.83rem;font-variant-numeric:tabular-nums}
 @media(max-width:480px){.image-lightbox{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}.lightbox-header button,.lightbox-controls button{padding-inline:9px}.lightbox-figure img{max-height:59dvh}}
+
+/* Cinematic studio parallax: a fixed photographic layer moves slightly slower than content.
+   The background remains purely decorative; cards and text retain high-contrast theme tokens. */
+html{scroll-padding-top:100px}
+body{isolation:isolate}
+.site-backdrop{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:var(--bg)}
+.studio-background{position:absolute;inset:-9vh -4vw;background:url("media/studio-parallax.webp") center 47%/cover no-repeat;transform:translate3d(0,var(--scene-shift,-6vh),0);will-change:transform;opacity:.94}
+.site-backdrop::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(0,0,0,.76) 0%,rgba(0,0,0,.54) 52%,rgba(0,0,0,.34) 100%),linear-gradient(180deg,rgba(5,5,12,.1),rgba(5,5,12,.66))}
+:root[data-theme=light] .site-backdrop::after{background:linear-gradient(105deg,rgba(243,244,249,.94),rgba(243,244,249,.81)),linear-gradient(180deg,transparent,#f3f4f9aa)}
+:root[data-theme=light] .studio-background{opacity:.7}
+.site-header{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.skip:focus{position:fixed;z-index:100}
+.hero{min-height:clamp(575px,79svh,810px);padding-block:clamp(48px,8.5vw,112px) 64px}
+.hero-copy .lead,.section-head p:not(.eyebrow){color:color-mix(in srgb,var(--text) 76%,var(--muted))}
+.hero-copy h1,.section-head h2{text-wrap:balance}
+:root[data-theme=dark] .hero-copy,:root[data-theme=dark] .section-head{text-shadow:0 2px 25px #000b}
+.hero-preview{box-shadow:0 25px 90px #0009,0 0 50px color-mix(in srgb,var(--accent) 22%,transparent)}
+.capabilities{padding:20px 0;background:color-mix(in srgb,var(--surface) 91%,transparent);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 48px #0003}
+.section{padding-top:clamp(65px,8vw,108px)}
+.section-head{margin-bottom:30px;max-width:900px}
+.panel,.feature,.docs-grid a,.hero-preview{background:color-mix(in srgb,var(--surface) 97%,transparent);box-shadow:0 12px 34px #0003}
+.flow-graphic,.dual-broadcast{background:linear-gradient(125deg,color-mix(in srgb,var(--surface) 97%,transparent),color-mix(in srgb,var(--bg) 96%,transparent))}
+.footer{background:color-mix(in srgb,var(--bg) 92%,transparent);padding-inline:clamp(12px,2vw,24px);border-radius:12px 12px 0 0}
+.walkthrough-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.relay-video-card{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start}
+.relay-video-card video{align-self:start}
+.relay-video-card .video-copy{padding:clamp(18px,3vw,32px)}
+.video-copy ol{padding-left:1.3em;color:var(--muted);font-size:.93rem;margin:12px 0}
+.video-copy li+li{margin-top:7px}
+.video-copy .text-link{display:inline-block;margin-top:12px;font-weight:650}
+.video-copy code,.setup-video-link{overflow-wrap:anywhere}
+.setup-video-link{display:inline-block;margin:9px 0;font-weight:650}
+.menu-toggle,.mobile-github{display:none}
+.menu-toggle{border:1px solid var(--border);border-radius:7px;background:var(--surface);padding:9px 12px;min-height:44px;font-size:.86rem}
+.menu-toggle span{margin-right:4px}
+.hero>* , .remote-layout>*, .broadcast-branches>*, .selfhost-intro>*, .flow-diagram>*, .feature-grid>* , .video-grid>*,.deployment-steps>*,.docs-grid>*{min-width:0}
+.panel code,.flow-node strong,.broadcast-chain span,.deployment-note{overflow-wrap:anywhere}
+@media(max-width:1100px){
+  .hero{min-height:0}
+  .header-inner nav{gap:13px}
+  .header-inner nav a{font-size:.86rem}
+}
+@media(max-width:980px){
+  .hero{padding-top:50px;gap:30px}
+  .hero-preview{max-width:100%}
+  .relay-video-card{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+  html{scroll-padding-top:90px}
+  .header-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;padding-block:9px;min-height:60px}
+  .header-inner .brand{font-size:1.2rem}
+  .header-actions{gap:7px}
+  .header-inner .github-link{display:none}
+  .header-inner nav{grid-column:1/-1;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:5px;border-top:1px solid var(--border);padding-top:8px}
+  .header-inner nav a{padding:11px 10px;min-height:44px;border-radius:7px;background:var(--surface);font-size:.91rem}
+  .header-inner nav .mobile-github{display:block}
+  .nav-enhanced .menu-toggle{display:block}
+  .nav-enhanced .header-inner nav:not(.is-open){display:none}
+  .hero{padding-block:42px 32px}
+  .section{padding-top:62px}
+  .walkthrough-grid{grid-template-columns:1fr}
+  .section-head{margin-bottom:20px}
+  .studio-background{background-position:62% center}
+  .site-backdrop::after{background:linear-gradient(105deg,#000c,#0008),linear-gradient(180deg,#05050c25,#05050ca0)}
+  :root[data-theme=light] .site-backdrop::after{background:linear-gradient(105deg,#f3f4f9ed,#f3f4f9d9)}
+  .capabilities{padding-block:15px}
+  .hero-copy .lead{max-width:none}
+  .video-copy{padding:20px}
+}
+@media(max-width:480px){
+  .shell{width:calc(100% - 28px)}
+  .header-inner .brand{gap:6px;font-size:1.12rem}
+  .header-inner .brand img{width:28px;height:28px}
+  .menu-toggle,.theme-toggle{padding:7px 8px;font-size:.73rem}
+  .hero h1{font-size:clamp(2.6rem,10vw,3.35rem)}
+  .hero-copy .actions{display:grid;grid-template-columns:1fr;gap:9px}
+  .hero-copy .actions a{width:100%}
+  .window-label{display:none}
+  .hero-preview figcaption{line-height:1.4}
+  .capabilities strong{font-size:1.6rem}
+  .capabilities span{font-size:.79rem}
+  .section{padding-top:52px}
+  .flow-column{grid-template-columns:1fr;gap:8px}
+  .flow-diagram .mix-node{padding:14px}
+  .demo-fader{height:100px}
+  .fader-illustration{gap:3px}
+  .graphic-heading{flex-wrap:wrap}
+  .remote-features,.remote-start,.flow-graphic,.dual-broadcast{padding:16px}
+  .footer{padding-inline:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .studio-background{transform:none!important;will-change:auto;inset:0}
+}

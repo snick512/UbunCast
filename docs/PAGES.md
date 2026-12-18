@@ -3,11 +3,11 @@
 GitHub Pages publishes the `main` branch from its `/docs` folder.
 
 - `index.html` — product copy, installation, accessibility and links.
-- `site.css` — exact desktop dark/light palette, all six accents and responsive layout.
+- `site.css` — desktop dark/light palette, six accents, layered parallax background and responsive layouts.
 - `site.js` — local appearance preferences, copying installation commands, visual demo faders, and a keyboard-accessible screenshot lightbox.
 - `ubuncast.svg` — existing application icon, copied from the desktop assets.
 - `screenshots/` — existing real application screenshots, reused rather than duplicated.
-- `media/` — three original captioned, illustrated H.264/AAC presentations and JPEG posters; no autoplay. Generate them from `tools/generate_marketing_media.py` using Python/Pillow, NumPy and FFmpeg. The motion graphics and synthesized soundtracks are original; the animations are not actual recordings of the app.
+- `media/` — generated studio photograph (`studio-parallax.webp`), actual desktop walkthroughs (source and Audio Pad) and real relay-dashboard walkthrough, with captions/posters. Prior motion explainer assets remain in the repository. Capture tools: `tools/capture_walkthroughs.py` and `tools/capture_relay_walkthrough.py`.
 - `.nojekyll` — serve the static site without Jekyll conversion.
 
 The independent-broadcasting and browser-control marketing sections are based on the current desktop guide, console HTML/JavaScript, relay dashboard and viewer source, and relay README. The dual output illustration depicts two direct desktop outputs (RTMP through the relay to HLS and an independent Icecast mount). Do not advertise browser actions absent from the current console UI or imply that the relay provisions domains/buckets or forwards Icecast. Example domains are non-operational.
@@ -25,3 +25,5 @@ python3 -m http.server 8000 --directory docs
 Open http://localhost:8000/ in a browser and test both color modes, narrow viewport layout, keyboard focus, all six interactive faders and reset, screenshot lightbox navigation (including arrow keys, Escape and focus return), direct image links with JavaScript disabled, and the copy control. No build or dependencies are needed.
 
 The interactive mixer graphic is a visual-only demonstration: adjusting a fader changes its displayed percentage and accent fill, not audio or remote studio state. All six screenshot links (including the appearance settings text link) open a shared native dialog with previous/next navigation and full-size previews; preserve the underlying image URLs for graceful fallback.
+
+The background is an original generated low-key photograph of a radio studio (not a photograph of the UbunCast development team). It is a decorative fixed layer with a scroll-responsive transform, disabled under prefers-reduced-motion. The mobile menu, video controls, previous faders and lightbox use no third-party runtime. The desktop demos use scripted clicks/typing on real Qt widgets in a disposable profile; the relay walkthrough uses a disposable localhost setup. Only the standalone local demonstration is tested; examples of cloud storage and DNS are not live credentials or production infrastructure.

@@ -1,0 +1,19 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.000
+Click + Add source in Studio.
+
+00:00:03.000 --> 00:00:06.000
+Choose a source type: microphone, audio file, pad, or more.
+
+00:00:06.000 --> 00:00:09.000
+Select Audio file for a local talk bed.
+
+00:00:09.000 --> 00:00:13.000
+Name it and choose your existing audio file.
+
+00:00:13.000 --> 00:00:16.000
+Save to add the source to the active scene.
+
+00:00:16.000 --> 00:00:20.000
+The new source appears in the mixer with its own level and mute.

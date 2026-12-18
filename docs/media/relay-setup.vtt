@@ -1,0 +1,31 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.000
+On Linux, run ./install.sh and ./run.sh serve in ubuncast-relay/.
+
+00:00:05.000 --> 00:00:10.000
+RTMP input: copy the server URL and private key into Studio’s RTMP destination.
+
+00:00:10.000 --> 00:00:15.000
+Select Video & audio. Set HLS bitrate, frame rate and segment size.
+
+00:00:15.000 --> 00:00:20.000
+Optional S3: enter your real provider, bucket and credentials. Example values only.
+
+00:00:20.000 --> 00:00:25.000
+Set the public HTTPS bucket/CDN URL; configure public reads and viewer-origin CORS.
+
+00:00:25.000 --> 00:00:30.000
+Public viewer: set title, welcome text, public relay URL and viewer origin.
+
+00:00:30.000 --> 00:00:35.000
+Save, then download the viewer ZIP. Extract all files on your static web host.
+
+00:00:35.000 --> 00:00:39.000
+The exported viewer is now hosted separately. It waits while the source is offline.
+
+00:00:39.000 --> 00:00:43.000
+The relay is live from a real local RTMP test publisher; HLS is being generated.
+
+00:00:43.000 --> 00:00:47.000
+The exported web player is playing real HLS. For production, use HTTPS and your domain.
