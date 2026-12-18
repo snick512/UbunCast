@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="UbunCast is an open-source, audio-first Linux broadcasting studio for internet radio, live shows, podcasts, and more. Mix, stream, record, and replay your show.">
+  <meta name="description" content="UbunCast is the audio-first Linux studio for modern live broadcasting. Shape your voice, cue sounds on the fly, add optional playlists, and cast your show live.">
   <meta name="theme-color" content="#000000">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="UbunCast — Your voice. Your music. Your broadcast.">
-  <meta property="og:description" content="An open-source, audio-first broadcasting studio for Linux.">
+  <meta property="og:title" content="UbunCast — Built for modern live audio casting">
+  <meta property="og:description" content="Built for modern live broadcasting. Let your inspiration direct the flow with instant audio cues, voice processing, and optional playlists.">
   <meta property="og:url" content="https://snick512.github.io/UbunCast/">
-  <meta property="og:image" content="https://snick512.github.io/UbunCast/screenshots/studio.png">
-  <title>UbunCast — Your voice. Your music. Your broadcast.</title>
+  <meta property="og:image" content="https://snick512.github.io/UbunCast/media/audio-first.jpg">
+  <title>UbunCast — Built for modern live audio casting</title>
   <link rel="canonical" href="https://snick512.github.io/UbunCast/">
   <link rel="icon" href="ubuncast.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site.css">
@@ -22,7 +22,7 @@
     <div class="shell header-inner">
       <a class="brand" href="./"><img src="ubuncast.svg" width="36" height="36" alt=""><span>UbunCast</span></a>
       <nav aria-label="Main navigation">
-        <a href="#features">Features</a><a href="#relay">Relay</a><a href="#install">Install</a><a href="#docs">Docs</a>
+        <a href="#flow">Your flow</a><a href="#watch">Watch</a><a href="#features">Features</a><a href="#relay">Relay</a><a href="#install">Install</a>
       </nav>
       <div class="header-actions">
         <button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">Light mode</button>
@@ -33,48 +33,110 @@
   <main id="main">
     <section class="hero shell">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Open-source Linux broadcast studio</p>
-        <h1>Your voice.<br>Your music.<br><span class="accent">Your broadcast.</span></h1>
-        <p class="lead">Sound like a station, work like a studio. Mix your microphone, music, and jingles, go live to multiple destinations, and capture every moment — from one Linux desktop.</p>
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Audio-first studio for Linux</p>
+        <h1>Built for modern <span class="accent">live broadcasting.</span></h1>
+        <p class="hero-promise">Let your inspiration direct the flow.</p><p class="lead">Audio casting, internet radio, live talk, and recorded shows — on your terms. Start with your voice, drop in a sound the moment it feels right, bring in music when you want it, and go live or record without leaving your studio.</p>
         <div class="actions">
           <a class="button primary" href="#install">Get UbunCast <span aria-hidden="true">↓</span></a>
-          <a class="button" href="https://github.com/snick512/UbunCast">View source <span aria-hidden="true">↗</span></a>
+          <a class="button" href="#watch">Watch the presentations <span aria-hidden="true">▶</span></a>
         </div>
         <p class="meta">0.0.1.9-alpha &nbsp;·&nbsp; MIT licensed &nbsp;·&nbsp; Linux</p>
       </div>
       <figure class="hero-preview">
-        <div class="window-bar"><span class="window-title"><img src="ubuncast.svg" alt="" width="20" height="20"> UbunCast Studio</span><span class="window-label">Desktop demo</span></div>
+        <div class="window-bar"><span class="window-title"><img src="ubuncast.svg" alt="" width="20" height="20"> UbunCast Studio</span><span class="window-label">Audio-first production</span></div>
         <a href="screenshots/studio.png"><img class="hero-image" src="screenshots/studio.png" width="1780" height="1120" alt="UbunCast Studio in dark mode with a live mixer, Night Shift demo artwork, audio pads, recording controls, and output destinations." fetchpriority="high"></a>
-        <figcaption>Real Studio screenshot · isolated demo with bundled media</figcaption>
+        <figcaption>Real UbunCast Studio · audio mixer, pad banks, recording and replay in one workspace</figcaption>
       </figure>
     </section>
     <div class="shell capabilities" aria-label="Key capabilities">
-      <div><strong>6</strong><span>Recording tracks</span></div>
-      <div><strong>2 + 2</strong><span>RTMP and Icecast outputs</span></div>
-      <div><strong>10</strong><span>Cues per pad bank</span></div>
-      <div><strong>MIT</strong><span>Open source</span></div>
+      <div><strong>10</strong><span>Sounds per Audio Pad bank</span></div>
+      <div><strong>6</strong><span>Stereo recording tracks</span></div>
+      <div><strong>2 + 2</strong><span>Icecast and RTMP outputs</span></div>
+      <div><strong>MIT</strong><span>Open source for Linux</span></div>
     </div>
+    <section id="flow" class="section shell">
+      <div class="section-head"><p class="eyebrow">Your show, your way</p><h2>Inspiration is the running order.</h2><p>Go from an improvised conversation to a full radio production without forcing your show into a playlist. Keep the tools you want close; leave the ones you don't need out of the way.</p></div>
+      <figure class="flow-graphic panel">
+        <div class="graphic-heading"><h3>From idea to air</h3><p>An audio-first signal flow</p></div>
+        <div class="flow-diagram">
+          <div class="flow-column source-column">
+            <div class="flow-node"><span class="flow-label">Voice</span><strong>Microphone</strong><span>Radio Ready Production</span></div>
+            <div class="flow-node"><span class="flow-label">Moments</span><strong>Audio Pads</strong><span>Jingles, FX, talk beds</span></div>
+            <div class="flow-node optional-node"><span class="flow-label">Optional</span><strong>Playlists</strong><span>Music, IDs, commercials</span></div>
+          </div>
+          <div class="flow-connector" aria-hidden="true"><span></span><b>→</b></div>
+          <div class="mix-node">
+            <span class="flow-label">Your live mix</span><strong>UbunCast</strong><div class="fader-illustration" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><span>Independent Program, Radio &amp; Monitor routes</span>
+          </div>
+          <div class="flow-connector" aria-hidden="true"><b>→</b><span></span></div>
+          <div class="flow-column output-column">
+            <div class="flow-node"><strong>Live casting</strong><span>Icecast audio · RTMP audio or video</span></div>
+            <div class="flow-node"><strong>Recording &amp; replay</strong><span>Main mix or up to 6 stereo tracks</span></div>
+            <div class="flow-node"><strong>Monitor</strong><span>Listen locally in your headphones</span></div>
+          </div>
+        </div>
+        <figcaption>Illustrated signal flow. Choose which sources and destinations to use for each show; playlists and video are optional.</figcaption>
+      </figure>
+      <div class="creative-grid">
+        <article class="panel creative-card">
+          <p class="eyebrow">Audio Pads</p><h3>Play the moment, not the schedule.</h3><p>Turn a bank of ten sounds into your creative toolkit. Hit an intro, drop a stinger, layer an ambient bed underneath your voice, or bring in an outro. Pause, resume, seek, stop, and loop individual sounds. Sounds can overlap so a jingle doesn't have to interrupt a talk bed.</p>
+          <div class="pad-graphic" aria-label="Illustrative ten-slot Audio Pad bank">
+            <div class="cue-tile"><small>INTRO</small><strong>Neon Boot</strong></div><div class="cue-tile active-cue"><small>SEGUE</small><strong>Packet Shift</strong></div><div class="cue-tile"><small>OUTRO</small><strong>Orbit Offline</strong></div><div class="cue-tile"><small>THINKING BED</small><strong>Quantum Quiz</strong></div><div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Talk bed</strong></div>
+            <div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Station ID</strong></div><div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Stinger</strong></div><div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Sound FX</strong></div><div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Applause</strong></div><div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Your cue</strong></div>
+          </div>
+          <p class="graphic-note">Illustrative bank: four bundled starter sounds, plus six example custom slots.</p><a class="text-link" href="https://github.com/snick512/UbunCast#audio-pad-and-video-pad">Explore Audio Pads →</a>
+        </article>
+        <article class="panel creative-card">
+          <p class="eyebrow">Optional playlists</p><h3>Let the music carry the show.</h3><p>Prefer a planned music set? Import files or folders, search your collection, and play in order or use Real Shuffle. Choose a secondary playlist for station IDs, ads, or other breaks. Or leave playlists off entirely and cast in real time with your mic and pads.</p>
+          <div class="rotation-graphic" aria-label="Example of configurable playlist rotation">
+            <div class="rotation-block music"><span>PRIMARY</span><strong>Music</strong><small>30–45 min</small></div><div class="rotation-arrow" aria-hidden="true">→</div><div class="rotation-block break"><span>SECONDARY</span><strong>Break</strong><small>1–3 tracks</small></div><div class="rotation-arrow" aria-hidden="true">→</div><div class="rotation-block music"><span>PRIMARY</span><strong>Music</strong><small>Resumes</small></div>
+          </div>
+          <p class="graphic-note">Example uses default rotation ranges; interval and break length are configurable. Real Shuffle plays each available track before starting another cycle.</p><a class="text-link" href="https://github.com/snick512/UbunCast#playlists-and-real-shuffle">Explore optional playlists →</a>
+        </article>
+      </div>
+    </section>
+    <section id="watch" class="section shell">
+      <div class="section-head"><p class="eyebrow">See the possibilities</p><h2>Built for the way you create.</h2><p>Two short original motion presentations with illustrative graphics and synthesized instrumental sound. Play them when you're ready.</p></div>
+      <div class="video-grid">
+        <article class="panel video-card">
+          <video controls playsinline preload="none" poster="media/audio-first.jpg" width="960" height="540" aria-label="Audio-first broadcasting, twenty-second illustrated presentation">
+            <source src="media/audio-first.mp4" type="video/mp4">
+            <track kind="captions" src="media/presentations.vtt" srclang="en" label="English">
+            <a href="media/audio-first.mp4">Play or download the video</a>
+          </video>
+          <div class="video-copy"><h3>Built for modern live broadcasting</h3><p>From shaping your microphone to creating live cues and sending the mix to your audience.</p><details><summary>Read presentation transcript</summary><p>Built for modern live broadcasting. Find your sound and keep it clear: microphone, voice isolation with RNNoise option, tone processing, and independent audio routes. Cue what you feel, not what comes next: ten sound slots per Audio Pad bank. Go live to Icecast or RTMP, record up to six stereo tracks, or save a replay. Original instrumental music plays throughout; no narration.</p></details></div>
+        </article>
+        <article class="panel video-card">
+          <video controls playsinline preload="none" poster="media/creative-flow.jpg" width="960" height="540" aria-label="Creative flow with pads and optional playlists, twenty-second illustrated presentation">
+            <source src="media/creative-flow.mp4" type="video/mp4">
+            <track kind="captions" src="media/presentations.vtt" srclang="en" label="English">
+            <a href="media/creative-flow.mp4">Play or download the video</a>
+          </video>
+          <div class="video-copy"><h3>Let your inspiration direct the flow</h3><p>Start with live voice and pads. Add music and optional rotation whenever it fits your production.</p><details><summary>Read presentation transcript</summary><p>Let your inspiration direct the flow. Speak, cue, create: no playlist required. Layer Audio Pad sounds and balance them with your microphone. Add a playlist if you want; play in order or use Real Shuffle. Cycle through available music before repeating tracks, insert optional station IDs or ads at configurable intervals, and resume music when the break ends. Original instrumental music plays throughout; no narration.</p></details></div>
+        </article>
+      </div>
+    </section>
     <section id="features" class="section shell">
-      <div class="section-head"><h2>Everything your show needs.</h2><p>Audio comes first. Add video when your production calls for it.</p></div>
+      <div class="section-head"><p class="eyebrow">The audio-first studio</p><h2>Sound like you. Cast like a station.</h2><p>From live voice to polished recordings, manage your production in one place.</p></div>
       <div class="feature-grid">
-        <article class="feature"><div class="feature-text"><p class="eyebrow">Radio Ready Production</p><h3>Give your voice a signature sound.</h3><p>Real-time local voice isolation, RNNoise in Balanced mode, EQ, compression, and limiting, with adjustable Presence and Body controls.</p><a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#radio-ready-production">Voice processing guide →</a></div><a class="feature-media" href="screenshots/voice-isolation.png"><img src="screenshots/voice-isolation.png" width="1080" height="860" alt="Voice isolation settings with processing power and noise suppression controls." loading="lazy"></a></article>
-        <article class="feature"><div class="feature-text"><p class="eyebrow">Playlists &amp; Real Shuffle</p><h3>Keep the music moving.</h3><p>Build searchable playlists, shuffle through every available track before starting another cycle, and rotate commercials or station IDs at configurable intervals.</p><a href="https://github.com/snick512/UbunCast#playlists-and-real-shuffle">Explore playlists →</a></div><a class="feature-media" href="screenshots/playlists.png"><img src="screenshots/playlists.png" width="1780" height="1120" alt="Playlists workspace with a searchable track list, playback transport, and rotation settings." loading="lazy"></a></article>
-        <article class="feature"><div class="feature-text"><p class="eyebrow">Audio Pad &amp; Video Pad</p><h3>Cue the moment.</h3><p>Launch jingles, stingers, looping talk beds, and presentation clips. Play, pause, seek, stop, or loop your media from dedicated pad banks.</p><a href="https://github.com/snick512/UbunCast#audio-pad-and-video-pad">Explore pads →</a></div><a class="feature-media" href="screenshots/video-pad.png"><img src="screenshots/video-pad.png" width="1780" height="1120" alt="Studio playing a Station Break video from a Video Pad." loading="lazy"></a></article>
-        <article class="feature"><div class="feature-text"><p class="eyebrow">Mixing &amp; recording</p><h3>Capture more than the final mix.</h3><p>Assign inputs to Main and five additional stereo tracks. Record locally, save rolling replay clips, and create a normalized production copy for publishing.</p><a href="https://github.com/snick512/UbunCast#six-track-mixing">Explore six-track mixing →</a></div><a class="feature-media" href="screenshots/mixing.png"><img src="screenshots/mixing.png" width="1080" height="860" alt="Six recording track assignments and audio level meters." loading="lazy"></a></article>
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Radio Ready Production</p><h3>Bring your voice forward.</h3><p>Real-time local voice isolation, RNNoise in Balanced mode, EQ, compression, and limiting, with adjustable Presence and Body controls. Dial in your sound and monitor your mix as you speak.</p><a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#radio-ready-production">Voice processing guide →</a></div><a class="feature-media" href="screenshots/voice-isolation.png"><img src="screenshots/voice-isolation.png" width="1080" height="860" alt="Voice isolation settings with processing power and noise suppression controls." loading="lazy"></a></article>
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Six-track mixing &amp; recording</p><h3>Record the show your way.</h3><p>Assign voice, music, sound effects, and other sources to Main and five additional stereo recording tracks. Save the complete show, capture recent moments with replay, or make a normalized publishing copy.</p><a href="https://github.com/snick512/UbunCast#six-track-mixing">Explore six-track mixing →</a></div><a class="feature-media" href="screenshots/mixing.png"><img src="screenshots/mixing.png" width="1080" height="860" alt="Six recording track assignments and audio level meters." loading="lazy"></a></article>
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Optional music workspace</p><h3>Curate without losing the flow.</h3><p>Dedicated playlist controls, metadata, search, and rotation are available when music is part of the production. Playback continues while you work in Studio.</p><a href="https://github.com/snick512/UbunCast#playlists-and-real-shuffle">Explore playlists →</a></div><a class="feature-media" href="screenshots/playlists.png"><img src="screenshots/playlists.png" width="1780" height="1120" alt="Playlists workspace with searchable tracks, playback controls and configurable rotation." loading="lazy"></a></article>
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Multi-destination live audio</p><h3>Reach your listeners.</h3><p>Cast your separate radio mix to two Icecast servers and your program to two RTMP destinations, including audio-only RTMP. Select, start, and stop destinations independently, and set live Icecast titles manually or from playback.</p><a href="https://github.com/snick512/UbunCast#broadcast-destinations">Broadcast destinations →</a></div><a class="feature-media" href="screenshots/destinations.png"><img src="screenshots/destinations.png" width="1052" height="610" alt="Broadcast destinations dialog showing two independently configurable Icecast servers." loading="lazy"></a></article>
       </div>
       <div class="detail-grid">
-        <article class="detail"><h3>Broadcast everywhere you need.</h3><p>Send your program to two RTMP destinations and your separate radio mix to two Icecast servers. Manage live mount titles and keep local recordings running.</p><a href="https://github.com/snick512/UbunCast#broadcast-destinations">Broadcast destinations →</a></article>
-        <article class="detail"><h3>Control your show from your phone.</h3><p>Enable the password-protected mobile console on a trusted local network to manage scenes, mute, destinations, recording, and replay.</p><a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#mobile-web-console">Mobile console →</a></article>
-        <article class="detail"><h3>Make the studio yours.</h3><p>Choose light or dark mode, neon accents, custom fonts, visible modules, and shortcuts. Accessible labels and keyboard navigation help keep controls usable.</p><a href="screenshots/appearance.png">Appearance settings →</a></article>
+        <article class="detail"><h3>Control from your phone.</h3><p>Enable the password-protected mobile console on a trusted local network to manage scenes, mute, destinations, recording, and replay.</p><a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#mobile-web-console">Mobile console →</a></article>
+        <article class="detail"><h3>Optional visuals.</h3><p>Audio is the focus. Bring in artwork, titles, camera or screen sharing, or cue a clip with the Video Pad when the show needs a picture.</p><a href="https://github.com/snick512/UbunCast#audio-pad-and-video-pad">Video Pad →</a></article>
+        <article class="detail"><h3>Your studio, your style.</h3><p>Choose light or dark mode, neon accents, custom fonts, visible modules, and shortcuts. Accessible labels and keyboard navigation keep controls usable.</p><a href="screenshots/appearance.png">Appearance settings →</a></article>
       </div>
     </section>
     <section id="relay" class="section shell">
       <div class="relay panel">
-        <div><p class="eyebrow">UbunCast Relay</p><h2>Your station.<br>Your own website.</h2><p>Turn an RTMP feed into browser-playable HLS audio or video. The independently installed relay publishes locally or to S3-compatible storage, with an exportable Video.js viewer for your site.</p><a class="button primary" href="https://github.com/snick512/UbunCast/tree/main/ubuncast-relay">Explore UbunCast Relay <span aria-hidden="true">↗</span></a></div>
+        <div><p class="eyebrow">UbunCast Relay</p><h2>Give listeners a place to tune in.</h2><p>Run your own optional relay for browser-playable live audio (or video). Receive an RTMP feed, publish HLS locally or to S3-compatible storage, and export a Video.js viewer for your station website.</p><a class="button primary" href="https://github.com/snick512/UbunCast/tree/main/ubuncast-relay">Explore UbunCast Relay <span aria-hidden="true">↗</span></a></div>
         <ol class="signal-flow" aria-label="Broadcast signal flow">
           <li><strong>UbunCast desktop</strong><span>Produce, mix &amp; stream</span></li>
           <li><strong>UbunCast Relay</strong><span>Receive RTMP &amp; publish HLS</span></li>
-          <li><strong>Your website</strong><span>Listeners &amp; viewers</span></li>
+          <li><strong>Your website</strong><span>Listeners tune in</span></li>
         </ol>
       </div>
     </section>

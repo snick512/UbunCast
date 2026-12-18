@@ -1,12 +1,13 @@
 # UbunCast promotional website
 
-GitHub Pages is intended to publish the `main` branch from its `/docs` folder.
+GitHub Pages publishes the `main` branch from its `/docs` folder.
 
 - `index.html` — product copy, installation, accessibility and links.
 - `site.css` — exact desktop dark/light palette, all six accents and responsive layout.
 - `site.js` — local appearance preferences and copying installation commands.
 - `ubuncast.svg` — existing application icon, copied from the desktop assets.
 - `screenshots/` — existing real application screenshots, reused rather than duplicated.
+- `media/` — two original captioned, illustrated H.264/AAC presentations and JPEG posters; no autoplay. Generate them from `tools/generate_marketing_media.py` using Python/Pillow, NumPy and FFmpeg. The motion graphics and synthesized soundtracks are original; the animations are not actual recordings of the app.
 - `.nojekyll` — serve the static site without Jekyll conversion.
 
 When releasing a new version, update the version text and relevant feature/installation copy in `index.html`, alongside the README. For screenshots, refer to `screenshots/README.md`.
