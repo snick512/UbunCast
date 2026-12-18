@@ -32,7 +32,7 @@
 .demo-fader::-moz-range-track{width:12px;height:100%;border-radius:8px;background:linear-gradient(to top,var(--accent) var(--level),var(--border) var(--level));border:1px solid var(--border)}
 .demo-fader::-moz-range-thumb{width:20px;height:8px;background:var(--text);border:0;border-radius:4px;box-shadow:0 1px 4px #0006}
 .demo-fader:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.mix-node .fader-value{font-size:.69rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mix-node span.fader-value{font-size:.69rem;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fader-footer{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:4px 0 9px}
 .fader-footer p{font-size:.73rem;color:var(--muted);line-height:1.3}
 .fader-reset{background:transparent;border:1px solid var(--border);border-radius:5px;min-height:32px;padding:2px 7px;font-size:.73rem;color:var(--text)}
