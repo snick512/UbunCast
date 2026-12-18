@@ -232,3 +232,39 @@ body{isolation:isolate}
   html{scroll-behavior:auto}
   .studio-background{transform:none!important;will-change:auto;inset:0}
 }
+
+
+/* The website-only audio playground. Keep real application routing separate. */
+#mixer-playground{scroll-margin-top:90px}
+.mixer-transport{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0 5px}
+.mixer-unmute{border:1px solid var(--accent);background:var(--accent);color:#071019;border-radius:6px;font:inherit;font-size:.76rem;font-weight:750;min-height:40px;padding:8px 10px;cursor:pointer;white-space:nowrap}
+.mixer-unmute:hover:not(:disabled){filter:brightness(1.13)}
+.mixer-unmute:disabled{opacity:.75;cursor:wait}
+.mixer-unmute[data-playing="true"]{color:var(--text);background:transparent}
+.mixer-unmute:focus-visible,.fader-reset:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.mix-node span.mixer-state{font-size:.73rem;line-height:1.3}
+.mix-node span.channel-name{font-size:.66rem;line-height:1.1;font-weight:680;color:var(--text);white-space:nowrap;letter-spacing:-.035em}
+.demo-channel{gap:5px}
+.mixer-monitor,.mixer-timeline{display:flex;align-items:center;gap:7px;margin-top:7px}
+.mix-node .mixer-monitor span,.mix-node #mixer-clock{font-size:.66rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mixer-meter{height:5px;overflow:hidden;border-radius:4px;background:var(--border);flex:1}
+.mixer-meter i{display:block;width:100%;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),#a3e635,#ffd15b);transform-origin:left;transform:scaleX(0)}
+.mixer-timeline progress{appearance:none;-webkit-appearance:none;width:100%;height:4px;flex:1;min-width:0;border:0;border-radius:8px;background:var(--border);overflow:hidden;accent-color:var(--accent)}
+.mixer-timeline progress::-webkit-progress-bar{background:var(--border)}
+.mixer-timeline progress::-webkit-progress-value{background:var(--accent)}
+.mixer-timeline progress::-moz-progress-bar{background:var(--accent)}
+.fader-footer{align-items:flex-start;margin-top:10px}
+.fader-footer p{flex:1;min-width:0;font-size:.74rem;line-height:1.45}
+.fader-reset{flex:none;min-height:36px;cursor:pointer}
+@media(max-width:900px){
+  .flow-diagram{grid-template-columns:1fr}
+  .flow-column{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .flow-connector{height:32px}
+  .flow-connector span{display:none}
+  .flow-connector b{transform:rotate(90deg)}
+  .fader-illustration{max-width:420px;margin-inline:auto}
+  .mixer-transport{margin-top:10px}
+  .mixer-unmute{min-height:44px}
+  .mix-node span.channel-name{font-size:.69rem;letter-spacing:-.02em}
+}
+@media(max-width:380px){.flow-column{grid-template-columns:1fr}.mix-node span.channel-name{font-size:.60rem;letter-spacing:-.035em}}

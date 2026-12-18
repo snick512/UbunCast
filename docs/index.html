@@ -13,8 +13,9 @@
   <title>UbunCast — Your studio. Your broadcast. Your domain.</title>
   <link rel="canonical" href="https://snick512.github.io/UbunCast/">
   <link rel="icon" href="ubuncast.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="site.css?v=parallax-20261218">
-  <script src="site.js?v=parallax-20261218" defer></script>
+  <link rel="stylesheet" href="site.css?v=mixer-20261218">
+  <script src="site.js?v=mixer-20261218" defer></script>
+  <script src="mixer.js?v=mixer-20261218" defer></script>
 </head>
 <body>
   <div class="site-backdrop" aria-hidden="true"><div class="studio-background"></div></div>
@@ -172,18 +173,27 @@
             <div class="flow-node optional-node"><span class="flow-label">Optional</span><strong>Playlists</strong><span>Music, IDs, commercials</span></div>
           </div>
           <div class="flow-connector" aria-hidden="true"><span></span><b>→</b></div>
-          <div class="mix-node">
-            <span class="flow-label">Your live mix</span><strong>UbunCast</strong><div class="fader-demo" role="group" aria-label="Interactive six-channel mixer demonstration" aria-describedby="fader-note">
-              <div class="fader-illustration">
-                <label class="demo-channel"><span class="sr-only">Demo channel 1</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="66" style="--level:66%" aria-valuetext="66 percent"><span class="fader-value" aria-hidden="true">66%</span></label>
-                <label class="demo-channel"><span class="sr-only">Demo channel 2</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="48" style="--level:48%" aria-valuetext="48 percent"><span class="fader-value" aria-hidden="true">48%</span></label>
-                <label class="demo-channel"><span class="sr-only">Demo channel 3</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="75" style="--level:75%" aria-valuetext="75 percent"><span class="fader-value" aria-hidden="true">75%</span></label>
-                <label class="demo-channel"><span class="sr-only">Demo channel 4</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="35" style="--level:35%" aria-valuetext="35 percent"><span class="fader-value" aria-hidden="true">35%</span></label>
-                <label class="demo-channel"><span class="sr-only">Demo channel 5</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="60" style="--level:60%" aria-valuetext="60 percent"><span class="fader-value" aria-hidden="true">60%</span></label>
-                <label class="demo-channel"><span class="sr-only">Demo channel 6</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="48" style="--level:48%" aria-valuetext="48 percent"><span class="fader-value" aria-hidden="true">48%</span></label>
+          <div class="mix-node" id="mixer-playground">
+            <span class="flow-label">Your live mix · just for fun</span><strong>UbunCast</strong>
+            <div class="fader-demo" role="group" aria-label="Website-only six-channel audio playground" aria-describedby="fader-note">
+              <div class="mixer-transport">
+                <button type="button" class="mixer-unmute" id="mixer-unmute" disabled>Unmute demo</button>
+                <span class="mixer-state" id="mixer-state" role="status">Muted · sound off</span>
               </div>
-              <div class="fader-footer"><p id="fader-note">Try the faders · visual demo only</p><button type="button" class="fader-reset" id="reset-faders">Reset</button></div>
-            </div><span>Independent Program, Radio &amp; Monitor routes</span>
+              <div class="fader-illustration">
+                <label class="demo-channel"><span class="channel-name">Voice</span><input class="demo-fader" data-track="voice" type="range" min="0" max="100" step="1" value="66" style="--level:66%" aria-valuetext="66 percent"><span class="fader-value" aria-hidden="true">66%</span></label>
+                <label class="demo-channel"><span class="channel-name">Music</span><input class="demo-fader" data-track="bed" type="range" min="0" max="100" step="1" value="48" style="--level:48%" aria-valuetext="48 percent"><span class="fader-value" aria-hidden="true">48%</span></label>
+                <label class="demo-channel"><span class="channel-name">Drums</span><input class="demo-fader" data-track="drums" type="range" min="0" max="100" step="1" value="40" style="--level:40%" aria-valuetext="40 percent"><span class="fader-value" aria-hidden="true">40%</span></label>
+                <label class="demo-channel"><span class="channel-name">Chimes</span><input class="demo-fader" data-track="jingles" type="range" min="0" max="100" step="1" value="35" style="--level:35%" aria-valuetext="35 percent"><span class="fader-value" aria-hidden="true">35%</span></label>
+                <label class="demo-channel"><span class="channel-name">Room</span><input class="demo-fader" data-track="room" type="range" min="0" max="100" step="1" value="28" style="--level:28%" aria-valuetext="28 percent"><span class="fader-value" aria-hidden="true">28%</span></label>
+                <label class="demo-channel"><span class="channel-name">FX</span><input class="demo-fader" data-track="fx" type="range" min="0" max="100" step="1" value="48" style="--level:48%" aria-valuetext="48 percent"><span class="fader-value" aria-hidden="true">48%</span></label>
+              </div>
+              <div class="mixer-monitor" aria-hidden="true"><span>Output</span><div class="mixer-meter"><i id="mixer-meter-fill"></i></div></div>
+              <div class="mixer-timeline"><progress id="mixer-progress" value="0" max="60" aria-label="60-second demo loop position"></progress><span id="mixer-clock" aria-hidden="true">0:00 / 1:00</span></div>
+              <div class="fader-footer"><p id="fader-note">Mix six sounds in a 60-second loop. Just for fun — this website playground is not part of UbunCast and never connects to a studio.</p><button type="button" class="fader-reset" id="reset-faders">Reset</button></div>
+              <noscript><p class="graphic-note">Enable JavaScript to play the audio playground.</p></noscript>
+            </div>
+            <span>UbunCast app: independent Program, Radio &amp; Monitor routes</span>
           </div>
           <div class="flow-connector" aria-hidden="true"><b>→</b><span></span></div>
           <div class="flow-column output-column">
@@ -192,7 +202,7 @@
             <div class="flow-node"><strong>Monitor</strong><span>Listen locally in your headphones</span></div>
           </div>
         </div>
-        <figcaption>Illustrated signal flow. Choose which sources and destinations to use for each show; playlists and video are optional.</figcaption>
+        <figcaption>Illustrated signal flow. The mixer playground above plays locally in your browser and is not a live broadcast. In UbunCast itself, choose which sources and destinations to use; playlists and video are optional.</figcaption>
       </figure>
       <div class="creative-grid">
         <article class="panel creative-card">

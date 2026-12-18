@@ -87,26 +87,6 @@
     narrow.addEventListener?.("change", () => setMenu(false));
   }
 
-  // Illustrative faders: native range controls support pointer, touch and keyboard.
-  // They update the infographic only; this static site never connects to a studio.
-  const faders = [...document.querySelectorAll(".demo-fader")];
-  const syncFader = fader => {
-    const value = Number(fader.value);
-    fader.style.setProperty("--level", value + "%");
-    fader.nextElementSibling.textContent = value + "%";
-    fader.setAttribute("aria-valuetext", value + " percent");
-  };
-  faders.forEach(fader => {
-    syncFader(fader);
-    fader.addEventListener("input", () => syncFader(fader));
-  });
-  document.getElementById("reset-faders").addEventListener("click", () => {
-    faders.forEach(fader => {
-      fader.value = fader.defaultValue;
-      syncFader(fader);
-    });
-  });
-
   // One native modal dialog for every screenshot; retain direct image links
   // for JavaScript-disabled visitors and modified clicks.
   const dialog = document.getElementById("image-lightbox");
@@ -163,3 +143,4 @@
     });
   }
 })();
+
