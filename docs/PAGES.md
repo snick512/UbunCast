@@ -7,8 +7,10 @@ GitHub Pages publishes the `main` branch from its `/docs` folder.
 - `site.js` — local appearance preferences and copying installation commands.
 - `ubuncast.svg` — existing application icon, copied from the desktop assets.
 - `screenshots/` — existing real application screenshots, reused rather than duplicated.
-- `media/` — two original captioned, illustrated H.264/AAC presentations and JPEG posters; no autoplay. Generate them from `tools/generate_marketing_media.py` using Python/Pillow, NumPy and FFmpeg. The motion graphics and synthesized soundtracks are original; the animations are not actual recordings of the app.
+- `media/` — three original captioned, illustrated H.264/AAC presentations and JPEG posters; no autoplay. Generate them from `tools/generate_marketing_media.py` using Python/Pillow, NumPy and FFmpeg. The motion graphics and synthesized soundtracks are original; the animations are not actual recordings of the app.
 - `.nojekyll` — serve the static site without Jekyll conversion.
+
+The independent-broadcasting and browser-control marketing sections are based on the current desktop guide, console HTML/JavaScript, relay dashboard and viewer source, and relay README. The dual output illustration depicts two direct desktop outputs (RTMP through the relay to HLS and an independent Icecast mount). Do not advertise browser actions absent from the current console UI or imply that the relay provisions domains/buckets or forwards Icecast. Example domains are non-operational.
 
 When releasing a new version, update the version text and relevant feature/installation copy in `index.html`, alongside the README. For screenshots, refer to `screenshots/README.md`.
 

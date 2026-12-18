@@ -73,7 +73,7 @@ def footer(d,text):
 def frame(kind,t):
     i=min(3,int(t/SCENE)); u=t-i*SCENE
     im=Image.new('RGB',(W,H),BG); d=ImageDraw.Draw(im)
-    header(d,'AUDIO-FIRST BROADCASTING' if kind==0 else 'CREATIVE FLOW',i)
+    header(d,('AUDIO-FIRST BROADCASTING','CREATIVE FLOW','INDEPENDENT BROADCASTING')[kind],i)
     if kind==0:
         if i==0:
             headline(d,'Built for modern','live broadcasting.','INTERNET RADIO  /  LIVE TALK  /  AUDIO CASTS')
@@ -101,7 +101,7 @@ def frame(kind,t):
             card(d,337,267,285,158,'Live stream','2 RTMP destinations',BLUE)
             card(d,638,267,290,158,'Record + replay','Up to 6 stereo tracks',PINK)
             footer(d,'Open source for Linux  •  snick512.github.io/UbunCast')
-    else:
+    elif kind==1:
         if i==0:
             headline(d,'Let your inspiration','direct the flow.','THE SHOW IS YOURS')
             panel(d,36,275,892,145); waveform(d,64,294,832,105,t,PURPLE)
@@ -129,6 +129,34 @@ def frame(kind,t):
                 x=36+j*301; panel(d,x,267,280,158);label(d,(x+17,286),name,30,True,c);label(d,(x+17,339),sub,17,fill=MUTED)
                 if j<2: arrow(d,x+282,346,x+298,346)
             footer(d,'Configurable intervals. Music resumes when the break ends.')
+    else:
+        if i==0:
+            headline(d,'Your studio.','Your audience. Your domain.','BROADCAST ON YOUR TERMS')
+            panel(d,36,275,892,145); waveform(d,64,294,832,105,t,BLUE)
+            footer(d,'Audio first. Add an independent video destination when you want it.')
+        elif i==1:
+            headline(d,'Control from','your browser.','DESKTOP MOBILE CONSOLE · TRUSTED LAN')
+            card(d,36,267,279,158,'Outputs','Start / stop selected servers',PINK)
+            card(d,337,267,279,158,'Scenes + sources','Switch, mute, show / hide',BLUE)
+            card(d,638,267,290,158,'Record + replay','Start, stop, save moments',GREEN)
+            footer(d,'Connect by IP address and password. Monitor program and source levels.')
+        elif i==2:
+            headline(d,'One studio.','Two independent routes.','SIMULTANEOUS OUTPUTS')
+            label(d,(36,259),'VIDEO + PROGRAM AUDIO',17,True,PINK)
+            label(d,(36,365),'AUDIO-ONLY RADIO MIX',17,True,GREEN)
+            for y,nodes,c in [(287,[('RTMP','Video + audio'),('Relay','Transcode to HLS'),('S3 / CDN','Public media'),('Your website','Video.js viewer')],PINK),(393,[('Icecast','Audio-only'),('Radio listeners','Audio stream')],GREEN)]:
+                for j,(title,sub) in enumerate(nodes):
+                    x=36+j*225;panel(d,x,y,201,67)
+                    label(d,(x+11,y+9),title,21,True,c)
+                    label(d,(x+11,y+39),sub,15,fill=MUTED)
+                    if j<len(nodes)-1:arrow(d,x+204,y+34,x+220,y+34,c)
+            label(d,(928,481),'Separate mixes from UbunCast Studio',17,fill=MUTED,anchor='rm')
+        else:
+            headline(d,'Host the experience','on your own domain.','UBUNCAST RELAY + PUBLIC VIEWER')
+            card(d,36,267,279,158,'Receive','Stream-key RTMP input',GREEN)
+            card(d,337,267,279,158,'Deliver','HLS to S3 or local origin',BLUE)
+            card(d,638,267,290,158,'Watch','Export Video.js viewer ZIP',PINK)
+            footer(d,'Brand your viewer. Ordinary HLS latency. No platform required.')
     return im
 
 def synth(path,kind,duration):
@@ -171,4 +199,4 @@ def produce(out,kind,name):
 
 if __name__=='__main__':
     dest=Path(sys.argv[1] if len(sys.argv)>1 else 'docs/media'); dest.mkdir(parents=True,exist_ok=True)
-    for k,n in enumerate(('audio-first','creative-flow')): produce(dest,k,n)
+    for k,n in enumerate(('audio-first','creative-flow','independent-broadcast')): produce(dest,k,n)

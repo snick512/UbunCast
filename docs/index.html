@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="UbunCast is the audio-first Linux studio for modern live broadcasting. Shape your voice, cue sounds on the fly, add optional playlists, and cast your show live.">
+  <meta name="description" content="UbunCast is an audio-first Linux broadcast studio with a smartphone web console, independent Icecast audio and RTMP video, optional S3-compatible HLS delivery, and an exportable public Video.js viewer.">
   <meta name="theme-color" content="#000000">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="UbunCast — Built for modern live audio casting">
-  <meta property="og:description" content="Built for modern live broadcasting. Let your inspiration direct the flow with instant audio cues, voice processing, and optional playlists.">
+  <meta property="og:title" content="UbunCast — Your studio. Your broadcast. Your domain.">
+  <meta property="og:description" content="Built for modern live broadcasting. Control your studio from a browser, cast to Icecast and RTMP at the same time, and host live video on your own domain.">
   <meta property="og:url" content="https://snick512.github.io/UbunCast/">
-  <meta property="og:image" content="https://snick512.github.io/UbunCast/media/audio-first.jpg">
-  <title>UbunCast — Built for modern live audio casting</title>
+  <meta property="og:image" content="https://snick512.github.io/UbunCast/media/independent-broadcast.jpg">
+  <title>UbunCast — Your studio. Your broadcast. Your domain.</title>
   <link rel="canonical" href="https://snick512.github.io/UbunCast/">
   <link rel="icon" href="ubuncast.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site.css">
@@ -22,7 +22,7 @@
     <div class="shell header-inner">
       <a class="brand" href="./"><img src="ubuncast.svg" width="36" height="36" alt=""><span>UbunCast</span></a>
       <nav aria-label="Main navigation">
-        <a href="#flow">Your flow</a><a href="#watch">Watch</a><a href="#features">Features</a><a href="#relay">Relay</a><a href="#install">Install</a>
+        <a href="#control">Browser control</a><a href="#relay">Self-hosting</a><a href="#flow">Studio</a><a href="#watch">Watch</a><a href="#install">Install</a>
       </nav>
       <div class="header-actions">
         <button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">Light mode</button>
@@ -33,12 +33,12 @@
   <main id="main">
     <section class="hero shell">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Audio-first studio for Linux</p>
-        <h1>Built for modern <span class="accent">live broadcasting.</span></h1>
-        <p class="hero-promise">Let your inspiration direct the flow.</p><p class="lead">Audio casting, internet radio, live talk, and recorded shows — on your terms. Start with your voice, drop in a sound the moment it feels right, bring in music when you want it, and go live or record without leaving your studio.</p>
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Built for modern live broadcasting</p>
+        <h1>Your studio.<br>Your broadcast.<br><span class="accent">Your domain.</span></h1>
+        <p class="hero-promise">Let your inspiration direct the flow.</p><p class="lead">An audio-first Linux studio for live talk, internet radio, and creative casting. Control your show from your phone, send video to your own website, and broadcast an independent audio-only mix to Icecast — at the same time.</p>
         <div class="actions">
           <a class="button primary" href="#install">Get UbunCast <span aria-hidden="true">↓</span></a>
-          <a class="button" href="#watch">Watch the presentations <span aria-hidden="true">▶</span></a>
+          <a class="button" href="#relay">Explore self-hosting <span aria-hidden="true">→</span></a>
         </div>
         <p class="meta">0.0.1.9-alpha &nbsp;·&nbsp; MIT licensed &nbsp;·&nbsp; Linux</p>
       </div>
@@ -49,11 +49,116 @@
       </figure>
     </section>
     <div class="shell capabilities" aria-label="Key capabilities">
-      <div><strong>10</strong><span>Sounds per Audio Pad bank</span></div>
-      <div><strong>6</strong><span>Stereo recording tracks</span></div>
-      <div><strong>2 + 2</strong><span>Icecast and RTMP outputs</span></div>
-      <div><strong>MIT</strong><span>Open source for Linux</span></div>
+      <div><strong>Web</strong><span>Browser and smartphone control</span></div>
+      <div><strong>2 RTMP</strong><span>Program destinations</span></div>
+      <div><strong>2 Icecast</strong><span>Independent audio destinations</span></div>
+      <div><strong>HLS + S3</strong><span>Optional self-hosted viewer</span></div>
     </div>
+    <section id="control" class="section shell">
+      <div class="section-head"><p class="eyebrow">Studio in your hands</p><h2>Control the show from your phone.</h2><p>Open the UbunCast mobile web console in your smartphone or computer browser while connected to the same trusted network. Your desktop remains the studio; the console follows its actual state.</p></div>
+      <div class="remote-layout">
+        <div class="panel remote-features">
+          <div class="graphic-heading"><h3>Available in the web console today</h3><a href="https://github.com/snick512/UbunCast/blob/main/ubuncast/web/console.js">Console source ↗</a></div>
+          <dl class="remote-feature-grid">
+            <div><dt>Live monitoring</dt><dd>Program peak in dBFS, source audio meters, output state, elapsed time, and connection/error status.</dd></div>
+            <div><dt>RTMP &amp; Icecast</dt><dd>Start selected RTMP or Icecast servers as a group, stop a group, or select and control individual servers. View setup readiness and errors.</dd></div>
+            <div><dt>Recording &amp; replay</dt><dd>Start or stop local recording and the replay buffer; see buffer duration and size, then save the last moments.</dd></div>
+            <div><dt>Scene switching</dt><dd>Choose from existing desktop scenes and see the active program scene.</dd></div>
+            <div><dt>Source controls</dt><dd>Mute or unmute audio sources, mute all audio, and show or hide visual-only sources.</dd></div>
+            <div><dt>Accessible interface</dt><dd>Keyboard-operated tabs, labelled actions and meters, status/error announcements, and light/dark appearance.</dd></div>
+          </dl>
+          <p class="graphic-note">The remote is an operational console — detailed source settings, credentials, pad triggering, playlist transport, and gain faders are not offered in its current browser UI. Handle those from the desktop.</p>
+        </div>
+        <aside class="panel remote-start">
+          <div class="remote-graphic" aria-label="Private control connection from browser to desktop">
+            <div class="remote-device"><span class="device-symbol" aria-hidden="true">▯</span><div><strong>Web browser / phone</strong><span>Private control connection</span></div></div>
+            <div class="remote-line" aria-hidden="true"><b>↕</b></div>
+            <div class="remote-device"><img src="ubuncast.svg" alt="" width="32" height="32"><div><strong>UbunCast desktop</strong><span>Authoritative studio state</span></div></div>
+          </div>
+          <h3>Connect in a few steps.</h3>
+          <ol>
+            <li>Open <strong>Studio settings → Mobile console</strong> and enable Mobile / LAN.</li>
+            <li>Set the console password and port (default 8787).</li>
+            <li>On the same network, open the desktop's displayed IP address and port in your browser and sign in.</li>
+          </ol>
+          <p class="remote-safety">Trusted-LAN HTTP only. LAN mode requires a password; traffic is unencrypted. Do not expose the console port directly to the internet. The audience watches via the separate public viewer, not this control panel.</p>
+          <a class="text-link" href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#mobile-web-console">Mobile console setup guide →</a>
+        </aside>
+      </div>
+    </section>
+    <section id="relay" class="section shell">
+      <div class="section-head"><p class="eyebrow">Independent broadcasting</p><h2>One studio.<br>Two distinct audiences.</h2><p>Send your video and program audio to your own website through UbunCast Relay, while the independent radio mix goes straight to Icecast. Twitch and YouTube are optional destinations, never required.</p></div>
+      <figure class="panel dual-broadcast">
+        <div class="graphic-heading"><h3>How your broadcast reaches the world</h3><p>Example self-hosted architecture</p></div>
+        <div class="control-path">
+          <div class="architecture-node private-node"><strong>Phone or web browser</strong><span>Private LAN remote control</span></div>
+          <div class="control-connector"><span>Control &amp; status only</span><span class="control-arrow" aria-hidden="true">↔</span></div>
+          <div class="architecture-node studio-node"><img src="ubuncast.svg" alt="" width="34" height="34"><div><strong>UbunCast desktop</strong><span>Voice · Audio Pads · Optional playlists · Optional visuals</span></div></div>
+        </div>
+        <div class="branch-caption"><span>Two independently routed mixes, broadcasting simultaneously</span></div>
+        <div class="broadcast-branches">
+          <div class="branch video-branch">
+            <div class="branch-head"><span class="branch-type">VIDEO + AUDIO</span><h4>Program output</h4><p>RTMP sends your visual presentation with its program audio.</p></div>
+            <ol class="broadcast-chain">
+              <li><strong>UbunCast RTMP destination</strong><span>H.264 video / AAC audio · stream key</span></li>
+              <li><strong>UbunCast Relay</strong><span>Receives RTMP and transcodes into HLS</span><code>relay.example.com</code></li>
+              <li><strong>S3-compatible storage / CDN</strong><span>Serves HLS playlists and media fragments over HTTPS</span><code>media.example.com</code></li>
+              <li class="destination-node"><strong>Your live video website</strong><span>Exported Video.js viewer plays directly from the media origin</span><code>watch.example.com</code></li>
+            </ol>
+          </div>
+          <div class="branch audio-branch">
+            <div class="branch-head"><span class="branch-type">AUDIO ONLY</span><h4>Radio output</h4><p>Choose which sources feed your separate radio mix.</p></div>
+            <ol class="broadcast-chain">
+              <li><strong>UbunCast Icecast destination</strong><span>Radio audio without the video</span></li>
+              <li><strong>Your Icecast server</strong><span>Independent audio mount and metadata</span><code>radio.example.com</code></li>
+              <li class="destination-node"><strong>Your radio listeners</strong><span>Tune in through an Icecast-compatible player or your radio site</span></li>
+            </ol>
+            <div class="branch-note"><strong>Separate paths.</strong> The Icecast connection goes directly from the desktop to Icecast, not through the RTMP relay or the S3 bucket.</div>
+          </div>
+        </div>
+        <figcaption>Illustration of supported routing, not a live broadcast. Addresses are examples. Both outputs may run while you record locally or keep a replay buffer. Configure and host the necessary servers, domains, and storage yourself.</figcaption>
+      </figure>
+      <div class="selfhost-intro">
+        <article class="panel relay-overview">
+          <div class="surface-title"><p class="eyebrow">Private administration</p><h3>UbunCast Relay</h3><p class="surface-version">Independent Linux server · 0.3.0</p></div>
+          <p>Run the relay on a reachable Linux machine, add it as an RTMP destination in Studio, and send your live program to your own infrastructure.</p>
+          <dl class="verified-features">
+            <div><dt>Receiver &amp; preview</dt><dd>Start or pause the RTMP receiver, disconnect a publisher, see status and errors, and open the public broadcast preview.</dd></div>
+            <div><dt>RTMP input</dt><dd>Configurable hostname, port, application name, and private stream key. One authenticated publisher at a time.</dd></div>
+            <div><dt>Transcoding</dt><dd>Video + audio or audio-only AAC HLS; adjustable CPU encoding, resolution, frame rate, bitrates, segments, live window, and cache limits.</dd></div>
+            <div><dt>S3 delivery</dt><dd>Configure a compatible endpoint, bucket, prefix, public bucket/CDN URL, and credentials; test the saved connection and manage retention.</dd></div>
+            <div><dt>Data &amp; activity</dt><dd>Searchable activity, broadcast history and upload receipts in SQLite, private JSON settings, optional MySQL/MariaDB migration, and optional aggregate viewer counts.</dd></div>
+          </dl>
+          <div class="actions"><a class="button primary" href="https://github.com/snick512/UbunCast/tree/main/ubuncast-relay">Get UbunCast Relay ↗</a><a class="button" href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/relay/web/index.html">Dashboard source ↗</a></div>
+        </article>
+        <article class="panel relay-overview viewer-overview">
+          <div class="surface-title"><p class="eyebrow">Public audience experience</p><h3>Live video on your domain.</h3><p class="surface-version">Exportable Video.js viewer</p></div>
+          <p>A separate static web viewer comes with the relay. Export its ZIP, upload it to a static website on a domain you control, and let your audience tune in without depending on a third-party streaming platform.</p>
+          <div class="viewer-flow" aria-label="Public viewer loads HLS from the selected public media origin">
+            <div class="viewer-origin"><span class="flow-label">MEDIA ORIGIN</span><strong>S3 / CDN or local relay</strong><span>HLS media + broadcast status</span></div>
+            <span class="viewer-arrow" aria-hidden="true">↓</span>
+            <div class="viewer-origin viewer-site"><span class="flow-label">YOUR PUBLIC WEBSITE</span><strong>Video.js viewer</strong><span>Plays media from configured public URLs</span></div>
+          </div>
+          <dl class="verified-features compact-features">
+            <div><dt>Web playback</dt><dd>Video.js HLS controls, inline mobile playback, native Safari support and click-to-play behavior.</dd></div>
+            <div><dt>Live state</dt><dd>Live/offline status, standby screen, new-session handling and automatic retry after playback interruptions.</dd></div>
+            <div><dt>Branding</dt><dd>Custom broadcast title, welcome text, default dark/light mode, accent colors, and a viewer theme switch.</dd></div>
+            <div><dt>Independent delivery</dt><dd>With S3 selected, viewers read directly from the bucket/CDN. Optional visit/play totals report back to the relay only if enabled.</dd></div>
+          </dl>
+          <div class="actions"><a class="button primary" href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/README.md#separate-public-viewer">Public viewer guide ↗</a><a class="button" href="https://github.com/snick512/UbunCast/tree/main/ubuncast-relay/relay/viewer">Viewer source ↗</a></div>
+        </article>
+      </div>
+      <div class="panel deployment-guide">
+        <div class="graphic-heading"><h3>Set up your own streaming experience</h3><p>Keep both output paths independent</p></div>
+        <ol class="deployment-steps">
+          <li><strong>Connect your studio to the relay.</strong><p>Install the relay, configure a reachable RTMP host and private key, then enter those in one UbunCast RTMP destination. Leave audio-only off for a video show.</p><a href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/README.md#connect-ubuncast">Connect UbunCast →</a></li>
+          <li><strong>Point the relay at S3-compatible storage.</strong><p>Enable video + audio transcoding and S3 delivery. Supply your existing bucket, API credentials, prefix and HTTPS public bucket or CDN root.</p><a href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/README.md#set-up-s3-compatible-delivery">Set up S3 delivery →</a></li>
+          <li><strong>Publish your own viewer.</strong><p>Set the viewer origin and branding, configure public media reads and CORS for GET/HEAD, then extract the exported viewer ZIP onto your domain.</p><a href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/README.md#separate-public-viewer">Export your viewer →</a></li>
+          <li><strong>Start your radio stream separately.</strong><p>Configure an Icecast server and mount in the desktop. Assign sources to the Radio route independently of Program, then start Icecast alongside RTMP.</p><a href="https://github.com/snick512/UbunCast#broadcast-destinations">Desktop output guide →</a></li>
+        </ol>
+        <p class="deployment-note"><strong>Plan your deployment:</strong> DNS, storage, public reads, CORS, and HTTPS must be configured separately; the relay does not provision accounts or register domains. Classic RTMP ingest is unencrypted. Protect it with a private network or suitable TLS proxy if encryption is needed, and secure the relay dashboard with an HTTPS reverse proxy. The relay publishes one HLS rendition with ordinary HLS latency, not a multi-quality or low-latency streaming platform.</p>
+      </div>
+    </section>
     <section id="flow" class="section shell">
       <div class="section-head"><p class="eyebrow">Your show, your way</p><h2>Inspiration is the running order.</h2><p>Go from an improvised conversation to a full radio production without forcing your show into a playlist. Keep the tools you want close; leave the ones you don't need out of the way.</p></div>
       <figure class="flow-graphic panel">
@@ -96,8 +201,16 @@
       </div>
     </section>
     <section id="watch" class="section shell">
-      <div class="section-head"><p class="eyebrow">See the possibilities</p><h2>Built for the way you create.</h2><p>Two short original motion presentations with illustrative graphics and synthesized instrumental sound. Play them when you're ready.</p></div>
+      <div class="section-head"><p class="eyebrow">See the possibilities</p><h2>Built for the way you create.</h2><p>Three short original motion presentations with illustrated features and synthesized instrumental sound. These are explainers, not live streams or simulated app captures. Play them when you're ready.</p></div>
       <div class="video-grid">
+        <article class="panel video-card">
+          <video controls playsinline preload="none" poster="media/independent-broadcast.jpg" width="960" height="540" aria-label="Independent broadcasting with browser control, RTMP relay, and Icecast, twenty-second illustrated presentation">
+            <source src="media/independent-broadcast.mp4" type="video/mp4">
+            <track kind="captions" src="media/presentations.vtt" srclang="en" label="English">
+            <a href="media/independent-broadcast.mp4">Play or download the video</a>
+          </video>
+          <div class="video-copy"><h3>Your studio. Your audience. Your domain.</h3><p>See how the private remote, video delivery, and independent radio stream fit together.</p><details><summary>Read presentation transcript</summary><p>Control the desktop from a trusted-LAN browser: start and stop selected servers, switch scenes, mute audio or show and hide visual-only sources, monitor levels, record, and save replay moments. Send video and program audio by RTMP to UbunCast Relay, which transcodes to HLS and publishes through S3/CDN or its local origin. Separately, the desktop sends its audio-only radio mix to Icecast. Export your Video.js viewer and host it on your own domain. This is ordinary HLS. Original instrumental music plays throughout; no narration.</p></details></div>
+        </article>
         <article class="panel video-card">
           <video controls playsinline preload="none" poster="media/audio-first.jpg" width="960" height="540" aria-label="Audio-first broadcasting, twenty-second illustrated presentation">
             <source src="media/audio-first.mp4" type="video/mp4">
@@ -125,19 +238,9 @@
         <article class="feature"><div class="feature-text"><p class="eyebrow">Multi-destination live audio</p><h3>Reach your listeners.</h3><p>Cast your separate radio mix to two Icecast servers and your program to two RTMP destinations, including audio-only RTMP. Select, start, and stop destinations independently, and set live Icecast titles manually or from playback.</p><a href="https://github.com/snick512/UbunCast#broadcast-destinations">Broadcast destinations →</a></div><a class="feature-media" href="screenshots/destinations.png"><img src="screenshots/destinations.png" width="1052" height="610" alt="Broadcast destinations dialog showing two independently configurable Icecast servers." loading="lazy"></a></article>
       </div>
       <div class="detail-grid">
-        <article class="detail"><h3>Control from your phone.</h3><p>Enable the password-protected mobile console on a trusted local network to manage scenes, mute, destinations, recording, and replay.</p><a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#mobile-web-console">Mobile console →</a></article>
+        <article class="detail"><h3>Control from your phone.</h3><p>Manage configured broadcast outputs, scenes, mute, local recording and replay from the separate trusted-LAN web console.</p><a href="#control">See remote controls →</a></article>
         <article class="detail"><h3>Optional visuals.</h3><p>Audio is the focus. Bring in artwork, titles, camera or screen sharing, or cue a clip with the Video Pad when the show needs a picture.</p><a href="https://github.com/snick512/UbunCast#audio-pad-and-video-pad">Video Pad →</a></article>
         <article class="detail"><h3>Your studio, your style.</h3><p>Choose light or dark mode, neon accents, custom fonts, visible modules, and shortcuts. Accessible labels and keyboard navigation keep controls usable.</p><a href="screenshots/appearance.png">Appearance settings →</a></article>
-      </div>
-    </section>
-    <section id="relay" class="section shell">
-      <div class="relay panel">
-        <div><p class="eyebrow">UbunCast Relay</p><h2>Give listeners a place to tune in.</h2><p>Run your own optional relay for browser-playable live audio (or video). Receive an RTMP feed, publish HLS locally or to S3-compatible storage, and export a Video.js viewer for your station website.</p><a class="button primary" href="https://github.com/snick512/UbunCast/tree/main/ubuncast-relay">Explore UbunCast Relay <span aria-hidden="true">↗</span></a></div>
-        <ol class="signal-flow" aria-label="Broadcast signal flow">
-          <li><strong>UbunCast desktop</strong><span>Produce, mix &amp; stream</span></li>
-          <li><strong>UbunCast Relay</strong><span>Receive RTMP &amp; publish HLS</span></li>
-          <li><strong>Your website</strong><span>Listeners tune in</span></li>
-        </ol>
       </div>
     </section>
     <section id="install" class="section shell install">
