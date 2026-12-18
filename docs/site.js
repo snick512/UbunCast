@@ -40,4 +40,80 @@
       if (selection) { selection.removeAllRanges(); selection.addRange(range); }
     }
   });
+
+  // Illustrative faders: native range controls support pointer, touch and keyboard.
+  // They update the infographic only; this static site never connects to a studio.
+  const faders = [...document.querySelectorAll(".demo-fader")];
+  const syncFader = fader => {
+    const value = Number(fader.value);
+    fader.style.setProperty("--level", value + "%");
+    fader.nextElementSibling.textContent = value + "%";
+    fader.setAttribute("aria-valuetext", value + " percent");
+  };
+  faders.forEach(fader => {
+    syncFader(fader);
+    fader.addEventListener("input", () => syncFader(fader));
+  });
+  document.getElementById("reset-faders").addEventListener("click", () => {
+    faders.forEach(fader => {
+      fader.value = fader.defaultValue;
+      syncFader(fader);
+    });
+  });
+
+  // One native modal dialog for every screenshot; retain direct image links
+  // for JavaScript-disabled visitors and modified clicks.
+  const dialog = document.getElementById("image-lightbox");
+  if (dialog && typeof dialog.showModal === "function") {
+    const links = [...document.querySelectorAll("a[data-lightbox]")];
+    const image = document.getElementById("lightbox-image");
+    const caption = document.getElementById("lightbox-caption");
+    const position = document.getElementById("lightbox-position");
+    const close = document.getElementById("lightbox-close");
+    let current = 0;
+    let opener = null;
+    const render = index => {
+      current = (index + links.length) % links.length;
+      const link = links[current];
+      const thumbnail = link.querySelector("img");
+      image.src = link.href;
+      const description = thumbnail?.alt || link.dataset.caption || link.textContent.trim();
+      image.alt = description;
+      caption.textContent = description;
+      position.textContent = (current + 1) + " / " + links.length;
+    };
+    links.forEach((link, index) => {
+      link.setAttribute("aria-haspopup", "dialog");
+      link.addEventListener("click", event => {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (dialog.open) return;
+        event.preventDefault();
+        opener = link;
+        render(index);
+        dialog.showModal();
+        root.classList.add("lightbox-open");
+        close.focus({preventScroll: true});
+      });
+    });
+    close.addEventListener("click", () => dialog.close());
+    document.getElementById("lightbox-prev").addEventListener("click", () => render(current - 1));
+    document.getElementById("lightbox-next").addEventListener("click", () => render(current + 1));
+    dialog.addEventListener("keydown", event => {
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        render(current + (event.key === "ArrowLeft" ? -1 : 1));
+      }
+    });
+    // Native Escape cancellation and backdrop clicks both restore the opener's focus.
+    dialog.addEventListener("click", event => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      root.classList.remove("lightbox-open");
+      if (opener) opener.focus({preventScroll: true});
+      opener = null;
+    });
+  }
 })();

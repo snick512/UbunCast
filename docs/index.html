@@ -44,7 +44,7 @@
       </div>
       <figure class="hero-preview">
         <div class="window-bar"><span class="window-title"><img src="ubuncast.svg" alt="" width="20" height="20"> UbunCast Studio</span><span class="window-label">Audio-first production</span></div>
-        <a href="screenshots/studio.png"><img class="hero-image" src="screenshots/studio.png" width="1780" height="1120" alt="UbunCast Studio in dark mode with a live mixer, Night Shift demo artwork, audio pads, recording controls, and output destinations." fetchpriority="high"></a>
+        <a href="screenshots/studio.png" data-lightbox><img class="hero-image" src="screenshots/studio.png" width="1780" height="1120" alt="UbunCast Studio in dark mode with a live mixer, Night Shift demo artwork, audio pads, recording controls, and output destinations." fetchpriority="high"></a>
         <figcaption>Real UbunCast Studio · audio mixer, pad banks, recording and replay in one workspace</figcaption>
       </figure>
     </section>
@@ -171,7 +171,17 @@
           </div>
           <div class="flow-connector" aria-hidden="true"><span></span><b>→</b></div>
           <div class="mix-node">
-            <span class="flow-label">Your live mix</span><strong>UbunCast</strong><div class="fader-illustration" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><span>Independent Program, Radio &amp; Monitor routes</span>
+            <span class="flow-label">Your live mix</span><strong>UbunCast</strong><div class="fader-demo" role="group" aria-label="Interactive six-channel mixer demonstration" aria-describedby="fader-note">
+              <div class="fader-illustration">
+                <label class="demo-channel"><span class="sr-only">Demo channel 1</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="66" style="--level:66%" aria-valuetext="66 percent"><span class="fader-value" aria-hidden="true">66%</span></label>
+                <label class="demo-channel"><span class="sr-only">Demo channel 2</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="48" style="--level:48%" aria-valuetext="48 percent"><span class="fader-value" aria-hidden="true">48%</span></label>
+                <label class="demo-channel"><span class="sr-only">Demo channel 3</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="75" style="--level:75%" aria-valuetext="75 percent"><span class="fader-value" aria-hidden="true">75%</span></label>
+                <label class="demo-channel"><span class="sr-only">Demo channel 4</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="35" style="--level:35%" aria-valuetext="35 percent"><span class="fader-value" aria-hidden="true">35%</span></label>
+                <label class="demo-channel"><span class="sr-only">Demo channel 5</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="60" style="--level:60%" aria-valuetext="60 percent"><span class="fader-value" aria-hidden="true">60%</span></label>
+                <label class="demo-channel"><span class="sr-only">Demo channel 6</span><input class="demo-fader" type="range" min="0" max="100" step="1" value="48" style="--level:48%" aria-valuetext="48 percent"><span class="fader-value" aria-hidden="true">48%</span></label>
+              </div>
+              <div class="fader-footer"><p id="fader-note">Try the faders · visual demo only</p><button type="button" class="fader-reset" id="reset-faders">Reset</button></div>
+            </div><span>Independent Program, Radio &amp; Monitor routes</span>
           </div>
           <div class="flow-connector" aria-hidden="true"><b>→</b><span></span></div>
           <div class="flow-column output-column">
@@ -232,15 +242,15 @@
     <section id="features" class="section shell">
       <div class="section-head"><p class="eyebrow">The audio-first studio</p><h2>Sound like you. Cast like a station.</h2><p>From live voice to polished recordings, manage your production in one place.</p></div>
       <div class="feature-grid">
-        <article class="feature"><div class="feature-text"><p class="eyebrow">Radio Ready Production</p><h3>Bring your voice forward.</h3><p>Real-time local voice isolation, RNNoise in Balanced mode, EQ, compression, and limiting, with adjustable Presence and Body controls. Dial in your sound and monitor your mix as you speak.</p><a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#radio-ready-production">Voice processing guide →</a></div><a class="feature-media" href="screenshots/voice-isolation.png"><img src="screenshots/voice-isolation.png" width="1080" height="860" alt="Voice isolation settings with processing power and noise suppression controls." loading="lazy"></a></article>
-        <article class="feature"><div class="feature-text"><p class="eyebrow">Six-track mixing &amp; recording</p><h3>Record the show your way.</h3><p>Assign voice, music, sound effects, and other sources to Main and five additional stereo recording tracks. Save the complete show, capture recent moments with replay, or make a normalized publishing copy.</p><a href="https://github.com/snick512/UbunCast#six-track-mixing">Explore six-track mixing →</a></div><a class="feature-media" href="screenshots/mixing.png"><img src="screenshots/mixing.png" width="1080" height="860" alt="Six recording track assignments and audio level meters." loading="lazy"></a></article>
-        <article class="feature"><div class="feature-text"><p class="eyebrow">Optional music workspace</p><h3>Curate without losing the flow.</h3><p>Dedicated playlist controls, metadata, search, and rotation are available when music is part of the production. Playback continues while you work in Studio.</p><a href="https://github.com/snick512/UbunCast#playlists-and-real-shuffle">Explore playlists →</a></div><a class="feature-media" href="screenshots/playlists.png"><img src="screenshots/playlists.png" width="1780" height="1120" alt="Playlists workspace with searchable tracks, playback controls and configurable rotation." loading="lazy"></a></article>
-        <article class="feature"><div class="feature-text"><p class="eyebrow">Multi-destination live audio</p><h3>Reach your listeners.</h3><p>Cast your separate radio mix to two Icecast servers and your program to two RTMP destinations, including audio-only RTMP. Select, start, and stop destinations independently, and set live Icecast titles manually or from playback.</p><a href="https://github.com/snick512/UbunCast#broadcast-destinations">Broadcast destinations →</a></div><a class="feature-media" href="screenshots/destinations.png"><img src="screenshots/destinations.png" width="1052" height="610" alt="Broadcast destinations dialog showing two independently configurable Icecast servers." loading="lazy"></a></article>
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Radio Ready Production</p><h3>Bring your voice forward.</h3><p>Real-time local voice isolation, RNNoise in Balanced mode, EQ, compression, and limiting, with adjustable Presence and Body controls. Dial in your sound and monitor your mix as you speak.</p><a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#radio-ready-production">Voice processing guide →</a></div><a class="feature-media" href="screenshots/voice-isolation.png" data-lightbox><img src="screenshots/voice-isolation.png" width="1080" height="860" alt="Voice isolation settings with processing power and noise suppression controls." loading="lazy"></a></article>
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Six-track mixing &amp; recording</p><h3>Record the show your way.</h3><p>Assign voice, music, sound effects, and other sources to Main and five additional stereo recording tracks. Save the complete show, capture recent moments with replay, or make a normalized publishing copy.</p><a href="https://github.com/snick512/UbunCast#six-track-mixing">Explore six-track mixing →</a></div><a class="feature-media" href="screenshots/mixing.png" data-lightbox><img src="screenshots/mixing.png" width="1080" height="860" alt="Six recording track assignments and audio level meters." loading="lazy"></a></article>
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Optional music workspace</p><h3>Curate without losing the flow.</h3><p>Dedicated playlist controls, metadata, search, and rotation are available when music is part of the production. Playback continues while you work in Studio.</p><a href="https://github.com/snick512/UbunCast#playlists-and-real-shuffle">Explore playlists →</a></div><a class="feature-media" href="screenshots/playlists.png" data-lightbox><img src="screenshots/playlists.png" width="1780" height="1120" alt="Playlists workspace with searchable tracks, playback controls and configurable rotation." loading="lazy"></a></article>
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Multi-destination live audio</p><h3>Reach your listeners.</h3><p>Cast your separate radio mix to two Icecast servers and your program to two RTMP destinations, including audio-only RTMP. Select, start, and stop destinations independently, and set live Icecast titles manually or from playback.</p><a href="https://github.com/snick512/UbunCast#broadcast-destinations">Broadcast destinations →</a></div><a class="feature-media" href="screenshots/destinations.png" data-lightbox><img src="screenshots/destinations.png" width="1052" height="610" alt="Broadcast destinations dialog showing two independently configurable Icecast servers." loading="lazy"></a></article>
       </div>
       <div class="detail-grid">
         <article class="detail"><h3>Control from your phone.</h3><p>Manage configured broadcast outputs, scenes, mute, local recording and replay from the separate trusted-LAN web console.</p><a href="#control">See remote controls →</a></article>
         <article class="detail"><h3>Optional visuals.</h3><p>Audio is the focus. Bring in artwork, titles, camera or screen sharing, or cue a clip with the Video Pad when the show needs a picture.</p><a href="https://github.com/snick512/UbunCast#audio-pad-and-video-pad">Video Pad →</a></article>
-        <article class="detail"><h3>Your studio, your style.</h3><p>Choose light or dark mode, neon accents, custom fonts, visible modules, and shortcuts. Accessible labels and keyboard navigation keep controls usable.</p><a href="screenshots/appearance.png">Appearance settings →</a></article>
+        <article class="detail"><h3>Your studio, your style.</h3><p>Choose light or dark mode, neon accents, custom fonts, visible modules, and shortcuts. Accessible labels and keyboard navigation keep controls usable.</p><a href="screenshots/appearance.png" data-lightbox data-caption="UbunCast appearance settings.">Appearance settings →</a></article>
       </div>
     </section>
     <section id="install" class="section shell install">
@@ -279,5 +289,20 @@ cd UbunCast
       <button type="button" data-color="orange" aria-label="Orange accent" aria-pressed="false"></button>
     </div></fieldset>
   </footer>
+  <dialog class="image-lightbox" id="image-lightbox" aria-labelledby="lightbox-title" aria-describedby="lightbox-caption">
+    <div class="lightbox-header">
+      <h2 id="lightbox-title">UbunCast screenshots</h2>
+      <button type="button" id="lightbox-close" aria-label="Close image" autofocus>Close <span aria-hidden="true">×</span></button>
+    </div>
+    <figure class="lightbox-figure">
+      <img id="lightbox-image" src="screenshots/studio.png" alt="">
+      <figcaption id="lightbox-caption"></figcaption>
+    </figure>
+    <div class="lightbox-controls">
+      <button type="button" id="lightbox-prev" aria-label="Previous screenshot">← Previous</button>
+      <span id="lightbox-position" role="status" aria-live="polite"></span>
+      <button type="button" id="lightbox-next" aria-label="Next screenshot">Next →</button>
+    </div>
+  </dialog>
 </body>
 </html>

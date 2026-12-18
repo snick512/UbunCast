@@ -4,7 +4,7 @@ GitHub Pages publishes the `main` branch from its `/docs` folder.
 
 - `index.html` — product copy, installation, accessibility and links.
 - `site.css` — exact desktop dark/light palette, all six accents and responsive layout.
-- `site.js` — local appearance preferences and copying installation commands.
+- `site.js` — local appearance preferences, copying installation commands, visual demo faders, and a keyboard-accessible screenshot lightbox.
 - `ubuncast.svg` — existing application icon, copied from the desktop assets.
 - `screenshots/` — existing real application screenshots, reused rather than duplicated.
 - `media/` — three original captioned, illustrated H.264/AAC presentations and JPEG posters; no autoplay. Generate them from `tools/generate_marketing_media.py` using Python/Pillow, NumPy and FFmpeg. The motion graphics and synthesized soundtracks are original; the animations are not actual recordings of the app.
@@ -22,4 +22,6 @@ To serve a preview locally from the repository root:
 python3 -m http.server 8000 --directory docs
 ```
 
-Open http://localhost:8000/ in a browser and test both color modes, narrow viewport layout, keyboard focus, image links and the copy control. No build or dependencies are needed.
+Open http://localhost:8000/ in a browser and test both color modes, narrow viewport layout, keyboard focus, all six interactive faders and reset, screenshot lightbox navigation (including arrow keys, Escape and focus return), direct image links with JavaScript disabled, and the copy control. No build or dependencies are needed.
+
+The interactive mixer graphic is a visual-only demonstration: adjusting a fader changes its displayed percentage and accent fill, not audio or remote studio state. All six screenshot links (including the appearance settings text link) open a shared native dialog with previous/next navigation and full-size previews; preserve the underlying image URLs for graceful fallback.
