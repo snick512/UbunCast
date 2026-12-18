@@ -1,0 +1,22 @@
+# UbunCast promotional website
+
+GitHub Pages is intended to publish the `main` branch from its `/docs` folder.
+
+- `index.html` — product copy, installation, accessibility and links.
+- `site.css` — exact desktop dark/light palette, all six accents and responsive layout.
+- `site.js` — local appearance preferences and copying installation commands.
+- `ubuncast.svg` — existing application icon, copied from the desktop assets.
+- `screenshots/` — existing real application screenshots, reused rather than duplicated.
+- `.nojekyll` — serve the static site without Jekyll conversion.
+
+When releasing a new version, update the version text and relevant feature/installation copy in `index.html`, alongside the README. For screenshots, refer to `screenshots/README.md`.
+
+GitHub Pages serves static files only; this promotional site has no server-side admin dashboard, database, visitor tracking, external fonts or analytics cookies. Local storage is used only for appearance preferences. GitHub repository Traffic provides repository statistics when available; it does not measure visits to this independent site.
+ 
+To serve a preview locally from the repository root:
+
+```sh
+python3 -m http.server 8000 --directory docs
+```
+
+Open http://localhost:8000/ in a browser and test both color modes, narrow viewport layout, keyboard focus, image links and the copy control. No build or dependencies are needed.

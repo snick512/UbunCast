@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="pink">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="UbunCast is an open-source, audio-first Linux broadcasting studio for internet radio, live shows, podcasts, and more. Mix, stream, record, and replay your show.">
+  <meta name="theme-color" content="#000000">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="UbunCast — Your voice. Your music. Your broadcast.">
+  <meta property="og:description" content="An open-source, audio-first broadcasting studio for Linux.">
+  <meta property="og:url" content="https://snick512.github.io/UbunCast/">
+  <meta property="og:image" content="https://snick512.github.io/UbunCast/screenshots/studio.png">
+  <title>UbunCast — Your voice. Your music. Your broadcast.</title>
+  <link rel="canonical" href="https://snick512.github.io/UbunCast/">
+  <link rel="icon" href="ubuncast.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./"><img src="ubuncast.svg" width="36" height="36" alt=""><span>UbunCast</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#features">Features</a><a href="#relay">Relay</a><a href="#install">Install</a><a href="#docs">Docs</a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">Light mode</button>
+        <a class="github-link" href="https://github.com/snick512/UbunCast">GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero shell">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Open-source Linux broadcast studio</p>
+        <h1>Your voice.<br>Your music.<br><span class="accent">Your broadcast.</span></h1>
+        <p class="lead">Sound like a station, work like a studio. Mix your microphone, music, and jingles, go live to multiple destinations, and capture every moment — from one Linux desktop.</p>
+        <div class="actions">
+          <a class="button primary" href="#install">Get UbunCast <span aria-hidden="true">↓</span></a>
+          <a class="button" href="https://github.com/snick512/UbunCast">View source <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="meta">0.0.1.9-alpha &nbsp;·&nbsp; MIT licensed &nbsp;·&nbsp; Linux</p>
+      </div>
+      <figure class="hero-preview">
+        <div class="window-bar"><span class="window-title"><img src="ubuncast.svg" alt="" width="20" height="20"> UbunCast Studio</span><span class="window-label">Desktop demo</span></div>
+        <a href="screenshots/studio.png"><img class="hero-image" src="screenshots/studio.png" width="1780" height="1120" alt="UbunCast Studio in dark mode with a live mixer, Night Shift demo artwork, audio pads, recording controls, and output destinations." fetchpriority="high"></a>
+        <figcaption>Real Studio screenshot · isolated demo with bundled media</figcaption>
+      </figure>
+    </section>
+    <div class="shell capabilities" aria-label="Key capabilities">
+      <div><strong>6</strong><span>Recording tracks</span></div>
+      <div><strong>2 + 2</strong><span>RTMP and Icecast outputs</span></div>
+      <div><strong>10</strong><span>Cues per pad bank</span></div>
+      <div><strong>MIT</strong><span>Open source</span></div>
+    </div>
+    <section id="features" class="section shell">
+      <div class="section-head"><h2>Everything your show needs.</h2><p>Audio comes first. Add video when your production calls for it.</p></div>
+      <div class="feature-grid">
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Radio Ready Production</p><h3>Give your voice a signature sound.</h3><p>Real-time local voice isolation, RNNoise in Balanced mode, EQ, compression, and limiting, with adjustable Presence and Body controls.</p><a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#radio-ready-production">Voice processing guide →</a></div><a class="feature-media" href="screenshots/voice-isolation.png"><img src="screenshots/voice-isolation.png" width="1080" height="860" alt="Voice isolation settings with processing power and noise suppression controls." loading="lazy"></a></article>
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Playlists &amp; Real Shuffle</p><h3>Keep the music moving.</h3><p>Build searchable playlists, shuffle through every available track before starting another cycle, and rotate commercials or station IDs at configurable intervals.</p><a href="https://github.com/snick512/UbunCast#playlists-and-real-shuffle">Explore playlists →</a></div><a class="feature-media" href="screenshots/playlists.png"><img src="screenshots/playlists.png" width="1780" height="1120" alt="Playlists workspace with a searchable track list, playback transport, and rotation settings." loading="lazy"></a></article>
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Audio Pad &amp; Video Pad</p><h3>Cue the moment.</h3><p>Launch jingles, stingers, looping talk beds, and presentation clips. Play, pause, seek, stop, or loop your media from dedicated pad banks.</p><a href="https://github.com/snick512/UbunCast#audio-pad-and-video-pad">Explore pads →</a></div><a class="feature-media" href="screenshots/video-pad.png"><img src="screenshots/video-pad.png" width="1780" height="1120" alt="Studio playing a Station Break video from a Video Pad." loading="lazy"></a></article>
+        <article class="feature"><div class="feature-text"><p class="eyebrow">Mixing &amp; recording</p><h3>Capture more than the final mix.</h3><p>Assign inputs to Main and five additional stereo tracks. Record locally, save rolling replay clips, and create a normalized production copy for publishing.</p><a href="https://github.com/snick512/UbunCast#six-track-mixing">Explore six-track mixing →</a></div><a class="feature-media" href="screenshots/mixing.png"><img src="screenshots/mixing.png" width="1080" height="860" alt="Six recording track assignments and audio level meters." loading="lazy"></a></article>
+      </div>
+      <div class="detail-grid">
+        <article class="detail"><h3>Broadcast everywhere you need.</h3><p>Send your program to two RTMP destinations and your separate radio mix to two Icecast servers. Manage live mount titles and keep local recordings running.</p><a href="https://github.com/snick512/UbunCast#broadcast-destinations">Broadcast destinations →</a></article>
+        <article class="detail"><h3>Control your show from your phone.</h3><p>Enable the password-protected mobile console on a trusted local network to manage scenes, mute, destinations, recording, and replay.</p><a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#mobile-web-console">Mobile console →</a></article>
+        <article class="detail"><h3>Make the studio yours.</h3><p>Choose light or dark mode, neon accents, custom fonts, visible modules, and shortcuts. Accessible labels and keyboard navigation help keep controls usable.</p><a href="screenshots/appearance.png">Appearance settings →</a></article>
+      </div>
+    </section>
+    <section id="relay" class="section shell">
+      <div class="relay panel">
+        <div><p class="eyebrow">UbunCast Relay</p><h2>Your station.<br>Your own website.</h2><p>Turn an RTMP feed into browser-playable HLS audio or video. The independently installed relay publishes locally or to S3-compatible storage, with an exportable Video.js viewer for your site.</p><a class="button primary" href="https://github.com/snick512/UbunCast/tree/main/ubuncast-relay">Explore UbunCast Relay <span aria-hidden="true">↗</span></a></div>
+        <ol class="signal-flow" aria-label="Broadcast signal flow">
+          <li><strong>UbunCast desktop</strong><span>Produce, mix &amp; stream</span></li>
+          <li><strong>UbunCast Relay</strong><span>Receive RTMP &amp; publish HLS</span></li>
+          <li><strong>Your website</strong><span>Listeners &amp; viewers</span></li>
+        </ol>
+      </div>
+    </section>
+    <section id="install" class="section shell install">
+      <div><p class="eyebrow">Get started</p><h2>On the air starts here.</h2><p>Install UbunCast from source on Ubuntu or Debian. You'll need Python 3.11+, FFmpeg/ffprobe, and Qt 6. The installer sets up the Python environment.</p><div class="actions"><a class="button primary" href="https://github.com/snick512/UbunCast/archive/refs/heads/main.zip">Download source (.zip)</a><a class="button" href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#install-and-launch">Installation guide ↗</a></div><p class="meta">Alpha software: verify your physical devices and live services before a show.</p></div>
+      <div class="terminal panel">
+        <div class="terminal-head"><strong>Ubuntu / Debian</strong><button type="button" id="copy-install">Copy commands</button></div>
+        <pre><code id="install-code">sudo apt install git python3 python3-venv ffmpeg libegl1 libopengl0 libxcb-cursor0 libxkbcommon-x11-0
+git clone https://github.com/snick512/UbunCast.git
+cd UbunCast
+./install.sh --desktop
+./run.sh</code></pre>
+        <p id="copy-status" class="sr-only" role="status"></p>
+        <p class="terminal-note">Want a demo first? Run <code>./run.sh --data-dir /tmp/ubuncast-demo --demo</code> after installation.</p>
+      </div>
+    </section>
+    <section id="docs" class="section shell docs">
+      <div class="section-head"><h2>Go deeper.</h2><p>Guides, technical details, and the open-source project.</p></div>
+      <div class="docs-grid">
+        <a href="https://github.com/snick512/UbunCast#quick-guide"><strong>Quick guide</strong><span>Start your first show</span></a>
+        <a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md"><strong>Desktop guide</strong><span>Full setup and feature reference</span></a>
+        <a href="https://github.com/snick512/UbunCast/tree/main/ubuncast-relay"><strong>Relay guide</strong><span>Host your broadcast</span></a>
+        <a href="https://github.com/snick512/UbunCast/blob/main/CHANGELOG.md"><strong>Changelog</strong><span>What's new</span></a>
+        <a href="https://github.com/snick512/UbunCast/blob/main/SECURITY.md"><strong>Security</strong><span>Audit and reporting policy</span></a>
+        <a href="https://github.com/snick512/UbunCast/issues"><strong>Get involved</strong><span>Feedback and issue reports</span></a>
+      </div>
+    </section>
+  </main>
+  <footer class="shell footer">
+    <div><a class="brand" href="./"><img src="ubuncast.svg" alt="" width="32" height="32"><span>UbunCast</span></a><p>© 2026 Tyeme Clifford · <a href="https://github.com/snick512/UbunCast/blob/main/LICENSE.txt">MIT License</a></p></div>
+    <fieldset class="palette"><legend>Accent color</legend><div class="swatches">
+      <button type="button" data-color="pink" aria-label="Pink accent" aria-pressed="true"></button>
+      <button type="button" data-color="green" aria-label="Green accent" aria-pressed="false"></button>
+      <button type="button" data-color="purple" aria-label="Purple accent" aria-pressed="false"></button>
+      <button type="button" data-color="blue" aria-label="Blue accent" aria-pressed="false"></button>
+      <button type="button" data-color="red" aria-label="Red accent" aria-pressed="false"></button>
+      <button type="button" data-color="orange" aria-label="Orange accent" aria-pressed="false"></button>
+    </div></fieldset>
+  </footer>
+</body>
+</html>
