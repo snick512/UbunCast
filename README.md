@@ -142,6 +142,10 @@ Stream to **two RTMP destinations and two Icecast servers simultaneously**, with
 
 Open **Broadcast destinations → Configure…** to set each profile. RTMP can send audio alone or include your basic visual presentation. Capture and source processing are shared across outputs, so additional destinations reuse the same inputs and voice-processing passes.
 
+Remote servers show **Connecting…** while the connection opens. Each profile has a **Connection timeout** (15 seconds by default, adjustable from 2 to 120 seconds). Failed destinations show their error directly below the server name. For UbunCast Relay, copy the RTMP server URL and separate stream key from the relay dashboard's **Reveal connection details**.
+
+Each destination also has a **Stream buffer** (3 seconds by default, adjustable from 0.5 to 10 seconds) for brief encoder or upload stalls. Audio stays intact; the picture may briefly repeat while catching up, with audio/video timing preserved. The destination shows **Buffered** when media queues up. Persistent overload stops that destination with a specific buffer error; lower bitrate, resolution or FPS if this keeps happening.
+
 ## Appearance, access, and remote control
 
 Choose a black background and pink accent, light mode, or green, purple, blue, red, and orange accents. Change fonts, sizes, custom colors, visible modules, and shortcuts in **Studio settings**. Controls have accessible labels, keyboard navigation, readable meter values, and expandable help.
@@ -163,10 +167,10 @@ The optional relay is an independent server that receives your RTMP feed and pub
 | Component | Role |
 | --- | --- |
 | **UbunCast desktop** | Produce, mix, stream, record, and save replays |
-| **UbunCast Relay** | Receive the feed, transcode it, and publish HLS locally or to S3 |
+| **UbunCast Relay** | Receive the feed, record complete MP4 downloads, and publish HLS locally or to S3 |
 | **Public viewer** | Let listeners hear or watch your broadcast from your website |
 
-The relay has its own installer and administrator dashboard. Its guide covers RTMP input, passwords, HTTPS, S3 and CORS, viewer branding, retention, and deployment. It can be installed independently of the desktop.
+The relay has its own installer and administrator dashboard. Its guide covers RTMP input, [MP4 recording](ubuncast-relay/README.md#record-incoming-streams-as-mp4), passwords, HTTPS, S3 and CORS, viewer branding, retention, and deployment. It can be installed independently of the desktop.
 
 ## Technical details and project guides
 

@@ -15,6 +15,7 @@ import uuid
 from .config import atomic_write
 from .delivery import active_provider, bucket_settings
 from .rtmp import Receiver
+from .recording import Recordings
 from .s3 import Publisher, S3Error, master_playlist, references
 from .store import Store
 
@@ -43,13 +44,14 @@ def ffmpeg_command(settings, directory):
 
 
 class Job:
-    def __init__(self, settings, media_root):
+    def __init__(self, settings, media_root, recordings=None):
         self.id = uuid.uuid4().hex
         self.directory = media_root / self.id
         self.directory.mkdir(mode=0o700)
         self.started = time.time()
         self.stopped, self.close_lock = threading.Event(), threading.Lock()
         self.closed, self.error = False, ""
+        self.recordings = recordings
         self.process = subprocess.Popen(ffmpeg_command(settings, self.directory), stdin=subprocess.PIPE,
                                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, bufsize=0, start_new_session=True)
         os.set_blocking(self.process.stdin.fileno(), False)
@@ -79,12 +81,16 @@ class Job:
                     remaining = remaining[amount:]
                 except BlockingIOError:
                     continue
+        if self.recordings:
+            self.recordings.feed(self.id, data)
 
     def stop(self):
         with self.close_lock:
             if self.closed:
                 return
             self.stopped.set()
+            if self.recordings:
+                self.recordings.stop(self.id)
             try:
                 self.process.stdin.close()
             except OSError:
@@ -119,6 +125,7 @@ class Relay:
         self.worker = None
         self.next_delivery, self.delivery_failures = 0, 0
         self.last_good_delivery, self.last_cleanup = 0, 0
+        self.recordings = Recordings(config, self.store, self.event)
         self.write_status(self.public_status())
 
     def event(self, message, level="info"):
@@ -169,11 +176,12 @@ class Relay:
         with self.lock:
             if not self.receiver or self.job:
                 raise RuntimeError("The receiver is unavailable or another broadcaster is connected.")
-            job = Job(self.config.snapshot(), self.media)
+            job = Job(self.config.snapshot(), self.media, self.recordings)
             self.job = self.latest = job
             self.error = ""
             self.changed_at = int(time.time())
             self.store.query("INSERT INTO broadcasts VALUES (?, ?, NULL, 0)", (job.id, job.started))
+            self.recordings.connect(job.id)
         self.event("Broadcaster authenticated. Waiting for the first complete segment.")
         return job
 
@@ -232,6 +240,7 @@ class Relay:
                            "delivery_provider": active_provider(self.config.values),
                            "last_delivery": self.last_good_delivery, "uptime": int(time.time() - self.job.started) if self.job else 0,
                            "stats": self.store.stats(), "events": self.store.events(search),
+                           "recording": self.recordings.state(),
                            "viewer": self.viewer_config(absolute=True)})
         return result
 
@@ -335,6 +344,7 @@ class Relay:
                 self.delivery_state, self.delivery_error = "disabled", ""
             if now - self.last_cleanup > 3:
                 self.cleanup_local()
+                self.recordings.cleanup()
                 self.last_cleanup = now
 
     def maintenance(self):
@@ -355,4 +365,5 @@ class Relay:
             self.next_delivery = 0
             self.maintain_once()
         finally:
+            self.recordings.close()
             self.store.close()

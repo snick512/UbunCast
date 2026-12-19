@@ -67,9 +67,14 @@ class DestinationsPage(W.QWidget):
             selected.setChecked(destination["selected"])
             selected.blockSignals(False)
             selected.setEnabled(state["modules"][destination["kind"]])
-            text = "Needs setup" if not destination["configured"] else phase.capitalize()
+            text = "Needs setup" if not destination["configured"] else "Connecting…" if phase == "starting" else phase.capitalize()
             if phase == "active":
                 text += f" · {int(destination['elapsed'])} seconds"
+                buffered = destination.get("buffered_seconds", 0)
+                if buffered >= .5:
+                    text += f" · Buffered {buffered:.1f} s"
+            if phase == "failed" and destination["error"]:
+                text += " · " + destination["error"]
             if status.text() != text:
                 status.setText(text)
             identify(status, context + ": " + text, destination["error"] or "Current connection state. Use Configure to edit this server.")

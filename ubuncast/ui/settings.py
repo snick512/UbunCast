@@ -90,6 +90,8 @@ class SettingsDialog(CenteredDialog):
                     for field, caption in (("name", "Station name"), ("description", "Description"), ("genre", "Genre"), ("website", "Website")):
                         f.add(form, key + "." + field, caption)
                     f.add(form, key + ".public", "Public station listing", "bool")
+                f.add(form, key + ".connect_timeout", "Connection timeout", "int", 2, 120, suffix=" s")
+                f.add(form, key + ".buffer_seconds", "Stream buffer", "float", .5, 10, suffix=" s")
 
         form = f.page(tabs, "Playlists", "Music playback and secondary rotation are also available in the Playlists workspace. Breaks occur between songs, using music playback time only.")
         playlist_settings(f, form, self.controller)

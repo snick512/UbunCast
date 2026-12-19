@@ -18,6 +18,8 @@ DEFAULTS = {
     "transcode": {"mode": "video", "height": 720, "fps": 30, "video_kbps": 2500, "audio_kbps": 128,
                   "preset": "veryfast", "threads": 2, "segment_seconds": 2, "window_segments": 8,
                   "retention_seconds": 120, "max_cache_mb": 512},
+    "recording": {"mode": "manual", "tracks": "source", "segment_minutes": 15, "max_total_mb": 10240,
+                  "min_free_mb": 256, "retention_days": 0, "delete_oldest": False},
     "s3": {"enabled": False, "endpoint": "", "region": "us-east-1", "bucket": "", "prefix": "ubuncast-live",
            "access_key": "", "secret_key": "", "session_token": "", "public_base_url": "",
            "addressing": "path", "public_read": False, "delete_expired": True, "retention_seconds": 120},
@@ -78,7 +80,9 @@ def validate(values):
               ("transcode", "audio_kbps"): (48, 320), ("transcode", "threads"): (1, 16),
               ("transcode", "segment_seconds"): (1, 10), ("transcode", "window_segments"): (4, 30),
               ("transcode", "retention_seconds"): (30, 86400), ("transcode", "max_cache_mb"): (32, 65536),
-              ("s3", "retention_seconds"): (30, 86400), ("database", "port"): (1, 65535)}
+              ("s3", "retention_seconds"): (30, 86400), ("database", "port"): (1, 65535),
+              ("recording", "segment_minutes"): (1, 240), ("recording", "max_total_mb"): (32, 1048576),
+              ("recording", "min_free_mb"): (0, 1048576), ("recording", "retention_days"): (0, 3650)}
     for (section, key), (low, high) in bounds.items():
         if not low <= result[section][key] <= high:
             raise ValueError(f"{section}.{key} must be between {low} and {high}.")
@@ -86,6 +90,8 @@ def validate(values):
             ("transcode", "preset", {"ultrafast", "superfast", "veryfast", "faster", "fast", "medium"}),
             ("s3", "addressing", {"path", "virtual"}), ("viewer", "theme", {"dark", "light"}),
             ("viewer", "accent", {"pink", "green", "purple", "blue", "red", "orange"}),
+            ("recording", "mode", {"off", "manual", "auto"}),
+            ("recording", "tracks", {"source", "audio"}),
             ("database", "engine", {"sqlite", "mysql"})):
         if result[section][key] not in choices:
             raise ValueError(f"Invalid choice: {section}.{key}")

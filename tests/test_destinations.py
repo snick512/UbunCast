@@ -1,6 +1,7 @@
 import copy
 import json
 import os
+import signal
 from pathlib import Path
 import tempfile
 import unittest
@@ -91,10 +92,16 @@ class DestinationControlTests(unittest.TestCase):
         dialog.select_destination("icecast_2")
         dialog.form.fields["icecast_2.host"][0].setText("second.invalid")
         dialog.form.fields["icecast_2.password"][0].setText("secret-second")
+        dialog.form.fields["icecast_2.connect_timeout"][0].setValue(42)
+        dialog.form.fields["icecast_2.buffer_seconds"][0].setValue(4.5)
         dialog.save(False)
         self.assertEqual(dialog.error.text(), "")
         self.assertEqual(self.config.values["icecast"]["host"], "")
         self.assertEqual(self.config.values["icecast_2"]["host"], "second.invalid")
+        self.assertEqual(self.config.values["icecast_2"]["connect_timeout"], 42)
+        self.assertEqual(self.config.values["icecast"]["connect_timeout"], 15)
+        self.assertEqual(self.config.values["icecast_2"]["buffer_seconds"], 4.5)
+        self.assertEqual(self.config.values["icecast"]["buffer_seconds"], 3.0)
         data = json.dumps(self.controller.status())
         self.assertNotIn("second.invalid", data)
         self.assertNotIn("secret-second", data)
@@ -122,6 +129,41 @@ class MultiDestinationIntegrationTests(media_tests.StudioIntegrationTests):
                 values[key].update(host="example.invalid", password="private-" + key, mount="/" + key + ".mp3")
         values["icecast_2"].update(codec="opus", mount="/second.ogg", bitrate_kbps=96)
         self.controller.apply_settings(values)
+
+    @unittest.skipUnless(hasattr(signal, "SIGSTOP"), "Requires Unix process suspension")
+    def test_one_stalled_stream_recovers_while_other_stream_and_recording_continue(self):
+        self.configure()
+        paths = {key: self.directory / (key + ".flv") for key in ("rtmp", "rtmp_2")}
+        def local_builder(kind, config, *args, **kwargs):
+            command = build_output_command(kind, config, *args, **kwargs)
+            if kind == "rtmp":
+                identifier = "rtmp_2" if config["rtmp"]["url"].endswith("rtmp_2") else "rtmp"
+                command[-1] = str(paths[identifier])
+            return command
+        with patch("ubuncast.media.output.build_output_command", side_effect=local_builder):
+            self.controller.perform("rtmp.start")
+            self.controller.perform("record.start")
+        self.wait_for(lambda: all(self.engine.outputs[key].state == "active" for key in ("rtmp", "rtmp_2", "record")))
+        stalled, healthy = self.engine.outputs["rtmp_2"], self.engine.outputs["rtmp"]
+        before_stalled, before_healthy = stalled.elapsed, healthy.elapsed
+        capture_pid = self.engine.decoders[self.audio_id].process.pid
+        stalled.process.send_signal(signal.SIGSTOP)
+        try:
+            self.run_for(1.4)
+            self.assertEqual(stalled.state, "active", stalled.error)
+            self.assertGreater(stalled.status()["repeated_video_frames"], 0)
+            self.assertGreater(healthy.elapsed, before_healthy + .5)
+            self.assertEqual(self.engine.outputs["record"].state, "active")
+        finally:
+            if stalled.process.poll() is None:
+                stalled.process.send_signal(signal.SIGCONT)
+        self.wait_for(lambda: stalled.elapsed > before_stalled + 1.5)
+        self.assertEqual(self.engine.decoders[self.audio_id].process.pid, capture_pid)
+        self.controller.perform("rtmp.stop")
+        self.controller.perform("record.stop")
+        self.wait_for(lambda: all(self.engine.outputs[key].state == "stopped" for key in ("rtmp", "rtmp_2", "record")))
+        for path in paths.values():
+            self.assertEqual({stream["codec_name"] for stream in probe(path)["streams"]}, {"h264", "aac"})
 
     def test_four_network_outputs_recording_and_replay_share_capture_and_stop_independently(self):
         self.configure()

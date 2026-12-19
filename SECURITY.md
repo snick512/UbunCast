@@ -40,6 +40,35 @@ reveal or rotate the publishing key, and configure storage. Local media and
 native decoders execute with the application account's privileges. Public HLS
 delivery is intentionally readable without administrator authentication.
 
+## December 19 addendum: relay 0.4.0 recording
+
+MP4 recording adds administrator-only list, download, start, stop, retry and
+delete routes. Download authentication is checked before opening media; Range
+and HEAD use the existing bounded file server with symlink refusal. Mutations
+reuse session, origin and CSRF validation. Recordings remain outside public HLS
+and viewer / S3 exports, with private directories and MP4 files. The recording
+catalog joins the existing optional database migration.
+
+Recording feeds a separate source-copy FFmpeg worker through a bounded queue.
+Storage / encoder failures stop the recording independently of live HLS.
+Combining uses generated local filenames, a safe concat manifest, bounded error
+capture and a temporary output published before source parts are removed.
+Explicit age / capacity policies delete only completed catalog entries;
+interrupted recordings retain parts for recovery. Recovery warns when media may
+be incomplete. Combining needs temporary free space approximately equal to the
+archive's size, and a forced shutdown can lose the final unflushed fragment.
+
+Validation: the complete relay suite discovered 69 tests: **67 passed and 2
+socket-dependent tests skipped**. The final suite includes a 125-second capture
+split into three parts with reordered video, exact packet-count and join-timing
+checks, full decoding, manual keyframe starts, audio-only capture, reconnects,
+quota / retention behavior, private ranged downloads, CSRF, path traversal and
+symlink checks. The relay 0.4.0 wheel and native prerequisites were verified.
+The full desktop suite also passed (175 tests, one optional runtime check
+skipped), and the offline repository policy passed. The dated audit and open
+deployment checks below still apply; this addendum
+does not replace external dependency or host-level verification.
+
 ## Findings and fixes
 
 Ratings are review estimates, not CVSS scores. No authentication bypass or

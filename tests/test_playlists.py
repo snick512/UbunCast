@@ -108,13 +108,15 @@ class LibraryTests(LibraryFixture, unittest.TestCase):
         identifier = self.library.save("Music", mode="shuffle", memory=4)
         file = self.config.directory / "Example.wav"
         file.touch()
-        self.assertTrue(self.library.add(identifier, file, {"artist": "Ty", "title": "Song", "duration": 20}))
+        self.assertTrue(self.library.add(identifier, file, {"artist": "Fixture Artist", "title": "Song", "duration": 20}))
         self.assertFalse(self.library.add(identifier, file, {}))
         other = self.library.save("Commercials")
         self.assertTrue(self.library.add(other, file, {}))
         self.library.add(identifier, self.config.directory / "Second.wav", {})
         rows = self.library.entries(identifier)
-        self.assertEqual(len(self.library.entries(identifier, "Ty")), 1)
+        # Searches also match paths; a short token can occur in the random
+        # temporary directory and match both tracks accidentally.
+        self.assertEqual(len(self.library.entries(identifier, "Fixture Artist")), 1)
         self.assertEqual(self.library.entries(identifier, "Song")[0]["title"], "Song")
         self.library.move(identifier, rows[1]["id"], -1)
         self.assertEqual(self.library.entries(identifier)[0]["id"], rows[1]["id"])

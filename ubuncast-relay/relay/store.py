@@ -13,6 +13,9 @@ SCHEMA = {
     "usage": "day VARCHAR(10) NOT NULL, kind VARCHAR(16) NOT NULL, count BIGINT NOT NULL, PRIMARY KEY(day, kind)",
     "uploads": "target VARCHAR(64) NOT NULL, object_key VARCHAR(512) NOT NULL, at DOUBLE NOT NULL, bytes BIGINT NOT NULL, PRIMARY KEY(target, object_key)",
     "broadcasts": "id VARCHAR(32) PRIMARY KEY, started DOUBLE NOT NULL, ended DOUBLE, segments BIGINT NOT NULL",
+    "recordings": "id VARCHAR(32) PRIMARY KEY, session VARCHAR(32) NOT NULL, filename VARCHAR(96) NOT NULL, "
+                  "started DOUBLE NOT NULL, ended DOUBLE, state VARCHAR(16) NOT NULL, tracks VARCHAR(16) NOT NULL, "
+                  "bytes BIGINT NOT NULL, duration DOUBLE NOT NULL, error TEXT NOT NULL",
 }
 
 
@@ -96,6 +99,11 @@ class Store:
 
     def has_upload(self, key, target=""):
         return bool(self.query("SELECT object_key FROM uploads WHERE object_key=? AND target=?", (key, target)))
+
+    def recordings(self, search=""):
+        term = "%" + search[:120] + "%"
+        return self.query("SELECT * FROM recordings WHERE filename LIKE ? OR session LIKE ? OR state LIKE ? "
+                          "ORDER BY started DESC, id DESC LIMIT 100", (term, term, term))
 
     def migrate(self, settings, activate):
         """Copy every table into an empty InnoDB target; preserve a SQLite backup."""

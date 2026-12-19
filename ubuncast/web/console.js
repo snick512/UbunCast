@@ -36,7 +36,7 @@ function renderDestinations(state,previous){
     const slot=(destination.kind==="rtmp"?"RTMP":"Icecast")+(destination.id.endsWith("_2")?" 2":" 1"),context=destination.name===slot?slot:destination.name+" ("+slot+")";
     setText(card.children[0],context);setText(card.children[1].children[1],"Use "+destination.name);
     const checkbox=card.children[1].children[0];checkbox.checked=destination.selected;checkbox.disabled=!state.modules[destination.kind];checkbox.setAttribute("aria-label","Use "+context+" for group starts");
-    setText(card.children[2],!destination.configured?"Needs setup on desktop":destination.state+" "+(running(destination.state)?duration(destination.elapsed):"")+(destination.error?" · "+destination.error:""));
+    setText(card.children[2],!destination.configured?"Needs setup on desktop":destination.state+" "+(running(destination.state)?duration(destination.elapsed):"")+(destination.state==="active" && destination.buffered_seconds>=.5?" · Buffered "+destination.buffered_seconds.toFixed(1)+" s":"")+(destination.error?" · "+destination.error:""));
     const button=card.children[3],action=destination.state==="stopping"?"Finishing":running(destination.state)?"Stop":"Start";
     setText(button,action==="Finishing"?"Finishing…":action);button.setAttribute("aria-label",action+" "+context);button.disabled=!state.modules[destination.kind] || destination.state==="stopping" || (!running(destination.state) && !destination.configured);
     const old=previous?.destinations?.find(item=>item.id===destination.id);

@@ -47,11 +47,13 @@ DEFAULTS = {
                   "program": True, "radio": True, "monitor": True,
                   "gain_db": 0.0, "muted": False,
                   "recording_tracks": {str(n): False for n in range(2, 7)}},
-    "rtmp": {"url": "", "key": "", "audio_only": False, "label": "RTMP 1", "selected": True},
+    "rtmp": {"url": "", "key": "", "audio_only": False, "label": "RTMP 1", "selected": True,
+             "connect_timeout": 15, "buffer_seconds": 3.0},
     "icecast": {"host": "", "port": 8000, "mount": "/live.mp3", "username": "source",
                 "password": "", "tls": False, "codec": "mp3", "bitrate_kbps": 192,
                 "name": "UbunCast Radio", "description": "", "genre": "",
-                "website": "", "public": False, "label": "Icecast 1", "selected": True},
+                "website": "", "public": False, "label": "Icecast 1", "selected": True,
+                "connect_timeout": 15, "buffer_seconds": 3.0},
     "recording": {"directory": "", "audio_only": False, "format": "mkv",
                   "audio_format": "flac", "multitrack": False},
     "production": {"apply_voice_chain": False, "normalize": True, "target_lufs": -16.0,
@@ -253,6 +255,8 @@ def validate(config: dict) -> dict:
         single_line(c[section]["label"], "Destination name", 80)
         if not c[section]["label"].strip():
             raise ValueError("Give each broadcast destination a name.")
+        number(c[section]["connect_timeout"], 2, 120, "Connection timeout", True)
+        number(c[section]["buffer_seconds"], 0.5, 10, "Stream buffer")
         if kind == "icecast":
             choice(section, "codec", {"mp3", "opus", "aac"})
             number(c[section]["bitrate_kbps"], 32, 320, "Icecast bitrate", True)

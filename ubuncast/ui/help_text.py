@@ -169,6 +169,8 @@ for key, action in {
 
 for kind in ("rtmp", "icecast"):
     FIELD_HELP[kind + ".label"] = "A friendly name for this server in Broadcast destinations. Each server has its own connection and status. This name does not change the server address or station metadata."
+    FIELD_HELP[kind + ".connect_timeout"] = "Maximum wait for the server connection and first encoded media. Increase this for slow connections. Also limits how long stalled network reads and writes can wait."
+    FIELD_HELP[kind + ".buffer_seconds"] = "Absorb brief encoder or upload stalls before stopping this stream. Audio is kept intact; video can briefly repeat pictures while catching up, with its timing preserved. Increase for short interruptions; reduce bitrate or resolution if the buffer keeps filling. Larger buffers can add delay."
     for path, text in list(FIELD_HELP.items()):
         if path.startswith(kind + "."):
             FIELD_HELP[path.replace(kind + ".", kind + "_2.", 1)] = text

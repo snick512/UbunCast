@@ -194,6 +194,8 @@ class StudioIntegrationTests(unittest.TestCase):
         with patch("ubuncast.media.output.build_output_command", side_effect=local_builder):
             self.engine.start_output("icecast")
         self.wait_for(lambda: self.engine.outputs["icecast"].state == "active")
+        # Include live media after the connection's short priming block.
+        self.wait_for(lambda: self.engine.outputs["icecast"].elapsed > .25)
         self.assertLessEqual(self.engine.master_levels["peak"], -89)
         self.assertGreater(self.engine.source_levels["soundtrack"]["peak"], -50)
         self.engine.stop_output("icecast")

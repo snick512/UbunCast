@@ -1,8 +1,8 @@
 # UbunCast Relay
 
-An independent Python server that receives your studio's RTMP feed, transcodes it into web-ready HLS, and optionally pushes that live output to S3 compatible storage. A separate **Video.js** viewer can live on any static website and play directly from the selected bucket.
+An independent Python server that receives your studio's RTMP feed, records MP4 broadcasts, transcodes into web-ready HLS, and optionally pushes that live output to S3 compatible storage. A separate **Video.js** viewer can live on any static website and play directly from the selected bucket.
 
-**0.3.0 · MIT · © 2026 Tyeme Clifford**
+**0.4.0 · MIT · © 2026 Tyeme Clifford**
 
 For the security review, fixed findings, deployment requirements, and audit commands,
 see the repository's [security policy and audit](../SECURITY.md). When copying this
@@ -47,7 +47,32 @@ The chosen directory must already be writable by your service account. `--no-ven
 3. In UbunCast's **Studio settings → RTMP → Server 1 or Server 2**, paste the URL and key. Select that destination and start it.
 4. The receiver first reports **Preparing broadcast**, then **Live** after complete HLS output exists. Use **Overview → Open viewer** to check playback.
 
+The desktop should show **Connecting…** while the remote connection opens. Its **Connection timeout** is configurable for each destination in **Studio settings → RTMP**, with a 15-second default. A failed destination displays the connection or publishing error directly in **Broadcast destinations**. If an older desktop immediately reports **Encoder cannot keep up**, update and restart it; earlier versions could fill their raw-video queue before a remote handshake finished. If the updated desktop times out, check the receiver's listening port, firewall and any router port forwarding. Use the RTMP address shown by the dashboard; the HTTPS dashboard / viewer address is a separate service.
+
 The Python receiver validates the application and stream key **before** starting FFmpeg. It accepts one publisher and refuses a second one. It remains available for the next stream after disconnects. The supported ingest is classic unencrypted RTMP with AVC / H.264 video and AAC audio, as sent by UbunCast / FFmpeg / OBS. It implements the simple handshake, AMF0 commands, chunk sizes and headers, extended timestamps, ACKs and ping responses. RTMP playback, encrypted RTMP, enhanced RTMP and aggregate messages are not implemented. Use a private network / VPN or a TLS TCP proxy if the RTMP connection needs transport encryption.
+
+For a running feed, the desktop's **Stream buffer** absorbs short encoder or upload stalls, with a 3-second default. Audio is preserved while video can briefly repeat pictures to catch up without changing its clock. Watch the **Buffered** indicator in Broadcast destinations. Increase the buffer for occasional interruptions; reduce bitrate, resolution or FPS if it keeps filling. A persistent overload stops only that destination and reports which buffer filled.
+
+## Record incoming streams as MP4
+
+Open **Recordings** in the administrator dashboard. Choose **Automatically on every stream** to record whenever an authenticated broadcaster connects, or keep the default **Manual controls** and use **Start recording** while connected. **Disabled** prevents recording. Save these settings between broadcasts. Manual recording starts at the next incoming video keyframe; **Stop and combine** finishes a recording while the live stream continues. Publisher disconnects and receiver shutdown also finish recording. Reconnecting creates a separate archive.
+
+The relay copies the original H.264 / AAC packets into **fragmented MP4 parts** without another encode. Choose incoming video and audio, or audio only, independently of the HLS broadcast mode. Parts default to **15 minutes**, configurable from 1 to 240 minutes. Video splits follow the broadcaster's keyframes, so actual lengths can be slightly longer. Use a regular keyframe interval in the broadcaster. A separate recording worker has a bounded 16 MiB / 512-item queue; recording errors stop that recording while live HLS continues.
+
+When recording stops, its parts combine in the background into one regular MP4, with its playback index at the front. **Saved broadcasts → Download MP4** appears when the file is **Ready**. Stream copy reads media from disk instead of loading the whole broadcast into Python memory. Combining is serialized; at most four recording / combine jobs can be outstanding. Parts are deleted after the complete MP4 is published successfully. Downloads support byte ranges and require an administrator session. Recordings are private, separate from HLS cache cleanup, and are never uploaded through live S3 delivery or included in the viewer ZIP.
+
+Media lives under `<data-dir>/recordings/<recording-id>/`, defaulting to `data/recordings/`. Use the existing `--data-dir` option to place relay data on another disk. Settings stay in private JSON; searchable recording history uses SQLite and participates in the optional MySQL / MariaDB migration.
+
+| Storage setting | Default / behavior |
+| --- | --- |
+| Recording storage limit | 10,240 MB, separate from the rolling HLS cache |
+| Keep disk space free | 256 MB; recording stops when this reserve is reached |
+| Delete completed recordings after | 0 days keeps them until you delete them |
+| Delete oldest completed recordings when needed | Off; enable to allow automatic removal for capacity / free space |
+
+Limits are checked about twice per second; a burst / muxer buffer can briefly exceed them. **Combining temporarily needs approximately the archive's size in additional free space**, plus the reserve. Leave room for both parts and the final download. If combining fails, parts remain with a visible error. Free space or raise the saved limits, then select **Combine again**. Only completed recordings qualify for automatic age / capacity deletion. Active recordings and interrupted parts are preserved. **Delete** permanently removes the selected archive and its saved parts.
+
+After an unclean restart, unfinished records show **Needs attention**. **Combine again** recovers readable parts; empty / unreadable parts are excluded with a visible warning. An interrupted fragment may have lost unflushed media, so a recovered download may be incomplete. Normal shutdown waits for recording / combining. The supplied service allows five minutes before a forced shutdown; increase that allowance for very large archives on slow disks.
 
 ## Set up S3 compatible delivery
 
@@ -95,7 +120,7 @@ Output uses **fragmented MP4 HLS**, with `init.mp4`, `.m4s` fragments, a rolling
 
 Completed fragments upload **before** the media playlist, which uploads **before** the master playlist and online status. Partial `.tmp` files are excluded. Upload failures back off and retry the newest complete playlist rather than building an unbounded backlog. A slow or unavailable bucket may interrupt remote playback; local encoding continues within its cache budget. The online heartbeat expires in the viewer if a server crashes.
 
-Old local segments and sessions expire automatically. Reaching the local size limit stops the encoder visibly rather than filling the drive indefinitely; choose enough space for the bitrate and retention window. Cleanup can temporarily exceed the limit by the current fragment / cleanup interval. Remote cleanup uses a persistent receipt ledger and only removes this relay's uploads after the retention grace period. It does not enumerate or delete unrelated bucket objects. Retention must cover at least twice the live playlist window. Upload deletion failures are retried. Disable deletion to retain media, but retained fragments do not form a complete on-demand archive and storage then grows. Existing bucket versioning / lifecycle rules may retain billed previous versions; configure them with your provider.
+Old local segments and sessions expire automatically. Reaching the local size limit stops the encoder visibly rather than filling the drive indefinitely; choose enough space for the bitrate and retention window. Cleanup can temporarily exceed the limit by the current fragment / cleanup interval. Remote cleanup uses a persistent receipt ledger and only removes this relay's uploads after the retention grace period. It does not enumerate or delete unrelated bucket objects. Retention must cover at least twice the live playlist window. Upload deletion failures are retried. Disable deletion to retain media, but retained fragments do not form a complete on-demand archive and storage then grows; use **Recordings** for a complete MP4 download. Existing bucket versioning / lifecycle rules may retain billed previous versions; configure them with your provider.
 
 ## Host the relay
 
@@ -111,7 +136,7 @@ Passwords use salted scrypt hashes. Administrator sessions expire, mutation requ
 
 ## Optional MySQL / MariaDB
 
-Run `./install.sh --mysql`, create an empty database, then enter its connection in **Database** and save. Pause the receiver, select **Import all SQLite tables**, and confirm. Events, aggregate usage, upload receipts and broadcast history are imported together. A nonempty target is refused. A SQLite backup remains beside the original database. The server then uses MySQL; it never requires MySQL for default operation. If activation fails after the target commit, SQLite remains active; inspect / clear the dedicated target before retrying. Reverse migration is not included.
+Run `./install.sh --mysql`, create an empty database, then enter its connection in **Database** and save. Pause the receiver, select **Import all SQLite tables**, and confirm. Events, aggregate usage, upload receipts, broadcast history and recording history are imported together. Recording media remains on disk. A nonempty target is refused. A SQLite backup remains beside the original database. The server then uses MySQL; it never requires MySQL for default operation. If activation fails after the target commit, SQLite remains active; inspect / clear the dedicated target before retrying. Reverse migration is not included.
 
 ## Check and test
 
@@ -121,7 +146,7 @@ python3 -m unittest discover -s tests -v
 bash -n install.sh run.sh
 ```
 
-Tests exercise RTMP publishing, rejected keys, publisher isolation, real FFmpeg HLS encoding / decoding, audio-only output, reconnects, HTTP authentication / CSRF / CORS, export privacy, ordered S3 publication, signed requests against an emulated S3 service, retention and failure recovery. They use temporary directories. If the environment blocks sockets, HTTP / RTMP handlers and S3 requests use in-memory transports, and the two actual TCP integration tests are explicitly skipped. JavaScript behavior tests use an optional system JavaScriptCore runtime and skip if unavailable. No cloud account or public stream is needed. Real S3 provider credentials and physical mobile-device tests are separate deployment checks.
+Tests exercise RTMP publishing, rejected keys, publisher isolation, real FFmpeg HLS encoding / decoding, audio-only output, reconnects, HTTP authentication / CSRF / CORS, export privacy, ordered S3 publication, signed requests against an emulated S3 service, retention and failure recovery. Recording checks cover actual MP4 splitting / assembly / decoding, manual starts at keyframes, audio-only archives, private ranged downloads, storage limits, retention and interrupted-file recovery. They use temporary directories. If the environment blocks sockets, HTTP / RTMP handlers and S3 requests use in-memory transports, and the two actual TCP integration tests are explicitly skipped. JavaScript behavior tests use an optional system JavaScriptCore runtime and skip if unavailable. No cloud account or public stream is needed. Real S3 provider credentials and physical mobile-device tests are separate deployment checks.
 
 ## References and third-party notices
 

@@ -52,6 +52,8 @@ class MigrationTests(unittest.TestCase):
                 store.visit("visit")
                 store.uploaded("live/example", 100, "destination")
                 store.query("INSERT INTO broadcasts VALUES (?, ?, NULL, ?)", ("b" * 32, 1, 3))
+                store.query("INSERT INTO recordings VALUES (?, ?, 'show.mp4', 1, 2, 'ready', 'source', 100, 1, '')",
+                            ("c" * 32, "b" * 32))
                 before = {table: store.query(f"SELECT * FROM {table}") for table in SCHEMA}
                 activated = []
                 with patch.object(Store, "mysql", return_value=target):

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ubuncast-relay"
-version = "0.3.0"
-description = "An independent RTMP to HLS broadcast relay with S3 delivery"
+version = "0.4.0"
+description = "An independent RTMP to HLS broadcast relay with MP4 recording and S3 delivery"
 requires-python = ">=3.11"
 readme = "README.md"
 license = {file = "LICENSE.txt"}

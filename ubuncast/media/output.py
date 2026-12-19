@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
+import math
 import os
 from pathlib import Path
 import queue
@@ -12,6 +13,7 @@ import time
 from urllib.parse import quote, urlsplit
 
 from .sources import base_command, stop_process
+from .frame_buffer import FrameBuffer
 from ..security import redact
 from ..config import RECORDING_TRACKS
 
@@ -80,7 +82,7 @@ def build_output_command(kind, config, audio_fd, video_fd=None, destination=None
         command += ["-c:a", codec, "-b:a", f"{c['bitrate_kbps']}k", "-content_type", content,
                     "-ice_name", c["name"], "-ice_description", c["description"], "-ice_genre", c["genre"],
                     "-ice_url", c["website"], "-ice_public", str(int(c["public"])),
-                    "-tls", str(int(c["tls"])), "-rw_timeout", "10000000", "-f", fmt, url]
+                    "-tls", str(int(c["tls"])), "-rw_timeout", str(c["connect_timeout"] * 1_000_000), "-f", fmt, url]
     elif kind == "record" and video_fd is None:
         codec = "flac" if multitrack else {"flac": "flac", "wav": "pcm_s24le", "mp3": "libmp3lame"}[config["recording"]["audio_format"]]
         command += ["-c:a", codec]
@@ -97,7 +99,7 @@ def build_output_command(kind, config, audio_fd, video_fd=None, destination=None
             endpoint = urlsplit(r["url"])
             if endpoint.scheme == "rtmps":
                 command += ["-tls_verify", "1", "-verifyhost", endpoint.hostname]
-            command += ["-rw_timeout", "10000000", "-f", "flv", "-flvflags", "no_duration_filesize", url]
+            command += ["-rw_timeout", str(r["connect_timeout"] * 1_000_000), "-f", "flv", "-flvflags", "no_duration_filesize", url]
         elif kind == "replay":
             directory = Path(destination)
             command += ["-f", "segment", "-segment_time", str(config["replay"]["segment_seconds"]),
@@ -119,8 +121,18 @@ class Output:
         self.multitrack = kind == "record" and config["recording"]["multitrack"]
         self.has_video = kind != "icecast" and not config[
             {"rtmp": "rtmp", "record": "recording", "replay": "replay"}.get(kind, "recording")]["audio_only"]
-        self.audio = queue.Queue(maxsize=75)
-        self.video = queue.Queue(maxsize=8)
+        self.network = kind in {"rtmp", "icecast"}
+        self.buffer_seconds = config[kind]["buffer_seconds"] if self.network else 0
+        self.audio = queue.Queue(maxsize=math.ceil(self.buffer_seconds * 50) if self.network else 75)
+        if self.network and self.has_video:
+            # Store at most 32 MiB of distinct pictures (or one large frame).
+            # Repeated-frame runs keep the complete video timeline during a
+            # short stall without allocating seconds of uncompressed pictures.
+            frame_bytes = config["video"]["width"] * config["video"]["height"] * 3
+            image_limit = max(1, min(8, 32 * 1024 * 1024 // frame_bytes))
+            self.video = FrameBuffer(math.ceil(self.buffer_seconds * config["video"]["fps"]), image_limit)
+        else:
+            self.video = queue.Queue(maxsize=8)
         self.errors = deque(maxlen=12)
         self.state = "starting"
         self.process = None
@@ -131,6 +143,15 @@ class Output:
         self.elapsed = 0.0
         self.started_at = time.monotonic()
         self.failure = ""
+        self._network_ready = threading.Event()
+        self._startup_done = threading.Event()
+        # Give FFmpeg a short, aligned sample of both inputs to probe and open
+        # the output. Hold subsequent live input until its first progress report
+        # confirms the output opened. A slow handshake must not fill raw-video
+        # queues, grow memory, or accumulate seconds of broadcast latency.
+        self._startup_frames = max(1, math.ceil(config["video"]["fps"] / 10))
+        seconds = self._startup_frames / config["video"]["fps"] if self.has_video else 0.1
+        self._startup_audio_bytes = round(seconds * 48000) * 2 * 4
 
     def start(self):
         audio_r, audio_w = os.pipe()
@@ -159,7 +180,15 @@ class Output:
             self.readers.append(reader)
             reader.start()
         threading.Thread(target=self._watch, name=f"{self.kind}-watch", daemon=True).start()
+        if self.network:
+            threading.Thread(target=self._connection_watch, name=f"{self.kind}-connect", daemon=True).start()
         return self
+
+    def _connection_watch(self):
+        timeout = self.config[self.kind]["connect_timeout"]
+        if not self._startup_done.wait(timeout) and not self.stopping.is_set():
+            service = "RTMP" if self.kind == "rtmp" else "Icecast"
+            self._fail(f"{service} connection timed out after {timeout} seconds. Check the server address, ingest port, and publishing credentials.")
 
     def _write(self, fd, data_queue):
         try:
@@ -191,6 +220,8 @@ class Output:
             if key == "out_time_us":
                 try:
                     self.elapsed = max(0, int(value) / 1_000_000)
+                    self._network_ready.set()
+                    self._startup_done.set()
                     if self.state == "starting" and self.elapsed > 0:
                         self.state = "active"
                 except ValueError:
@@ -199,6 +230,11 @@ class Output:
     def _watch(self):
         code = self.process.wait()
         self.stopping.set()
+        self._startup_done.set()
+        # Read the final diagnostic before freezing the failure message. Process
+        # exit can otherwise race the stderr reader and lose the server's reason.
+        for reader in self.readers:
+            reader.join(timeout=2)
         if self.state == "stopping" and code == 0 and not self.failure:
             self.state = "stopped"
         else:
@@ -208,10 +244,19 @@ class Output:
         self.finished.set()
 
     def offer_audio(self, data):
+        if self.network and not self._network_ready.is_set():
+            if self._startup_audio_bytes <= 0:
+                return
+            data = data[:self._startup_audio_bytes]
+            self._startup_audio_bytes -= len(data)
         self._offer(self.audio, data)
 
     def offer_video(self, data):
         if self.has_video:
+            if self.network and not self._network_ready.is_set():
+                if self._startup_frames <= 0:
+                    return
+                self._startup_frames -= 1
             self._offer(self.video, data)
 
     def _offer(self, data_queue, data):
@@ -220,16 +265,30 @@ class Output:
         try:
             data_queue.put_nowait(data)
         except queue.Full:
-            self.failure = "Encoder cannot keep up. Lower resolution / FPS / bitrate or use a faster encoder preset."
-            self.state = "failed"
-            self.stopping.set()
-            # A failed output never blocks another encoder or the live mix.
-            threading.Thread(target=stop_process, args=(self.process,), daemon=True).start()
+            if self.process is not None and self.process.poll() is not None:
+                return  # The watcher will report the encoder's actual error.
+            if self.network:
+                media = "audio" if data_queue is self.audio else "video"
+                self._fail(f"Stream {media} buffer is full ({self.buffer_seconds:g} seconds of queued media). "
+                           "The encoder or upload is not keeping up. Reduce bitrate, resolution or FPS, or use a faster encoder preset.")
+            else:
+                self._fail("Encoder cannot keep up. Lower resolution / FPS / bitrate or use a faster encoder preset.")
+
+    def _fail(self, message):
+        if self.state not in {"starting", "active"}:
+            return
+        self.failure = message
+        self.state = "failed"
+        self.stopping.set()
+        self._startup_done.set()
+        # A failed output never blocks another encoder or the live mix.
+        threading.Thread(target=stop_process, args=(self.process,), daemon=True).start()
 
     def stop(self):
         if self.state not in {"failed", "stopped"}:
             self.state = "stopping"
         self.stopping.set()
+        self._startup_done.set()
         # Drain bounded queues, close both inputs, and let FFmpeg finalize files.
         if self.process:
             try:
@@ -250,5 +309,10 @@ class Output:
         return self.failure or " · ".join(self.errors)[-1500:]
 
     def status(self):
-        return {"state": self.state, "elapsed": round(self.elapsed, 1), "error": self.error if self.state == "failed" else "",
-                "audio_tracks": 6 if self.multitrack else 1}
+        status = {"state": self.state, "elapsed": round(self.elapsed, 1), "error": self.error if self.state == "failed" else "",
+                  "audio_tracks": 6 if self.multitrack else 1}
+        if self.network:
+            status.update(buffered_seconds=round(max(self.audio.qsize() * .02,
+                          self.video.qsize() / self.config["video"]["fps"] if self.has_video else 0), 2),
+                          repeated_video_frames=getattr(self.video, "repeated", 0))
+        return status

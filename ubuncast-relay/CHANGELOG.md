@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 — 2026-12-19
+
+- Added a Recordings dashboard with disabled, manual and automatic recording modes, source video / audio or audio-only capture, and controls that work during live broadcasts.
+- Copy incoming H.264 / AAC into fragmented MP4 parts, split at a configurable interval (15 minutes by default). Combine parts on disk into one complete MP4 after stopping / disconnecting, without re-encoding; remove temporary parts only after the final download is published.
+- Flush internal MP4 fragments by duration / size as well as keyframes, keeping recording memory bounded even when the source uses long gaps between keyframes.
+- Preserve segment timing when joining reordered video: use the segment boundary ledger and disable per-part negative-timestamp shifts. A 125-second source retains every video / audio packet across two joins without added timestamp gaps.
+- Keep recording work outside the live encoder with bounded queues and serialized background assembly. Added separate archive quotas, a free-space reserve, opt-in age retention and oldest-completed eviction; interrupted parts remain available for recovery.
+- Added searchable SQL recording history, authenticated streamed / ranged downloads, delete and retry-combine actions, and recovery after unclean shutdowns. Include recording history in the optional SQLite-to-MySQL migration.
+- Added real FFmpeg recording / split / combination / decode checks, manual keyframe / audio-only / reconnect coverage, recovery and quota checks, dashboard behavior checks and download authorization / CSRF / symlink checks.
+
+Validation: the complete relay suite ran 69 tests (67 passed, two local TCP tests skipped), including a real 125-second, three-part MP4 capture with B-frames, packet-count and timestamp-continuity assertions, and full decoding. The full desktop suite also passed (175 tests, one optional runtime check skipped), along with the offline repository policy. Native prerequisites, the relay 0.4.0 wheel, its source / dashboard contents and MIT license were verified.
+
 ## Unreleased
 
 - Hardened HTTP framing/JSON/Host/Origin/CSRF boundaries and administrator CSP. Stream public media and byte ranges in 64 KiB chunks; HEAD uses file metadata, and all public-file path components refuse symlinks.

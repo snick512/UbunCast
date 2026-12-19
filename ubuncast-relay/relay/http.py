@@ -162,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
         Walk using directory descriptors so replacing a checked parent with a
         symlink cannot redirect the final open. Linux is the supported host.
         """
-        for root in (ROOT, self.relay.media):
+        for root in (ROOT, self.relay.media, self.relay.recordings.directory):
             try:
                 parts = path.relative_to(root).parts
             except ValueError:
@@ -185,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
                 os.close(directory)
         raise FileNotFoundError("Not a public file.")
 
-    def file(self, path, public=False, cache="no-store"):
+    def file(self, path, public=False, cache="no-store", attachment=False):
         try:
             handle = self.open_public_file(path)
         except OSError:
@@ -194,6 +194,8 @@ class Handler(BaseHTTPRequestHandler):
             size = os.fstat(handle.fileno()).st_size
             start, end, code = 0, size - 1, 200
             headers = {"Accept-Ranges": "bytes"}
+            if attachment:
+                headers["Content-Disposition"] = 'attachment; filename="' + path.name + '"'
             ranges = self.headers.get_all("Range", [])
             if ranges:
                 match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", ranges[0]) if len(ranges) == 1 else None
@@ -259,6 +261,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, self.relay.config.public())
                 if path == "/api/state":
                     return self.reply(200, self.relay.state(parse_qs(url.query).get("q", [""])[0]))
+                if path == "/api/recordings":
+                    return self.reply(200, self.relay.recordings.state(parse_qs(url.query).get("q", [""])[0]))
+                recording = re.fullmatch(r"/api/recordings/([a-f0-9]{32})/download(?:/(part_[0-9]{6}\.mp4))?", path)
+                if recording:
+                    return self.file(self.relay.recordings.download(recording[1], recording[2]), attachment=True)
                 if path == "/api/viewer/export":
                     return self.reply(200, viewer_archive(self.relay), "application/zip",
                                       {"Content-Disposition": 'attachment; filename="ubuncast-relay-viewer.zip"'})
@@ -321,6 +328,14 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/stream/disconnect":
                 self.relay.stop_receiver()
                 self.relay.start_receiver()
+            elif path == "/api/recording/start":
+                self.relay.recordings.start()
+            elif path == "/api/recording/stop":
+                self.relay.recordings.stop()
+            elif path == "/api/recordings/combine":
+                self.relay.recordings.retry(data.get("id"))
+            elif path == "/api/recordings/delete":
+                self.relay.recordings.remove(data.get("id"))
             elif path == "/api/key/reveal":
                 ingest = self.relay.config.values["ingest"]
                 return self.reply(200, {"server": f"rtmp://{ingest['advertised_host']}:{ingest['port']}/{ingest['application']}", "stream_key": ingest["stream_key"]})

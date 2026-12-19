@@ -1,7 +1,19 @@
 # Changelog
 
+## Relay 0.4.0 — 2026-12-19
+
+- Updated the independent relay to 0.4.0 with manual / automatic MP4 recording, configurable temporary parts, automatic assembly into a complete download, private recording history / download controls, storage limits and restart recovery. See `ubuncast-relay/CHANGELOG.md`.
+- Copy incoming video / audio or audio only without re-encoding. Split into configurable MP4 parts (15 minutes by default), then combine into one complete private download when recording stops or the stream ends.
+- Keep memory bounded with separate recording queues and small internal fragments. Preserve source packet counts and audio / video timing across part joins, including reordered video.
+- Add archive quotas, a free-space reserve, opt-in retention / oldest-recording deletion, and recovery for interrupted MP4 parts. Recording failures leave live HLS running.
+
+Validation: **67 relay tests passed, two local TCP checks skipped**; a 125-second broadcast was recorded in three parts, combined, checked for packet / timestamp continuity and fully decoded. The desktop suite also passed (**174 passed, one optional runtime check skipped**), along with the offline repository policy and relay wheel verification. Complete recording behavior and limitations are in the [relay changelog](ubuncast-relay/CHANGELOG.md).
+
 ## Unreleased
 
+- Validation: a four-minute synthetic 1280×720 / 30 FPS H.264 + AAC run recovered from five 0.8-second encoder pauses, with a drained buffer and 9 ms difference between final audio/video timestamps. The complete desktop suite ran 175 tests successfully (one optional JavaScript runtime check skipped); the offline repository policy check passed. The long run used a local output with simulated stalls.
+- Fixed running network streams stopping on brief encoder / upload stalls. Added a bounded, configurable Stream buffer that preserves audio and the video clock while repeating pictures under pressure. Show queued media in desktop / mobile destination status and report persistent audio / video buffer exhaustion explicitly. Added mid-stream stall, synchronization, memory-bound, audio-only and independent-output recovery checks.
+- Fixed remote RTMP / Icecast startup failing with “Encoder cannot keep up” while a connection was still opening. Prime synchronized inputs with a short bounded sample, then begin live feeding after FFmpeg confirms output progress. Added a per-destination connection timeout, retained server rejection diagnostics, and displayed errors directly in Broadcast destinations. Regression checks cover delayed startup, audio/video timing, audio-only codecs, rejected credentials, timeouts and pipe cleanup.
 - Added a scoped security audit, offline repository/asset/license checkpoints, adversarial HTTP regression tests, and optional fail-closed Bandit/dependency release gates with a pinned Gitea CI workflow. Findings and deployment/compliance limits are documented in `SECURITY.md`.
 - Hardened desktop and relay HTTP framing, JSON validation, Host/Origin and CSRF checks; stream relay public files in bounded chunks without following symlinked paths. Tightened administrator browser policy, repaired existing private-settings permissions, and redacted encoded relay credentials.
 - Require explicit FFmpeg peer verification and the destination hostname for RTMPS and TLS-enabled Icecast outputs instead of relying on build-specific TLS defaults.

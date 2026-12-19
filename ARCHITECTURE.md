@@ -1,5 +1,11 @@
 # Architecture
 
+## Relay recording
+
+The independent relay's `relay/recording.py` receives authenticated FLV tags after the live encoder pipe. It caches codec headers for manual starts, waits for an incoming video keyframe and normalizes each recording's timestamps. A separate bounded queue / nonblocking writer feeds FFmpeg stream-copy MP4 segmentation, so storage errors stop the recording independently of HLS. Capture threads drain and close their muxer before joining a serialized background assembly queue.
+
+Each recording owns a private directory outside `media/`. Fragmented MP4 parts become a single atomic, regular MP4 download through the concat demuxer and stream copy. The segment boundary ledger supplies concat durations, and the segment muxer preserves decode timestamps to avoid introducing gaps with reordered video. A ready download replaces its parts; unsuccessful combinations retain them for retry. Startup marks unfinished records recoverable, and recovery excludes unreadable parts with a visible warning. JSON stores recording policy; the SQL recording catalog participates in the existing optional MySQL migration. Private downloads reuse bounded file streaming / ranges and refuse symlinked path components after authentication. Storage cleanup only deletes eligible completed recordings in the catalog.
+
 ## Boundaries
 
 | Module | Responsibility |
@@ -57,7 +63,7 @@ Pad decoders run without file read pacing and block at bounded PCM / picture buf
 
 The Sources splitter has a scrolling lower bank stack, with Video Pad above Audio Pad. Tile widgets and their native Play / Pause and Stop controls persist across polls. Each type has its own displayed-bank selector and shortcut section; original Audio Pad keys are retained. Studio / Audio Pad / Video Pad shortcuts share collision checks and disable pad auto-repeat. Controller commands validate active-scene sources and slot numbers; state snapshots include slot states / errors, not media assignments. Aggregate pad actions use the existing usage database.
 
-Queues and decoder frame stores are bounded. Latest-frame video capture is retained, source audio buffering is limited, and headphone queues may drop delayed monitor blocks. Encoder queues instead fail the overloaded output to avoid silently dropping frames and changing the encoded A/V timeline. Video and audio retain their nominal frame / sample clocks; the UI reports missed deadlines and missing input blocks.
+Queues and decoder frame stores are bounded. Latest-frame video capture is retained, source audio buffering is limited, and headphone queues may drop delayed monitor blocks. Recording and replay encoder queues fail an overloaded output. Network destinations have a configurable 0.5–10 second queue budget, with a 3-second default. Audio samples are retained; video stores at most eight distinct pictures within a 32 MiB budget (or one larger frame), coalescing excess pictures into repeated-frame runs. Every accepted video tick is still written, so brief stalls preserve the encoded A/V timeline without allocating seconds of raw video. Persistent overload fails only that destination. Destination snapshots report queued duration and repeated-picture counts, and desktop / mobile controls display a buffered state. Video and audio retain their nominal frame / sample clocks; the UI reports missed deadlines and missing input blocks.
 
 ## Output lifecycle
 

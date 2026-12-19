@@ -11,7 +11,8 @@ WorkingDirectory=/opt/ubuncast-relay
 ExecStart=/opt/ubuncast-relay/run.sh serve --data-dir /var/lib/ubuncast-relay --public-url https://relay.example.com
 Restart=on-failure
 RestartSec=3
-TimeoutStopSec=45
+# Allow recording workers to finish their final MP4 copy on shutdown.
+TimeoutStopSec=300
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
