@@ -1,0 +1,198 @@
+'use strict';
+const $ = id => document.getElementById(id);
+let csrf = '', limits = {height:720,fps:24,video_kbps:1400,audio_kbps:96,max_minutes:120};
+let stream = null, session = null, facing = 'environment', muted = false, busy = false, generation = 0;
+let wake = null, audioContext = null, meterTimer = null, pollTimer = null;
+let requestId = 0;
+
+function note(text, error=false) {
+  const node = $(error?'error':'notice');
+  node.textContent = text; node.hidden = !text;
+}
+function status(text, live=false) {
+  if ($('status').textContent !== text) $('status').textContent = text;
+  $('status').classList.toggle('live', live);
+}
+async function api(path, body) {
+  const options = {credentials:'same-origin',cache:'no-store'};
+  if (body !== undefined) {
+    options.method='POST'; options.headers={'Content-Type':'application/json','X-CSRF-Token':csrf};
+    options.body=JSON.stringify(body);
+  }
+  const response = await fetch('/api/mobile/'+path,options);
+  const data = await response.json();
+  if (!response.ok) {const error=new Error(data.error || 'The relay could not complete the request.');error.status=response.status;throw error;}
+  return data;
+}
+function theme(mode) {
+  document.body.classList.toggle('light',mode==='light');
+  $('theme').textContent=mode==='light'?'Dark':'Light';
+  $('theme').setAttribute('aria-label','Switch to '+(mode==='light'?'dark':'light')+' mode');
+  try { localStorage.setItem('ubuncast-mobile-theme',mode); } catch {}
+}
+let savedTheme='dark'; try { savedTheme=localStorage.getItem('ubuncast-mobile-theme')||'dark'; } catch {}
+theme(savedTheme);
+$('theme').onclick=()=>theme(document.body.classList.contains('light')?'dark':'light');
+
+function controls() {
+  const live=Boolean(session);
+  $('go-live').disabled=busy||live||!csrf;
+  $('stop').disabled=!live&&!busy;
+  $('mode').disabled=live||busy; $('quality').disabled=live||busy;
+  $('flip').disabled=busy||$('mode').value==='audio';
+  $('preview-toggle').disabled=live||busy;
+  $('mute').disabled=!stream;
+  $('mute').textContent=muted?'Unmute microphone':'Mute microphone';
+  $('mute').setAttribute('aria-pressed',String(muted));
+  $('flip').textContent=facing==='environment'?'Use front camera':'Use rear camera';
+  $('camera-label').textContent=$('mode').value==='audio'?'Microphone only':facing==='environment'?'Rear camera':'Front camera';
+  $('preview').classList.toggle('front',facing==='user');
+  $('preview-toggle').textContent=stream?'Close preview':$('mode').value==='audio'?'Preview microphone':'Preview camera';
+}
+function profile() {
+  const quality=$('quality').value;
+  return {height:Math.min(limits.height,quality==='saver'?480:quality==='standard'?720:limits.height),
+    fps:Math.min(limits.fps,quality==='saver'?15:quality==='standard'?24:limits.fps),
+    video:Math.min(limits.video_kbps,quality==='saver'?700:quality==='standard'?1400:limits.video_kbps)*1000,
+    audio:Math.min(limits.audio_kbps,quality==='saver'?64:quality==='standard'?96:limits.audio_kbps)*1000};
+}
+function supported() {
+  if (!window.isSecureContext) throw new Error('Open this relay over HTTPS to use your phone camera and microphone.');
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !window.WebSocket)
+    throw new Error('This browser cannot broadcast camera media. Open the page in Safari on iPhone or Chrome on Android.');
+}
+function mime(audioOnly) {
+  const candidates=audioOnly?['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm']:
+    ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];
+  const chosen=candidates.find(value=>MediaRecorder.isTypeSupported(value));
+  if (!chosen) throw new Error('No supported MP4 or WebM capture format was found in this browser.');
+  return chosen;
+}
+function closePreview() {
+  if (stream) stream.getTracks().forEach(track=>track.stop());
+  stream=null; $('preview').srcObject=null; $('preview-empty').hidden=false;
+  $('preview-empty').querySelector('p').textContent='Your preview appears here.';
+  if (meterTimer) clearInterval(meterTimer); meterTimer=null;
+  if (audioContext) audioContext.close().catch(()=>{}); audioContext=null;
+  $('meter').value=0; controls();
+}
+function meter(media) {
+  try {
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if (!Audio) return;
+    audioContext=new Audio(); audioContext.resume().catch(()=>{});
+    const analyser=audioContext.createAnalyser(); analyser.fftSize=256;
+    audioContext.createMediaStreamSource(media).connect(analyser);
+    const values=new Uint8Array(analyser.fftSize);
+    meterTimer=setInterval(()=>{analyser.getByteTimeDomainData(values);let sum=0;
+      for(const value of values) sum+=((value-128)/128)**2;
+      $('meter').value=Math.min(1,Math.sqrt(sum/values.length)*4);},150);
+  } catch {}
+}
+async function preview() {
+  supported(); const current=++generation; const p=profile(); closePreview();
+  const media=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
+    video:$('mode').value==='audio'?false:{facingMode:{ideal:facing},height:{ideal:p.height},width:{ideal:Math.round(p.height*4/3)},frameRate:{ideal:p.fps,max:p.fps}}});
+  if(current!==generation){media.getTracks().forEach(track=>track.stop());throw new Error('Camera request cancelled.');}
+  stream=media; media.getAudioTracks().forEach(track=>track.enabled=!muted); $('preview').srcObject=media;
+  $('preview-empty').hidden=$('mode').value!=='audio';
+  if($('mode').value==='audio') $('preview-empty').querySelector('p').textContent='Microphone preview is ready.';
+  else $('preview').play().catch(()=>{});
+  meter(media); controls(); return media;
+}
+async function wakeScreen() {
+  if (navigator.wakeLock && document.visibilityState==='visible') {
+    try { wake=await navigator.wakeLock.request('screen'); } catch {}
+  }
+}
+function releaseWake() { if(wake)wake.release().catch(()=>{});wake=null; }
+function closed(ws) {
+  return new Promise(resolve=>{if(ws.readyState===WebSocket.CLOSED)return resolve();
+    ws.addEventListener('close',resolve,{once:true});setTimeout(()=>{try{ws.close();}catch{}resolve();},8000);});
+}
+async function stopLive() {
+  const old=session; requestId++; generation++; busy=true; controls();
+  if(old){
+    old.stopping=true;
+    clearInterval(old.timer);
+    if(old.recorder && old.recorder.state!=='inactive') {
+      await new Promise(resolve=>{old.recorder.addEventListener('stop',resolve,{once:true});
+        try{old.recorder.stop();}catch{resolve();}setTimeout(resolve,2500);});
+    }
+    if(old.ws.readyState===WebSocket.OPEN) {old.ws.send(JSON.stringify({event:'stop'}));await closed(old.ws);}
+    else {try{old.ws.close();}catch{}}
+    if(session===old)session=null;
+  }
+  closePreview();releaseWake();busy=false;controls();status('Broadcast stopped');
+  $('on-air-detail').textContent='Your phone is off air. A connected desktop resumes automatically.';
+}
+async function goLive() {
+  if(busy||session)return;
+  const request=++requestId;
+  busy=true;controls();note('',true);note('');status('Preparing your phone…');
+  try {
+    supported(); const media=stream||await preview();
+    if(request!==requestId)return;
+    const audioOnly=$('mode').value==='audio', type=mime(audioOnly), p=profile();
+    const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/mobile/socket','ubuncast.broadcast.v1');
+    const current={ws,recorder:null,stopping:false,bytes:0,lastBytes:0,started:Date.now(),timer:null};
+    session=current;
+    await new Promise((resolve,reject)=>{
+      const deadline=setTimeout(()=>reject(new Error('The relay connection timed out.')),10000);
+      ws.onopen=()=>ws.send(JSON.stringify({event:'start',csrf,mime:type,audio_only:audioOnly}));
+      ws.onmessage=event=>{try{const data=JSON.parse(event.data);if(data.error){clearTimeout(deadline);reject(new Error(data.error));note(data.error,true);if(!current.stopping)stopLive();}
+        else if(data.event==='ready'){clearTimeout(deadline);resolve();}}catch(error){reject(error);}};
+      ws.onerror=()=>{clearTimeout(deadline);reject(new Error('The secure media connection failed. Check the relay and your network.'));};
+      ws.onclose=()=>{clearTimeout(deadline);reject(new Error('The mobile connection closed.'));if(session===current&&!current.stopping){note('Your mobile connection ended. The desktop resumes if connected. Tap Go live to reconnect.',true);stopLive();}};
+    });
+    if(session!==current||current.stopping)return;
+    const recorder=new MediaRecorder(media,{mimeType:type,audioBitsPerSecond:p.audio,...(audioOnly?{}:{videoBitsPerSecond:p.video})});
+    current.recorder=recorder;
+    recorder.ondataavailable=event=>{
+      if(!event.data?.size||ws.readyState!==WebSocket.OPEN)return;
+      if(event.data.size>2*1024*1024||ws.bufferedAmount>4*1024*1024){note('The phone paused capture or the upload fell behind. Lower quality and reconnect.',true);if(!current.stopping)stopLive();return;}
+      ws.send(event.data);current.bytes+=event.data.size;
+    };
+    recorder.onerror=()=>{note('Your browser stopped camera capture. Reconnect with a lower quality setting.',true);stopLive();};
+    recorder.onstop=()=>{if(!current.stopping&&session===current){note('Camera capture ended. Reconnect when your phone is ready.',true);stopLive();}};
+    recorder.start(1000); busy=false; controls();status('Preparing mobile broadcast…');
+    $('on-air-detail').textContent='Sending your phone. The relay will give it priority when its media is ready.';
+    current.timer=setInterval(()=>{const seconds=Math.floor((Date.now()-current.started)/1000);
+      $('elapsed').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+      $('upload').textContent=Math.round((current.bytes-current.lastBytes)*8/1000)+' kbps sent';current.lastBytes=current.bytes;
+      if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({event:'ping'}));},1000);
+    wakeScreen(); poll();
+  } catch(error) {if(request===requestId){note(error.message,true);await stopLive();}}
+}
+function render(data) {
+  if(data.limits)limits=data.limits;
+  if(data.title)$('show-title').textContent=data.title;
+  const inputs=data.inputs||{};
+  $('desktop-state').textContent=inputs.desktop?(inputs.active==='mobile'?'Desktop in standby':'Desktop connected'):'Desktop not connected';
+  $('limit-hint').textContent='Relay limit: '+limits.height+'p / '+limits.fps+' FPS · up to '+limits.max_minutes+' minutes per mobile connection.';
+  if(session&&!session.stopping&&!busy){
+    const live=inputs.active==='mobile'&&data.live;
+    status(live?'On air · mobile priority':'Preparing mobile broadcast…',live);
+    $('on-air-detail').textContent=live?'Your phone is the selected public broadcast.':
+      'Sending media. Your desktop stays selected until the phone is ready.';
+  }
+}
+async function poll() {
+  if(!csrf)return;
+  try{render(await api('state'));}catch(error){note(error.message,true);if(session)await stopLive();if(error.status===401){csrf='';generation++;closePreview();$('studio').hidden=true;$('login').hidden=false;}}
+}
+async function enter(data) {
+  render(data);$('login').hidden=true;$('studio').hidden=false;controls();
+  if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(poll,2500);
+}
+$('login-form').onsubmit=async event=>{event.preventDefault();try{const data=await api('login',{password:$('password').value});csrf=data.csrf;$('password').value='';note('',true);await enter(data);}catch(error){note(error.message,true);}};
+$('logout').onclick=async()=>{await stopLive();try{await api('logout',{});}catch{}csrf='';if(pollTimer)clearInterval(pollTimer);$('login').hidden=false;$('studio').hidden=true;$('password').focus();};
+$('preview-toggle').onclick=async()=>{if(stream){generation++;closePreview();return;}busy=true;controls();try{await preview();status('Preview only');}catch(error){note(error.message,true);}finally{busy=false;controls();}};
+$('go-live').onclick=goLive;$('stop').onclick=stopLive;
+$('mute').onclick=()=>{if(stream){muted=!muted;stream.getAudioTracks().forEach(track=>track.enabled=!muted);controls();}};
+$('flip').onclick=async()=>{const wasLive=Boolean(session),hadPreview=Boolean(stream);if(wasLive)await stopLive();else{generation++;closePreview();}facing=facing==='environment'?'user':'environment';controls();if(wasLive)await goLive();else if(hadPreview){busy=true;controls();try{await preview();}catch(error){note(error.message,true);}finally{busy=false;controls();}}};
+for(const name of ['mode','quality'])$(name).onchange=()=>{generation++;closePreview();controls();};
+document.addEventListener('visibilitychange',()=>{if(session){if(document.hidden)note('Keep this page visible and the phone unlocked. Capture may pause in the background; the desktop resumes if your mobile feed stops.');else wakeScreen();}});
+window.addEventListener('pagehide',()=>{generation++;if(session){session.stopping=true;try{session.recorder?.stop();session.ws.close();}catch{}}closePreview();releaseWake();});
+window.addEventListener('beforeunload',event=>{if(session){event.preventDefault();event.returnValue='';}});
+(async()=>{try{const data=await api('session');if(data.authenticated){csrf=data.csrf;await enter(data);}}catch(error){note(error.message,true);}})();

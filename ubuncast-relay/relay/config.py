@@ -20,6 +20,10 @@ DEFAULTS = {
                   "retention_seconds": 120, "max_cache_mb": 512},
     "recording": {"mode": "manual", "tracks": "source", "segment_minutes": 15, "max_total_mb": 10240,
                   "min_free_mb": 256, "retention_days": 0, "delete_oldest": False},
+    "mobile": {"enabled": False, "application": "mobile", "stream_key": "", "password_hash": "",
+               "network_mode": "private", "allowed_networks": "", "trusted_proxies": "",
+               "priority": True, "idle_seconds": 15, "max_minutes": 120, "max_upload_mbps": 8,
+               "height": 720, "fps": 24, "video_kbps": 1400, "audio_kbps": 96},
     "s3": {"enabled": False, "endpoint": "", "region": "us-east-1", "bucket": "", "prefix": "ubuncast-live",
            "access_key": "", "secret_key": "", "session_token": "", "public_base_url": "",
            "addressing": "path", "public_read": False, "delete_expired": True, "retention_seconds": 120},
@@ -30,7 +34,8 @@ DEFAULTS = {
     "security": {"password_hash": ""},
 }
 SECRETS = {("ingest", "stream_key"), ("s3", "access_key"), ("s3", "secret_key"),
-           ("s3", "session_token"), ("database", "password"), ("security", "password_hash")}
+           ("s3", "session_token"), ("database", "password"), ("security", "password_hash"),
+           ("mobile", "stream_key"), ("mobile", "password_hash")}
 
 
 def atomic_write(path, content, private=True):
@@ -71,7 +76,8 @@ def validate(values):
             if key not in result[section] or type(value) is not type(result[section][key]):
                 raise ValueError(f"Invalid setting: {section}.{key}")
             if isinstance(value, str) and (len(value) > 4096 or any(ord(c) < 32 and not
-                    (section == "viewer" and key == "description" and c in "\r\n\t") for c in value)):
+                    (section == "viewer" and key == "description" and c in "\r\n\t" or
+                     section == "mobile" and key in {"allowed_networks", "trusted_proxies"} and c in "\r\n\t") for c in value)):
                 raise ValueError(f"Invalid text: {section}.{key}")
             result[section][key] = value
     bounds = {("server", "port"): (1024, 65535), ("ingest", "port"): (1024, 65535),
@@ -82,7 +88,11 @@ def validate(values):
               ("transcode", "retention_seconds"): (30, 86400), ("transcode", "max_cache_mb"): (32, 65536),
               ("s3", "retention_seconds"): (30, 86400), ("database", "port"): (1, 65535),
               ("recording", "segment_minutes"): (1, 240), ("recording", "max_total_mb"): (32, 1048576),
-              ("recording", "min_free_mb"): (0, 1048576), ("recording", "retention_days"): (0, 3650)}
+              ("recording", "min_free_mb"): (0, 1048576), ("recording", "retention_days"): (0, 3650),
+              ("mobile", "idle_seconds"): (10, 60), ("mobile", "max_minutes"): (1, 1440),
+              ("mobile", "max_upload_mbps"): (1, 50), ("mobile", "height"): (240, 1080),
+              ("mobile", "fps"): (10, 30), ("mobile", "video_kbps"): (250, 6000),
+              ("mobile", "audio_kbps"): (48, 192)}
     for (section, key), (low, high) in bounds.items():
         if not low <= result[section][key] <= high:
             raise ValueError(f"{section}.{key} must be between {low} and {high}.")
@@ -92,6 +102,7 @@ def validate(values):
             ("viewer", "accent", {"pink", "green", "purple", "blue", "red", "orange"}),
             ("recording", "mode", {"off", "manual", "auto"}),
             ("recording", "tracks", {"source", "audio"}),
+            ("mobile", "network_mode", {"private", "allowlist", "public", "any"}),
             ("database", "engine", {"sqlite", "mysql"})):
         if result[section][key] not in choices:
             raise ValueError(f"Invalid choice: {section}.{key}")
@@ -113,6 +124,8 @@ def validate(values):
             raise ValueError("Use HTTPS for S3 credentials. HTTP is allowed only for a local test endpoint.")
     patterns = {("ingest", "application"): r"[A-Za-z0-9_-]{1,64}",
                 ("ingest", "stream_key"): r"[A-Za-z0-9_-]{24,128}",
+                ("mobile", "application"): r"[A-Za-z0-9_-]{1,64}",
+                ("mobile", "stream_key"): r"[A-Za-z0-9_-]{24,128}",
                 ("ingest", "advertised_host"): r"[A-Za-z0-9.-]{1,253}",
                 ("s3", "prefix"): r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*",
                 ("s3", "region"): r"[A-Za-z0-9_-]{1,64}",
@@ -120,6 +133,20 @@ def validate(values):
     for (section, key), pattern in patterns.items():
         if not re.fullmatch(pattern, result[section][key]):
             raise ValueError(f"Invalid {section}.{key}.")
+    from .mobile_access import networks
+    for key in ("allowed_networks", "trusted_proxies"):
+        networks(result["mobile"][key])
+    if any(network.prefixlen == 0 for network in networks(result["mobile"]["trusted_proxies"])):
+        raise ValueError("Trust only your actual proxy addresses, not every address.")
+    if result["mobile"]["application"] == result["ingest"]["application"]:
+        raise ValueError("Desktop and mobile RTMP inputs need different application names.")
+    if result["mobile"]["enabled"] and not result["mobile"]["password_hash"]:
+        raise ValueError("Set a separate mobile publishing password before enabling mobile input.")
+    public = urlsplit(result["server"]["public_url"])
+    if result["mobile"]["enabled"] and public.scheme != "https" and public.hostname not in {"localhost", "127.0.0.1"}:
+        raise ValueError("Mobile browser publishing needs an HTTPS public relay URL (localhost is allowed for testing).")
+    if result["mobile"]["network_mode"] == "allowlist" and not networks(result["mobile"]["allowed_networks"]):
+        raise ValueError("Add at least one allowed mobile IP / CIDR network.")
     if len(result["s3"]["prefix"]) > 256:
         raise ValueError("Keep the S3 broadcast prefix within 256 characters.")
     if result["s3"]["bucket"] and not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", result["s3"]["bucket"]):
@@ -154,8 +181,9 @@ class Config:
             if isinstance(retired, dict) and retired.get("enabled"):
                 # Removing a provider must not activate a different saved destination.
                 values.setdefault("s3", {})["enabled"] = False
-        if not values.get("ingest", {}).get("stream_key"):
-            values.setdefault("ingest", {})["stream_key"] = secrets.token_urlsafe(32)
+        for section in ("ingest", "mobile"):
+            if not values.get(section, {}).get("stream_key"):
+                values.setdefault(section, {})["stream_key"] = secrets.token_urlsafe(32)
         self.values = validate(values)
         if migrated:
             atomic_write(self.path, json.dumps(self.values, indent=2) + "\n")

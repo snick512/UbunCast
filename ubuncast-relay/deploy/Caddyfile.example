@@ -1,5 +1,8 @@
 # Relay administrator dashboard and optional local HLS origin.
 relay.example.com {
+    # Also forwards /broadcast/ and /api/mobile/socket WebSocket upgrades.
+    # Set mobile trusted_proxies to 127.0.0.1/32 in the dashboard. Caddy supplies
+    # the real client X-Forwarded-For; never trust forwarding headers from users.
     reverse_proxy 127.0.0.1:8788
 }
 

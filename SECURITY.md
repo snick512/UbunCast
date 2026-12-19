@@ -40,6 +40,47 @@ reveal or rotate the publishing key, and configure storage. Local media and
 native decoders execute with the application account's privileges. Public HLS
 delivery is intentionally readable without administrator authentication.
 
+## December 19 addendum: relay 0.5.0 mobile publishing
+
+The independent `/broadcast/` page publishes media with separate mobile
+credentials; it does not expose desktop-console or relay-administration
+capabilities. Mobile cookies, login throttling and CSRF tokens are isolated from
+administrator sessions. Browser media uses a same-origin WebSocket with a
+checked Origin and setup token; credentials never appear in URL parameters.
+Camera / microphone permission is enabled only for the broadcaster document.
+
+Mobile input defaults to disabled and, when enabled, private LAN / VPN source
+ranges. Explicit IP / CIDR restrictions also apply to native mobile RTMP.
+Forwarded client addresses are accepted only from configured proxy peers, with
+right-to-left trust-chain evaluation; missing, duplicate, malformed and
+untrusted forwarding data is refused. Native RTMP checks policy again at publish
+time. Operators using a raw TCP / TLS proxy must enforce original-client IP
+restrictions at that boundary because PROXY protocol is not implemented.
+
+Only one desktop and one mobile publisher can occupy input slots. Mobile takes
+priority at usable media, and standby desktop data is consumed without another
+encoder. Handover uses fresh HLS / recording sessions and resets timestamps.
+Media-idle / duration limits return to the desktop. Live mobile-policy saves
+revoke sessions and disconnect mobile without closing the desktop RTMP socket;
+the priority lock is enforced again at media selection to prevent an earlier
+pending mobile connection from bypassing it.
+
+The browser media bridge bounds message / queue sizes, upload rate, codec
+headers, decoder pixels / threads and input protocols. WebSocket handling checks
+masking, fragmentation, lengths, text and control frames without accepting
+compression extensions. Browser camera switches preserve mute, Stop releases
+capture, and a delayed permission result cannot start a cancelled broadcast.
+Tests exercise MP4 / WebM conversion, HLS and MP4 decoding, takeover / fallback,
+live revocation, network / proxy boundaries and the shipped phone JavaScript.
+Physical iPhone / Android camera permissions, TLS proxy behavior, background
+suspension and actual mobile networks remain deployment checks.
+
+Local validation discovered **104 relay tests: 102 passed, two actual TCP
+listener tests skipped**. The offline repository policy, shell syntax, native
+diagnostics and relay 0.5.0 wheel / bundled broadcaster asset verification also
+passed. No independent external vulnerability scan or physical-device claim is
+made by these checks.
+
 ## December 19 addendum: relay 0.4.0 recording
 
 MP4 recording adds administrator-only list, download, start, stop, retry and

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 — 2026-12-19
+
+- Added a separate mobile browser broadcaster in `relay/broadcaster/`, served at `/broadcast/`, with iPhone / Android-oriented capture, preview, camera switching, microphone mute, audio-only mode, quality presets and dark / light themes.
+- Bridge feature-detected MP4 / WebM browser media over a same-origin authenticated WebSocket into the relay's H.264 / AAC RTMP media pipeline. Keep uploads, decoder dimensions / threads and control frames bounded; no extra Python dependency or browser media port is required.
+- Added one desktop plus one mobile input slot. Mobile takes priority only when usable media arrives; keep consuming the desktop feed in standby, then resume at its live edge / next keyframe when mobile ends or times out. Handover starts a new HLS / recording session and uses existing viewer session recovery.
+- Added a separate mobile RTMP application / key, publisher-only password / sessions, CSRF and Origin checks, login throttling, LAN / VPN / public / IP-CIDR modes and explicit trusted-proxy address handling.
+- Added a Mobile input administrator tab with live scoped policy saves, mobile disconnection, key rotation and camera / upload limits. Policy changes revoke mobile sessions and restore an attached desktop without closing its RTMP connection.
+- Added real MP4 / WebM-to-HLS / recording checks, two-input priority / live-edge fallback, live policy changes, source-IP / forwarding tests, masked WebSocket framing and browser / dashboard behavior checks. Physical mobile-device testing remains a deployment check.
+
+Validation: **104 relay tests ran: 102 passed, two actual TCP listener checks skipped** in this restricted environment. Actual FFmpeg MP4 / WebM conversion, HLS and recording decoding, native RTMP stacking / fallback, live policy revocation and phone JavaScript behavior were exercised. The offline repository policy, shell syntax, native diagnostics and 0.5.0 wheel contents / broadcaster assets / license checks passed. Physical phones and public HTTPS proxy / mobile networks were not tested here.
+
 ## 0.4.0 — 2026-12-19
 
 - Added a Recordings dashboard with disabled, manual and automatic recording modes, source video / audio or audio-only capture, and controls that work during live broadcasts.

@@ -1,0 +1,159 @@
+from html.parser import HTMLParser
+import json
+import unittest
+
+from relay.http import ROOT
+from tests import test_delivery_dashboard as dashboard
+from tests.test_viewer_script import JSC
+
+
+FIXTURE = r"""
+const window=globalThis, listeners={}, nodes={};
+class Element {
+ constructor(){this.value='';this.textContent='';this.hidden=false;this.disabled=false;this.srcObject=null;this.muted=true;this.classes=new Set();this.paragraph={textContent:''};this.classList={toggle:(key,on)=>on?this.classes.add(key):this.classes.delete(key),contains:key=>this.classes.has(key)};}
+ setAttribute(key,value){this[key]=value;} querySelector(){return this.paragraph;} play(){return Promise.resolve();} focus(){}
+}
+for(const id of identifiers)nodes[id]=new Element();nodes.mode.value='video';nodes.quality.value='standard';
+const document={body:new Element(),hidden:false,visibilityState:'visible',getElementById:id=>{if(!nodes[id])throw new Error('Unknown node: '+id);return nodes[id];},addEventListener:(name,callback)=>listeners[name]=callback};
+window.addEventListener=(name,callback)=>listeners[name]=callback;window.isSecureContext=true;
+const storage=[],timers=[];let timerId=0;const localStorage={getItem:()=>null,setItem:(key,value)=>storage.push({key,value})};
+const setInterval=callback=>{timers.push(callback);return ++timerId;},clearInterval=()=>{},setTimeout=()=>++timerId,clearTimeout=()=>{};
+const location={protocol:'https:',host:'relay.example.com'};
+const captures=[],websockets=[],recorders=[],requests=[];
+let supportedTypes=['video/mp4','audio/mp4'],mobileReady=false,delayedCapture=null;
+function media(constraints){const audio={kind:'audio',enabled:true,stopped:false,stop(){this.stopped=true;}},video={kind:'video',enabled:true,stopped:false,stop(){this.stopped=true;}};
+ const result={audio,video,tracks:constraints.video===false?[audio]:[audio,video],getTracks(){return this.tracks;},getAudioTracks(){return[audio];},getVideoTracks(){return constraints.video===false?[]:[video];}};return result;}
+const navigator={mediaDevices:{getUserMedia:constraints=>{captures.push({constraints});if(delayedCapture)return delayedCapture;const result=media(constraints);captures.at(-1).media=result;return Promise.resolve(result);}}};
+class MediaRecorder {
+ static isTypeSupported(value){return supportedTypes.includes(value);}
+ constructor(stream,options){this.stream=stream;this.options=options;this.mimeType=options.mimeType;this.state='inactive';this.listeners={};recorders.push(this);}
+ addEventListener(name,callback){(this.listeners[name]??=[]).push(callback);}
+ start(timeslice){this.state='recording';this.timeslice=timeslice;}
+ data(size){this.ondataavailable?.({data:{size}});mobileReady=true;}
+ stop(){this.state='inactive';this.data(99);this.onstop?.();for(const callback of this.listeners.stop||[])callback();}
+}
+class WebSocket {
+ static OPEN=1;static CLOSED=3;
+ constructor(url,protocol){this.url=url;this.protocol=protocol;this.readyState=1;this.bufferedAmount=0;this.sent=[];this.listeners={};websockets.push(this);Promise.resolve().then(()=>this.onopen?.());}
+ addEventListener(name,callback){(this.listeners[name]??=[]).push(callback);}
+ send(value){this.sent.push(value);if(typeof value==='string'){const data=JSON.parse(value);if(data.event==='start')Promise.resolve().then(()=>this.onmessage?.({data:JSON.stringify({event:'ready'})}));if(data.event==='stop')this.close();}}
+ close(){if(this.readyState===3)return;this.readyState=3;mobileReady=false;Promise.resolve().then(()=>{this.onclose?.();for(const callback of this.listeners.close||[])callback();});}
+}
+window.MediaRecorder=MediaRecorder;window.WebSocket=WebSocket;
+const fetch=async(path,options={})=>{requests.push({path,options});const state={receiver_running:true,live:mobileReady,title:'Phone broadcast',inputs:{desktop:true,mobile:mobileReady,active:mobileReady?'mobile':'desktop'},limits:{height:720,fps:24,video_kbps:1400,audio_kbps:96,max_minutes:120}};
+ if(path==='/api/mobile/session')return{ok:true,json:async()=>({authenticated:false})};
+ if(path==='/api/mobile/login')return{ok:true,json:async()=>({csrf:'mobile-csrf',...state})};
+ return{ok:true,json:async()=>state};};
+"""
+
+
+class Page(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids, self.inputs, self.labels = set(), [], set()
+        self.feed((ROOT / "broadcaster" / "index.html").read_text())
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "id" in attrs:
+            assert attrs["id"] not in self.ids
+            self.ids.add(attrs["id"])
+        if tag in {"input", "select"}:
+            self.inputs.append(attrs["id"])
+        if tag == "label":
+            self.labels.add(attrs.get("for"))
+
+
+class MobilePageTests(unittest.TestCase):
+    def test_phone_page_has_visible_labels_inline_preview_and_scalable_viewport(self):
+        page = Page()
+        self.assertTrue(set(page.inputs) <= page.labels)
+        text = (ROOT / "broadcaster" / "index.html").read_text()
+        self.assertIn("playsinline", text)
+        self.assertIn("viewport-fit=cover", text)
+        self.assertNotIn("user-scalable=no", text)
+
+
+@unittest.skipUnless(JSC, "JavaScriptCore is optional for browser behavior tests")
+class MobileFrontendTests(unittest.TestCase):
+    evaluate = dashboard.DeliveryDashboardTests.evaluate
+
+    def context(self, before=""):
+        context = JSC.Context.new()
+        self.evaluate(context, "const identifiers=" + json.dumps(sorted(Page().ids)) + ";" + FIXTURE + before)
+        self.evaluate(context, (ROOT / "broadcaster" / "broadcast.js").read_text())
+        self.evaluate(context, "csrf='mobile-csrf';enter({receiver_running:true,inputs:{desktop:true,active:'desktop'}});")
+        return context
+
+    def test_safari_uses_mp4_without_requesting_camera_until_user_action(self):
+        context = self.context()
+        self.assertEqual(self.evaluate(context, "captures.length").to_int32(), 0)
+        self.evaluate(context, "goLive();")
+        self.assertEqual(self.evaluate(context, "recorders.length").to_int32(), 1)
+        self.assertEqual(self.evaluate(context, "recorders[0].mimeType").to_string(), "video/mp4")
+        self.assertEqual(self.evaluate(context, "websockets[0].url").to_string(), "wss://relay.example.com/api/mobile/socket")
+        self.evaluate(context, "recorders[0].data(1000);poll();")
+        self.assertIn("On air", self.evaluate(context, "nodes.status.textContent").to_string())
+        self.evaluate(context, "stopLive();")
+        sent = json.loads(self.evaluate(context, "JSON.stringify(websockets[0].sent)").to_string())
+        self.assertEqual(sent[-2], {"size": 99}, "The final MediaRecorder chunk must precede Stop.")
+        self.assertEqual(json.loads(sent[-1]), {"event": "stop"})
+        self.assertTrue(self.evaluate(context, "captures[0].media.getTracks().every(track=>track.stopped)").to_boolean())
+
+    def test_android_webm_audio_only_and_mute_controls(self):
+        context = self.context("supportedTypes=['audio/webm;codecs=opus','video/webm;codecs=vp8,opus'];")
+        self.evaluate(context, "nodes.mode.value='audio';goLive();")
+        self.assertTrue(self.evaluate(context, "captures[0].constraints.video===false").to_boolean())
+        self.assertEqual(self.evaluate(context, "recorders[0].mimeType").to_string(), "audio/webm;codecs=opus")
+        self.evaluate(context, "nodes.mute.onclick();")
+        self.assertFalse(self.evaluate(context, "captures[0].media.audio.enabled").to_boolean())
+        self.evaluate(context, "stopLive();")
+
+    def test_camera_switch_reconnects_and_stops_old_capture(self):
+        context = self.context()
+        self.evaluate(context, "goLive();")
+        self.evaluate(context, "nodes.flip.onclick();")
+        self.assertEqual(self.evaluate(context, "websockets.length").to_int32(), 2)
+        self.assertTrue(self.evaluate(context, "captures[0].media.getTracks().every(track=>track.stopped)").to_boolean())
+        self.assertEqual(self.evaluate(context, "captures[1].constraints.video.facingMode.ideal").to_string(), "user")
+        self.evaluate(context, "stopLive();")
+
+    def test_camera_switch_preserves_microphone_mute(self):
+        context = self.context()
+        self.evaluate(context, "goLive();")
+        self.evaluate(context, "nodes.mute.onclick();nodes.flip.onclick();")
+        self.assertFalse(self.evaluate(context, "captures[1].media.audio.enabled").to_boolean())
+        self.assertTrue(self.evaluate(context, "muted").to_boolean())
+        self.evaluate(context, "stopLive();")
+
+    def test_upload_backlog_and_insecure_context_stop_cleanly(self):
+        context = self.context()
+        self.evaluate(context, "goLive();")
+        self.evaluate(context, "websockets[0].bufferedAmount=5*1024*1024;recorders[0].data(1000);")
+        self.assertTrue(self.evaluate(context, "session===null").to_boolean())
+        self.assertIn("upload fell behind", self.evaluate(context, "nodes.error.textContent").to_string())
+        insecure = self.context("window.isSecureContext=false;")
+        self.evaluate(insecure, "goLive();")
+        self.assertEqual(self.evaluate(insecure, "captures.length").to_int32(), 0)
+        self.assertIn("HTTPS", self.evaluate(insecure, "nodes.error.textContent").to_string())
+
+    def test_stop_during_camera_permission_cannot_start_a_late_broadcast(self):
+        context = self.context("let releaseCamera;delayedCapture=new Promise(resolve=>releaseCamera=resolve);")
+        self.evaluate(context, "goLive();stopLive();releaseCamera(media({video:true}));")
+        self.assertEqual(self.evaluate(context, "websockets.length").to_int32(), 0)
+        self.assertTrue(self.evaluate(context, "nodes['go-live'].disabled===false").to_boolean())
+
+    def test_password_is_not_saved_in_browser_storage(self):
+        context = self.context()
+        self.evaluate(context, "nodes.password.value='a-private-mobile-password';nodes['login-form'].onsubmit({preventDefault(){}});")
+        self.assertEqual(self.evaluate(context, "nodes.password.value").to_string(), "")
+        self.assertNotIn("a-private-mobile-password", self.evaluate(context, "JSON.stringify(storage)").to_string())
+
+    def test_quality_presets_honor_the_relay_limits(self):
+        context = self.context()
+        self.evaluate(context, "limits={height:1080,fps:30,video_kbps:3000,audio_kbps:192};nodes.quality.value='maximum';")
+        self.assertEqual(json.loads(self.evaluate(context, "JSON.stringify(profile())").to_string()),
+                         {"height": 1080, "fps": 30, "video": 3000000, "audio": 192000})
+        self.evaluate(context, "nodes.quality.value='saver';")
+        self.assertEqual(json.loads(self.evaluate(context, "JSON.stringify(profile())").to_string()),
+                         {"height": 480, "fps": 15, "video": 700000, "audio": 64000})

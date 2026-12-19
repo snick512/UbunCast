@@ -21,6 +21,7 @@ from .delivery import bucket_settings, viewer_cors
 from .s3 import S3
 from .security import Sessions, hash_password, verify_password
 from .http_security import RequestError, read_json
+from . import mobile_http
 
 
 ROOT = Path(__file__).parent
@@ -51,6 +52,7 @@ class WebServer(ThreadingHTTPServer):
 
     def __init__(self, address, relay):
         self.relay, self.sessions = relay, Sessions()
+        self.mobile_sessions = Sessions()
         self.slots = threading.BoundedSemaphore(48)
         self.visits, self.visit_lock = {}, threading.RLock()
         super().__init__(address, Handler)
@@ -132,9 +134,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        broadcaster = urlsplit(self.path).path.startswith("/broadcast/")
+        self.send_header("Permissions-Policy", "camera=(self), microphone=(self), screen-wake-lock=(self), geolocation=()" if broadcaster else "camera=(), microphone=(), geolocation=()")
         if content_type.startswith("text/html"):
-            if urlsplit(self.path).path.startswith("/watch/"):
+            if broadcaster:
+                public = urlsplit(self.relay.config.values["server"]["public_url"])
+                websocket_origin = ("wss://" if public.scheme == "https" else "ws://") + public.netloc
+                policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' " + websocket_origin + "; media-src 'self' blob:; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+                self.send_header("X-Frame-Options", "DENY")
+            elif urlsplit(self.path).path.startswith("/watch/"):
                 policy = "default-src 'self'; script-src 'self' https://vjs.zencdn.net; style-src 'self' 'unsafe-inline' https://vjs.zencdn.net; img-src 'self' data:; font-src 'self' data: https://vjs.zencdn.net; connect-src 'self' https: http:; media-src 'self' https: http: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
                 self.send_header("X-Frame-Options", "SAMEORIGIN")
             else:
@@ -235,6 +243,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.file(ROOT / "web" / "index.html")
             if path == "/health":
                 return self.reply(200, {"ok": True})
+            if path == "/broadcast":
+                return self.reply(302, b"", extra={"Location": "/broadcast/"})
+            if path in {"/broadcast/", "/broadcast/index.html", "/broadcast/broadcast.css", "/broadcast/broadcast.js"}:
+                return self.file(ROOT / "broadcaster" / ("index.html" if path.endswith("/") else path.rsplit("/", 1)[1]))
+            if path.startswith("/api/mobile/"):
+                return mobile_http.get(self, path)
             if path in {"/assets/dashboard.css", "/assets/dashboard.js"}:
                 return self.file(ROOT / "web" / path.rsplit("/", 1)[1])
             if path in {"/watch", "/watch/"}:
@@ -295,6 +309,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         try:
             data = self.body()
+            if path.startswith("/api/mobile/"):
+                return mobile_http.post(self, path, data)
             if path == "/api/login":
                 if not self.origin_ok():
                     raise PermissionError("Sign in from the dashboard origin.")
@@ -320,7 +336,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.server.sessions.items.pop(self.token(), None)
                 return self.reply(200, {"ok": True}, extra={"Set-Cookie": "relay_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"})
             if path == "/api/settings":
-                self.relay.update(self.relay.config.patched(data.get("settings", {})))
+                changes = data.get("settings", {})
+                if data.get("mobile_password"):
+                    changes.setdefault("mobile", {})["password_hash"] = hash_password(data["mobile_password"])
+                self.relay.update(self.relay.config.patched(changes))
+                self.server.mobile_sessions.revoke()
             elif path == "/api/receiver/start":
                 self.relay.start_receiver()
             elif path == "/api/receiver/stop":
@@ -328,6 +348,30 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/stream/disconnect":
                 self.relay.stop_receiver()
                 self.relay.start_receiver()
+            elif path == "/api/mobile-admin/settings":
+                changes = data.get("settings", {})
+                if not isinstance(changes, dict):
+                    raise ValueError("Use a mobile settings object.")
+                if data.get("password"):
+                    changes["password_hash"] = hash_password(data["password"])
+                with self.relay.sync_lock:
+                    candidate = self.relay.config.patched({"mobile": changes})
+                    self.relay.config.save(candidate)
+                    self.server.mobile_sessions.revoke()
+                    self.relay.drop_input("mobile")
+                self.relay.event("Mobile publishing settings saved; existing mobile sessions revoked.")
+            elif path == "/api/mobile-admin/disconnect":
+                self.relay.drop_input("mobile")
+            elif path in {"/api/mobile-admin/reveal", "/api/mobile-admin/rotate"}:
+                if path.endswith("rotate"):
+                    settings = self.relay.config.snapshot()
+                    settings["mobile"]["stream_key"] = secrets.token_urlsafe(32)
+                    self.relay.config.save(settings)
+                    self.relay.drop_input("mobile")
+                else:
+                    ingest = self.relay.config.values["ingest"]
+                    mobile = self.relay.config.values["mobile"]
+                    return self.reply(200, {"server": f"rtmp://{ingest['advertised_host']}:{ingest['port']}/{mobile['application']}", "stream_key": mobile["stream_key"]})
             elif path == "/api/recording/start":
                 self.relay.recordings.start()
             elif path == "/api/recording/stop":

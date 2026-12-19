@@ -1,5 +1,14 @@
 # Changelog
 
+## Relay 0.5.0 — 2026-12-19
+
+- Added the independent mobile browser broadcaster at `/broadcast/` in its own `ubuncast-relay/relay/broadcaster/` directory, with camera / microphone preview, iPhone MP4 / Android WebM capture, front / rear camera switching, mute, audio-only mode and mobile-data quality presets.
+- Added desktop + mobile stacking: mobile has priority when ready, desktop remains connected in standby and resumes at the live edge after mobile stops / times out. HLS and MP4 recording use a new session at each handover.
+- Added separate mobile publishing credentials / RTMP keys, LAN / VPN / public / IP-CIDR restrictions, trusted-proxy checks and administrator controls that can revoke mobile access during a desktop broadcast.
+- Kept browser publishing separate from the desktop mobile console. See the [mobile setup guide](ubuncast-relay/relay/broadcaster/README.md) and [relay changelog](ubuncast-relay/CHANGELOG.md).
+
+Validation: **102 relay tests passed, two socket-dependent checks skipped**; native media conversion / playback / recording, phone JavaScript, priority / fallback and network / authentication boundaries were checked. Repository policy, native diagnostics and relay wheel verification passed. Physical phone / production proxy testing remains a deployment check.
+
 ## Relay 0.4.0 — 2026-12-19
 
 - Updated the independent relay to 0.4.0 with manual / automatic MP4 recording, configurable temporary parts, automatic assembly into a complete download, private recording history / download controls, storage limits and restart recovery. See `ubuncast-relay/CHANGELOG.md`.

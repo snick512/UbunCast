@@ -42,6 +42,7 @@ class HTTPTests(unittest.TestCase):
         self.config.save(settings)
         self.relay = Relay(self.config)
         self.server = SimpleNamespace(relay=self.relay, sessions=Sessions(), server_address=("127.0.0.1", 8788),
+                                      mobile_sessions=Sessions(),
                                       visits={}, visit_lock=threading.RLock())
         self.cookie = self.csrf = ""
 

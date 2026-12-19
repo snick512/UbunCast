@@ -1,0 +1,157 @@
+"""Publisher-only HTTP capability, isolated from administrator sessions / APIs."""
+
+from http.cookies import SimpleCookie
+import json
+import secrets
+import socket
+from urllib.parse import urlsplit
+
+from .mobile import Bridge
+from .mobile_access import client_address
+from .websocket import WebSocket, WebSocketError, handshake, PROTOCOL
+
+
+def request_address(handler):
+    return client_address(handler.relay.config.values["mobile"], handler.client_address[0], handler.headers,
+                          public_url=handler.relay.config.values["server"]["public_url"])
+
+
+def token(handler):
+    cookie = SimpleCookie()
+    try:
+        cookie.load(handler.headers.get("Cookie", ""))
+        return cookie["relay_mobile"].value if "relay_mobile" in cookie else ""
+    except Exception:
+        return ""
+
+
+def auth(handler, mutation=False):
+    request_address(handler)
+    value = handler.server.mobile_sessions.get(token(handler))
+    if not value:
+        raise PermissionError("Sign in with the mobile publishing password.")
+    provided = handler.headers.get("X-CSRF-Token", "")
+    if mutation and (not handler.origin_ok() or len(handler.headers.get_all("X-CSRF-Token", [])) != 1 or
+                     not provided.isascii() or not secrets.compare_digest(provided, value)):
+        raise PermissionError("A valid mobile session, origin and security token are required.")
+    return value
+
+
+def state(handler):
+    settings = handler.relay.config.values["mobile"]
+    return {"inputs": handler.relay.input_state(), "receiver_running": handler.relay.receiver is not None,
+            "live": handler.relay.public_status()["live"], "title": handler.relay.config.values["viewer"]["title"],
+            "limits": {key: settings[key] for key in ("height", "fps", "video_kbps", "audio_kbps", "max_minutes")}}
+
+
+def get(handler, path):
+    if path == "/api/mobile/session":
+        request_address(handler)
+        csrf = handler.server.mobile_sessions.get(token(handler))
+        return handler.reply(200, {"authenticated": bool(csrf), "csrf": csrf, **(state(handler) if csrf else {})})
+    if path == "/api/mobile/socket":
+        if handler.command != "GET" or urlsplit(handler.path).query:
+            raise ValueError("Use the mobile WebSocket endpoint without query parameters.")
+        return upgrade(handler)
+    auth(handler)
+    if path == "/api/mobile/state":
+        return handler.reply(200, state(handler))
+    return handler.reply(404, {"error": "Unknown mobile endpoint."})
+
+
+def post(handler, path, data):
+    if path == "/api/mobile/login":
+        if not handler.origin_ok():
+            raise PermissionError("Sign in from this relay's mobile broadcasting page.")
+        settings = handler.relay.config.values["mobile"]
+        address = request_address(handler)
+        try:
+            session, csrf = handler.server.mobile_sessions.login(data.get("password"), settings["password_hash"], address)
+        except PermissionError as exc:
+            raise PermissionError(str(exc).replace("administrator", "mobile publishing")) from None
+        secure = "; Secure" if handler.relay.config.values["server"]["public_url"].startswith("https:") else ""
+        return handler.reply(200, {"csrf": csrf, **state(handler)}, extra={"Set-Cookie":
+            f"relay_mobile={session}; HttpOnly; SameSite=Strict; Path=/api/mobile; Max-Age=28800{secure}"})
+    auth(handler, mutation=True)
+    if path == "/api/mobile/logout":
+        handler.relay.drop_input("mobile")
+        with handler.server.mobile_sessions.lock:
+            handler.server.mobile_sessions.items.pop(token(handler), None)
+        return handler.reply(200, {"ok": True}, extra={"Set-Cookie":
+            "relay_mobile=; HttpOnly; SameSite=Strict; Path=/api/mobile; Max-Age=0"})
+    return handler.reply(404, {"error": "Unknown mobile action."})
+
+
+def control(value):
+    if not isinstance(value, str):
+        raise ValueError("Send the mobile setup message before media.")
+    try:
+        result = json.loads(value)
+    except (ValueError, RecursionError):
+        raise ValueError("Invalid mobile control message.") from None
+    if not isinstance(result, dict):
+        raise ValueError("Use a mobile control object.")
+    return result
+
+
+def upgrade(handler):
+    csrf = auth(handler)
+    if not handler.origin_ok():
+        raise PermissionError("The mobile WebSocket must originate from this relay.")
+    accept = handshake(handler.headers)
+    handler.protocol_version = "HTTP/1.1"
+    handler.send_response(101)
+    for key, value in {"Upgrade": "websocket", "Connection": "Upgrade", "Sec-WebSocket-Accept": accept,
+                       "Sec-WebSocket-Protocol": PROTOCOL, "Cache-Control": "no-store"}.items():
+        handler.send_header(key, value)
+    handler.end_headers()
+    handler.close_connection = True
+    ws, bridge = WebSocket(handler.rfile, handler.wfile), None
+    def disconnect():
+        try:
+            handler.connection.shutdown(socket.SHUT_RDWR)
+        except (AttributeError, OSError):
+            pass
+    try:
+        data = control(ws.receive())
+        provided = data.get("csrf")
+        if (data.get("event") != "start" or not isinstance(provided, str) or not provided.isascii()
+                or not secrets.compare_digest(provided, csrf)):
+            raise PermissionError("The mobile setup security token is invalid.")
+        bridge = Bridge(handler.relay, data.get("mime"), data.get("audio_only"), disconnect)
+        handler.connection.settimeout(handler.relay.config.values["mobile"]["idle_seconds"])
+        ws.json({"event": "ready"})
+        while True:
+            value = ws.receive()
+            if value is None:
+                break
+            if not handler.server.mobile_sessions.get(token(handler)):
+                raise PermissionError("The mobile publishing session expired. Sign in again.")
+            if isinstance(value, bytes):
+                if value:
+                    bridge.offer(value)
+            else:
+                message = control(value).get("event")
+                if message == "stop":
+                    error = bridge.close()
+                    bridge = None
+                    if error:
+                        raise RuntimeError(error)
+                    ws.json({"event": "stopped"})
+                    break
+                if message != "ping":
+                    raise ValueError("Unknown mobile control message.")
+                ws.json({"event": "pong"})
+    except EOFError:
+        pass
+    except (ValueError, RuntimeError, PermissionError, OSError) as exc:
+        try:
+            ws.json({"error": handler.relay.config.redact(exc)})
+            ws.close(exc.code if isinstance(exc, WebSocketError) else 1008)
+        except OSError:
+            pass
+        handler.relay.event("Mobile browser stopped: " + handler.relay.config.redact(exc), "warning")
+    finally:
+        if bridge:
+            bridge.close()
+        ws.close()

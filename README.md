@@ -164,6 +164,8 @@ Enable the password-protected **mobile web console** to control destinations, sc
 
 The optional relay is an independent server that receives your RTMP feed and publishes browser-playable audio or video. Run it on a reachable Linux machine, serve live media locally or through S3-compatible storage, and export the **Video.js public viewer** to your website.
 
+The relay also provides a separate **[mobile browser broadcaster](ubuncast-relay/relay/broadcaster/README.md)** at `/broadcast/`. An iPhone or Android browser can publish camera / microphone media with mobile priority over a connected desktop, automatic return to desktop, and administrator-controlled LAN / VPN / source-IP restrictions.
+
 | Component | Role |
 | --- | --- |
 | **UbunCast desktop** | Produce, mix, stream, record, and save replays |

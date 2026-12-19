@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08090f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>UbunCast Mobile · Broadcast</title>
+  <link rel="stylesheet" href="/broadcast/broadcast.css">
+  <script src="/broadcast/broadcast.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to broadcaster</a>
+<header><a class="brand" href="/broadcast/"><span aria-hidden="true">◉</span> UbunCast <small>MOBILE</small></a><button id="theme" type="button" aria-label="Switch to light mode">Light</button></header>
+<main id="main">
+  <section id="login" class="card welcome">
+    <p class="eyebrow">YOUR PHONE. YOUR LIVE SIGNAL.</p>
+    <h1>Take your show<br>with you.</h1>
+    <p class="muted">Broadcast your camera and microphone straight to your UbunCast Relay.</p>
+    <form id="login-form">
+      <label for="password">Mobile publishing password</label>
+      <input id="password" type="password" autocomplete="current-password" required maxlength="256">
+      <button class="primary" type="submit">Open broadcaster <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="help">Use the separate publishing password set in your relay's <strong>Mobile input</strong> settings. This page broadcasts media; it does not control your desktop studio.</p>
+  </section>
+  <section id="studio" hidden>
+    <div class="heading"><div><p class="eyebrow">MOBILE BROADCASTER</p><h1 id="show-title">Your view. On air.</h1></div><button id="logout" type="button">Sign out</button></div>
+    <div class="status-row"><span id="status" class="badge" role="status" aria-live="polite">Ready to preview</span><span id="desktop-state" class="muted">Desktop not connected</span></div>
+    <div class="preview-wrap">
+      <video id="preview" autoplay playsinline muted aria-label="Local camera preview; audio is muted to prevent feedback"></video>
+      <div id="preview-empty"><span aria-hidden="true">◉</span><p>Your preview appears here.</p><small>Your camera stays off until you choose preview or go live.</small></div>
+      <div class="preview-footer"><span id="camera-label">Rear camera</span><span id="elapsed" aria-label="Broadcast connection duration">00:00</span></div>
+    </div>
+    <p id="on-air-detail" class="help">Preview only. Your phone is not broadcasting.</p>
+    <div class="card controls">
+      <div class="form-grid">
+        <div><label for="mode">Broadcast</label><select id="mode"><option value="video">Camera &amp; microphone</option><option value="audio">Microphone only</option></select></div>
+        <div><label for="quality">Mobile data / quality</label><select id="quality"><option value="saver">Data saver</option><option value="standard" selected>Standard</option><option value="maximum">Highest allowed by relay</option></select></div>
+      </div>
+      <div class="tools"><button id="preview-toggle" type="button">Preview camera</button><button id="flip" type="button">Use front camera</button><button id="mute" type="button" aria-pressed="false" disabled>Mute microphone</button></div>
+      <div class="meter-row"><span>Microphone</span><meter id="meter" min="0" max="1" value="0" aria-label="Microphone input level"></meter><span id="upload" aria-live="off">0 kbps sent</span></div>
+    </div>
+    <div class="broadcast-actions"><button id="go-live" class="primary" type="button">Go live</button><button id="stop" class="stop" type="button" disabled>Stop broadcast</button></div>
+    <div class="card guidance"><h2>Stay connected.</h2><p>Keep this page visible and your phone unlocked. Safari on iPhone and Chrome on Android can use your camera and microphone over HTTPS.</p><p>Your phone takes priority when its media is ready. A connected desktop stays in standby and resumes when you stop or the mobile connection times out. Switching cameras briefly reconnects your phone.</p><p id="limit-hint" class="help"></p></div>
+  </section>
+  <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+  <p id="error" class="error" role="alert" hidden></p>
+</main>
+<footer>UbunCast Mobile · your independent broadcaster</footer>
+</body>
+</html>

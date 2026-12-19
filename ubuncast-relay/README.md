@@ -2,7 +2,11 @@
 
 An independent Python server that receives your studio's RTMP feed, records MP4 broadcasts, transcodes into web-ready HLS, and optionally pushes that live output to S3 compatible storage. A separate **Video.js** viewer can live on any static website and play directly from the selected bucket.
 
-**0.4.0 · MIT · © 2026 Tyeme Clifford**
+**0.5.0 · MIT · © 2026 Tyeme Clifford**
+
+**[Mobile browser broadcaster](relay/broadcaster/README.md)** ·
+**[MP4 recording](#record-incoming-streams-as-mp4)** ·
+**[Install](#install-and-start)**
 
 For the security review, fixed findings, deployment requirements, and audit commands,
 see the repository's [security policy and audit](../SECURITY.md). When copying this
@@ -49,9 +53,31 @@ The chosen directory must already be writable by your service account. `--no-ven
 
 The desktop should show **Connecting…** while the remote connection opens. Its **Connection timeout** is configurable for each destination in **Studio settings → RTMP**, with a 15-second default. A failed destination displays the connection or publishing error directly in **Broadcast destinations**. If an older desktop immediately reports **Encoder cannot keep up**, update and restart it; earlier versions could fill their raw-video queue before a remote handshake finished. If the updated desktop times out, check the receiver's listening port, firewall and any router port forwarding. Use the RTMP address shown by the dashboard; the HTTPS dashboard / viewer address is a separate service.
 
-The Python receiver validates the application and stream key **before** starting FFmpeg. It accepts one publisher and refuses a second one. It remains available for the next stream after disconnects. The supported ingest is classic unencrypted RTMP with AVC / H.264 video and AAC audio, as sent by UbunCast / FFmpeg / OBS. It implements the simple handshake, AMF0 commands, chunk sizes and headers, extended timestamps, ACKs and ping responses. RTMP playback, encrypted RTMP, enhanced RTMP and aggregate messages are not implemented. Use a private network / VPN or a TLS TCP proxy if the RTMP connection needs transport encryption.
+The Python receiver validates the application and stream key **before** starting FFmpeg. It accepts one desktop publisher plus one enabled mobile publisher, refusing a second publisher in the same input slot. It remains available for the next stream after disconnects. The supported ingest is classic unencrypted RTMP with AVC / H.264 video and AAC audio, as sent by UbunCast / FFmpeg / OBS. It implements the simple handshake, AMF0 commands, chunk sizes and headers, extended timestamps, ACKs and ping responses. RTMP playback, encrypted RTMP, enhanced RTMP and aggregate messages are not implemented. Use a private network / VPN or a TLS TCP proxy if the RTMP connection needs transport encryption.
 
 For a running feed, the desktop's **Stream buffer** absorbs short encoder or upload stalls, with a 3-second default. Audio is preserved while video can briefly repeat pictures to catch up without changing its clock. Watch the **Buffered** indicator in Broadcast destinations. Increase the buffer for occasional interruptions; reduce bitrate, resolution or FPS if it keeps filling. A persistent overload stops only that destination and reports which buffer filled.
+
+## Broadcast from an iPhone or Android browser
+
+The separate **UbunCast Mobile** page lives at **`/broadcast/`**, with its own
+[source directory and setup guide](relay/broadcaster/README.md). It has camera /
+microphone preview, audio-only mode, front / rear switching, mute, mobile-data
+quality presets, status and dark / light themes. It is independent of the
+desktop mobile console.
+
+Enable **Mobile input** in the relay dashboard, set a separate publishing
+password, configure LAN / VPN / source-IP restrictions and trusted reverse
+proxies, then save. Open the relay's HTTPS `/broadcast/` address on the phone.
+Mobile publishing is **disabled by default** and defaults to LAN / VPN sources
+when enabled. Public / allowlisted access is an explicit administrator choice.
+
+A desktop and a mobile publisher can stay connected together. Mobile media takes
+priority when ready; the desktop stays in standby and automatically resumes at
+its live position when mobile stops or times out. Native mobile RTMP apps use
+the separate mobile application and key, with the same network / priority rules.
+HLS preparation delay applies during handovers, which create separate recording
+sessions. See the mobile guide for resource limits, proxy setup and phone
+foreground / lock-screen behavior.
 
 ## Record incoming streams as MP4
 

@@ -16,6 +16,7 @@ from .config import atomic_write
 from .delivery import active_provider, bucket_settings
 from .rtmp import Receiver
 from .recording import Recordings
+from .inputs import Input, FLV_HEADER, tag
 from .s3 import Publisher, S3Error, master_playlist, references
 from .store import Store
 
@@ -115,6 +116,8 @@ class Relay:
         self.media.mkdir(mode=0o700, exist_ok=True)
         self.store = Store(config.directory, config.values["database"])
         self.lock, self.sync_lock = threading.RLock(), threading.RLock()
+        self.route_lock = threading.RLock()
+        self.inputs, self.active_input = {}, None
         self.receiver, self.receiver_thread = None, None
         self.job, self.latest = None, None
         self.publisher = None
@@ -166,26 +169,95 @@ class Relay:
             receiver.close_clients()
             receiver.server_close()
             thread.join(3)
-        with self.lock:
-            job = self.job
-        if job:
-            self.end(job)
+        with self.route_lock:
+            sources = list(self.inputs.values())
+            for source in sources:
+                self.end(source)
+                if source.disconnect:
+                    source.disconnect()
         self.changed_at = int(time.time())
 
-    def begin(self):
+    def begin(self, role="desktop", disconnect=None):
+        with self.route_lock:
+            with self.lock:
+                if role not in {"desktop", "mobile"} or not self.receiver or role in self.inputs:
+                    raise RuntimeError("The receiver is unavailable or another broadcaster already occupies this input.")
+                if role == "mobile" and (not self.config.values["mobile"]["enabled"] or
+                        "desktop" in self.inputs and not self.config.values["mobile"]["priority"]):
+                    raise RuntimeError("Mobile takeover is disabled for the current desktop broadcast.")
+                source = Input(self, role, disconnect)
+                self.inputs[role] = source
+            if role == "desktop" and not self.active_input:
+                try:
+                    self.activate_input(source)
+                except Exception:
+                    with self.lock:
+                        self.inputs.pop(role, None)
+                        source.ended = True
+                    raise
+        self.event(role.title() + " publisher authenticated. Waiting for media.")
+        return source
+
+    def activate_input(self, source):
+        """Called with route_lock held; a new HLS session avoids codec/timestamp mixing."""
+        if self.active_input is source:
+            return
+        job = Job(self.config.snapshot(), self.media, self.recordings)
+        try:
+            if self.job:
+                self.finish_job(self.job)
+        except Exception:
+            job.stop()
+            raise
+        source.origin = None
         with self.lock:
-            if not self.receiver or self.job:
-                raise RuntimeError("The receiver is unavailable or another broadcaster is connected.")
-            job = Job(self.config.snapshot(), self.media, self.recordings)
+            self.active_input = source
             self.job = self.latest = job
             self.error = ""
             self.changed_at = int(time.time())
             self.store.query("INSERT INTO broadcasts VALUES (?, ?, NULL, 0)", (job.id, job.started))
             self.recordings.connect(job.id)
-        self.event("Broadcaster authenticated. Waiting for the first complete segment.")
-        return job
+        job.write(FLV_HEADER)
+        for kind, body in sorted(source.headers.items()):
+            job.write(tag(kind, 0, body))
+        self.event(source.role.title() + " input selected for the public broadcast.")
 
-    def end(self, job):
+    def end(self, source):
+        with self.route_lock:
+            if isinstance(source, Job):
+                source = self.active_input
+            if source is None or source.ended:
+                return
+            with self.lock:
+                source.ended = True
+                if self.inputs.get(source.role) is source:
+                    self.inputs.pop(source.role)
+            if self.active_input is source:
+                if self.job:
+                    self.finish_job(self.job)
+                with self.lock:
+                    self.active_input = None
+                if self.receiver and "desktop" in self.inputs:
+                    self.activate_input(self.inputs["desktop"])
+
+    def drop_input(self, role):
+        with self.lock:
+            source = self.inputs.get(role)
+            job = self.job if self.active_input is source and source is not None else None
+        if source:
+            if job:
+                job.stopped.set()  # Wake a blocked writer before waiting for the routing lock.
+            self.end(source)
+            if source.disconnect:
+                source.disconnect()
+
+    def input_state(self):
+        with self.lock:
+            return {"desktop": "desktop" in self.inputs, "mobile": "mobile" in self.inputs,
+                    "active": self.active_input.role if self.active_input else "",
+                    "mobile_pending": "mobile" in self.inputs and self.active_input is not self.inputs["mobile"]}
+
+    def finish_job(self, job):
         job.stop()
         with self.lock:
             if self.job is not job:
@@ -196,7 +268,7 @@ class Relay:
             self.store.query("UPDATE broadcasts SET ended=?, segments=? WHERE id=?", (time.time(), segments, job.id))
             if job.process.returncode:
                 self.error = self.config.redact(job.error or "The encoder exited before completing the broadcast.")
-        self.event(self.error or "Broadcaster disconnected. The receiver is ready for the next connection.",
+        self.event(self.error or "Broadcast segment completed. The receiver remains available.",
                    "error" if self.error else "info")
 
     def public_status(self):
@@ -211,7 +283,7 @@ class Relay:
                     pass
             return {"live": live, "updated_at": int(time.time()) // 5 * 5 if live else self.changed_at,
                     "session": job.id if live else "", "title": self.config.values["viewer"]["title"],
-                    "state": "live" if live else "receiving" if job else "listening" if receiver else "offline"}
+                    "state": "live" if live else "receiving" if job or self.inputs else "listening" if receiver else "offline"}
 
     def write_status(self, status):
         text = json.dumps(status, separators=(",", ":"))
@@ -241,13 +313,14 @@ class Relay:
                            "last_delivery": self.last_good_delivery, "uptime": int(time.time() - self.job.started) if self.job else 0,
                            "stats": self.store.stats(), "events": self.store.events(search),
                            "recording": self.recordings.state(),
+                           "inputs": self.input_state(),
                            "viewer": self.viewer_config(absolute=True)})
         return result
 
     def update(self, candidate):
         with self.sync_lock:
             with self.lock:
-                if self.job:
+                if self.inputs:
                     raise ValueError("Disconnect the broadcaster before changing relay settings.")
                 old, was_running = self.config.snapshot(), self.receiver is not None
                 if candidate["server"]["host"] != old["server"]["host"] or candidate["server"]["port"] != old["server"]["port"]:
@@ -300,6 +373,12 @@ class Relay:
     def maintain_once(self):
         with self.sync_lock:
             settings = self.config.snapshot()
+            with self.lock:
+                mobile = self.inputs.get("mobile")
+            if mobile and (time.monotonic() - mobile.last_media > settings["mobile"]["idle_seconds"] or
+                    time.monotonic() - mobile.started > settings["mobile"]["max_minutes"] * 60):
+                self.drop_input("mobile")
+                self.event("Mobile publisher timed out; returning to the desktop input.", "warning")
             status = self.public_status()
             self.write_status(status)
             with self.lock:

@@ -81,6 +81,6 @@ class DeliveryDashboardTests(unittest.TestCase):
         self.assertTrue(settings["s3"]["enabled"])
         self.assertEqual(settings["s3"]["access_key"], "new-s3-id")
         self.assertEqual(settings["s3"]["secret_key"], "new-s3-secret")
-        self.assertEqual(set(settings), {"server", "ingest", "transcode", "recording", "s3", "viewer", "database"})
+        self.assertEqual(set(settings), {"server", "ingest", "transcode", "recording", "mobile", "s3", "viewer", "database"})
         self.evaluate(context, "nodes['delivery-provider'].value='local';globalThis.localChanges=collectSettings();")
         self.assertEqual(json.loads(self.evaluate(context, "JSON.stringify(localChanges.s3)").to_string()), {"enabled": False})

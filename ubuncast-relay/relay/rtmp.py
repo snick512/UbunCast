@@ -14,6 +14,8 @@ import struct
 import threading
 import time
 
+from .mobile_access import check_address
+
 
 MAX_MESSAGE = 8 * 1024 * 1024
 
@@ -101,8 +103,9 @@ class Chunk:
 
 
 class Connection:
-    def __init__(self, sock, relay):
+    def __init__(self, sock, relay, address="127.0.0.1"):
         self.socket, self.relay = sock, relay
+        self.address, self.role = address, "desktop"
         self.chunk_size, self.out_chunk_size = 128, 128
         self.channels = {}
         self.received, self.acknowledged, self.window = 0, 0, 2500000
@@ -201,7 +204,7 @@ class Connection:
                 return previous.kind, previous.stream, previous.timestamp, body
 
     def authenticate(self, name):
-        expected = self.relay.config.snapshot()["ingest"]["stream_key"]
+        expected = self.relay.config.snapshot()["mobile" if self.role == "mobile" else "ingest"]["stream_key"]
         return isinstance(name, str) and hmac.compare_digest(name.encode(), expected.encode())
 
     def invoke(self, body):
@@ -213,8 +216,12 @@ class Connection:
         command, transaction = values[:2]
         if command == "connect":
             properties = values[2] if len(values) > 2 and isinstance(values[2], dict) else {}
-            expected = self.relay.config.snapshot()["ingest"]["application"]
-            if self.connected or properties.get("app") != expected:
+            settings = self.relay.config.snapshot()
+            application = properties.get("app")
+            if application == settings["mobile"]["application"]:
+                check_address(settings["mobile"], self.address)
+                self.role = "mobile"
+            if self.connected or application not in {settings["ingest"]["application"], settings["mobile"]["application"]}:
                 self.command("_error", transaction, None, {"level": "error", "code": "NetConnection.Connect.Rejected", "description": "Unknown application."})
                 raise PermissionError("Rejected an unknown RTMP application.")
             self.connected = True
@@ -237,15 +244,17 @@ class Connection:
                 self.command("onFCPublish", 0, None, {"level": "status", "code": "NetStream.Publish.Start",
                              "description": "Stream key accepted."}, stream=1)
         elif command == "publish":
+            if self.role == "mobile":
+                check_address(self.relay.config.snapshot()["mobile"], self.address)
             if len(values) < 4 or not self.authenticate(values[3]):
                 self.status("NetStream.Publish.BadName", "Incorrect stream key.", True)
                 raise PermissionError("Rejected an incorrect RTMP stream key.")
             if self.job:
                 raise ValueError("A connection may publish only one stream.")
             try:
-                self.job = self.relay.begin()
+                self.job = self.relay.begin(self.role, self.disconnect)
             except RuntimeError:
-                self.status("NetStream.Publish.BadName", "Another broadcaster is already connected.", True)
+                self.status("NetStream.Publish.BadName", "Another broadcaster is already connected to this input, or mobile takeover is disabled.", True)
                 raise PermissionError("Rejected a second simultaneous publisher.") from None
             self.socket.settimeout(self.relay.config.snapshot()["ingest"]["idle_timeout"])
             self.job.write(b"FLV\x01\x05\0\0\0\x09\0\0\0\0")
@@ -265,6 +274,12 @@ class Connection:
         tag = (bytes([kind]) + len(body).to_bytes(3, "big") + (timestamp & 0xffffff).to_bytes(3, "big")
                + bytes([timestamp >> 24]) + b"\0\0\0" + body + (11 + len(body)).to_bytes(4, "big"))
         self.job.write(tag)
+
+    def disconnect(self):
+        try:
+            self.socket.shutdown(socket.SHUT_RDWR)
+        except (OSError, AttributeError):
+            pass
 
     def run(self):
         try:
@@ -336,4 +351,4 @@ class Receiver(socketserver.ThreadingTCPServer):
 class Handler(socketserver.BaseRequestHandler):
     def handle(self):
         self.request.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        Connection(self.request, self.server.relay).run()
+        Connection(self.request, self.server.relay, self.client_address[0]).run()

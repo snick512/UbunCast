@@ -1,5 +1,11 @@
 # Architecture
 
+## Relay mobile inputs
+
+`relay/inputs.py` provides one desktop and one mobile publisher slot. Each retains only bounded codec headers; standby media is read / acknowledged and discarded. Mobile becomes selected at usable media, while fallback resets the desktop clock and waits for its next keyframe. The selected input owns one HLS job; handovers finalize that job / recording and use a fresh output session, avoiding mixed decoder state.
+
+The independent `relay/broadcaster/` page sends native MediaRecorder MP4 / WebM over the same-origin WebSocket in `mobile_http.py` / `websocket.py`. `mobile.py` bounds the upload queue / rate and normalizes media to AVC / AAC FLV with FFmpeg before feeding the mobile slot. Native mobile RTMP shares that slot using its own application / key. `mobile_access.py` applies IPv4 / IPv6 network policy to both paths; HTTP trusts client-address headers only from explicitly configured proxies. Publisher cookies / CSRF capabilities are isolated from administrator sessions. Mobile policy has a dedicated save action so revoking it need not disconnect desktop RTMP.
+
 ## Relay recording
 
 The independent relay's `relay/recording.py` receives authenticated FLV tags after the live encoder pipe. It caches codec headers for manual starts, waits for an incoming video keyframe and normalizes each recording's timestamps. A separate bounded queue / nonblocking writer feeds FFmpeg stream-copy MP4 segmentation, so storage errors stop the recording independently of HLS. Capture threads drain and close their muxer before joining a serialized background assembly queue.
