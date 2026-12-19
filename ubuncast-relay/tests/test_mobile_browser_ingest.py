@@ -171,10 +171,15 @@ class MobileHTTPTests(unittest.TestCase):
         self.assertEqual(self.call("GET", "/broadcast/../config.py")[0], 404)
         self.assertEqual(self.call("GET", "/broadcast/broadcast.js")[0], 200)
 
-    def websocket(self, wire, *, key="dGhlIHNhbXBsZSBub25jZQ==", origin="http://127.0.0.1:8788"):
-        request = ("GET /api/mobile/socket HTTP/1.1\r\nHost: 127.0.0.1:8788\r\nUpgrade: websocket\r\n"
-            "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: ubuncast.broadcast.v1\r\n"
-            f"Sec-WebSocket-Key: {key}\r\nCookie: {self.cookie}\r\nOrigin: {origin}\r\n\r\n").encode()
+    def websocket(self, wire, *, key="dGhlIHNhbXBsZSBub25jZQ==", origin="http://127.0.0.1:8788", headers=None, upgrade=True):
+        fields = {"Host": "127.0.0.1:8788", "Connection": "Upgrade" if upgrade else "close",
+                  "Sec-WebSocket-Version": "13", "Sec-WebSocket-Protocol": "ubuncast.broadcast.v1",
+                  "Sec-WebSocket-Key": key, "Cookie": self.cookie, "Origin": origin}
+        if upgrade:
+            fields["Upgrade"] = "websocket"
+        fields.update(headers or {})
+        request = ("GET /api/mobile/socket HTTP/1.1\r\n" +
+                   "".join(f"{key}: {value}\r\n" for key, value in fields.items()) + "\r\n").encode()
         transport = http_fixtures.HTTPTransport(request + wire)
         Handler(transport, ("127.0.0.1", 1000), self.server)
         return bytes(transport.sent)
@@ -188,6 +193,17 @@ class MobileHTTPTests(unittest.TestCase):
         self.assertIn(b"security token", response)
         self.assertFalse(self.relay.inputs)
 
+    def test_proxy_stripping_upgrade_is_reported_in_administrator_activity(self):
+        self.mobile_login()
+        response = self.websocket(b"", upgrade=False)
+        self.assertTrue(response.startswith(b"HTTP/1.0 400"))
+        events = self.relay.store.events("Mobile WebSocket upgrade rejected")
+        self.assertEqual(len(events), 1)
+        self.assertIn("Upgrade", events[0]["message"])
+        self.assertNotIn(self.cookie, events[0]["message"])
+        self.assertNotIn(self.csrf, events[0]["message"])
+        self.assertFalse(self.relay.inputs)
+
     @unittest.skipUnless(FFMPEG, "FFmpeg / ffprobe are required")
     def test_actual_websocket_media_is_converted_and_published(self):
         self.mobile_login()
@@ -196,7 +212,7 @@ class MobileHTTPTests(unittest.TestCase):
         setup = frame(json.dumps({"event": "start", "csrf": self.csrf, "mime": "video/webm", "audio_only": False}).encode(), opcode=1)
         wire = setup + b"".join(frame(media[start:start + 32768]) for start in range(0, len(media), 32768))
         wire += frame(b'{"event":"stop"}', opcode=1)
-        response = self.websocket(wire)
+        response = self.websocket(wire, headers={"Content-Length": "0"})
         self.assertTrue(response.startswith(b"HTTP/1.1 101"))
         self.assertIn(b'"event":"ready"', response)
         self.assertIn(b'"event":"stopped"', response)

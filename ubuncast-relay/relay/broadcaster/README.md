@@ -7,7 +7,7 @@ does not provide remote control of the desktop application.
 
 ## Set up
 
-1. Update / install UbunCast Relay **0.5.0** and restart it. The normal Python /
+1. Update / install UbunCast Relay **0.5.1** and restart it. The normal Python /
    FFmpeg installation is sufficient; no extra Python or JavaScript dependency
    is required.
 2. Set the relay's **Public relay URL** to its HTTPS origin and put an HTTPS
@@ -26,6 +26,44 @@ does not provide remote control of the desktop application.
    only, preview, and select **Go live**. Grant camera / microphone permission.
    MP4 capture is preferred when supported; WebM is selected automatically when
    needed. No stream key is sent to the phone or stored in browser storage.
+
+## If the secure media connection fails
+
+The page and sign-in use ordinary HTTPS. **Go live** also opens a secure
+WebSocket at `/api/mobile/socket`; a proxy can serve the dashboard successfully
+while rejecting this upgrade. An error at this step happens before camera
+media reaches the encoder. Lowering the video quality will not repair a
+rejected handshake.
+
+Relay 0.5.1 accepts a single explicit `Content-Length: 0` on an otherwise valid
+upgrade request, including when an HTTP proxy adds it. Requests containing a
+body, transfer encoding or ambiguous lengths remain refused. Update the source
+and restart the existing relay process with its existing data directory.
+
+When the broadcaster can still authenticate over HTTPS, its connection error
+now identifies the failed WebSocket and points to **Activity & account** in the
+administrator dashboard. An authenticated upgrade rejected by the relay is
+logged there without request headers, cookies or setup tokens. If no upgrade
+rejection reaches Activity, inspect the HTTPS proxy's error log too.
+
+- **Caddy:** the supplied [Caddyfile example](../../deploy/Caddyfile.example)
+  forwards upgrades automatically.
+- **Nginx:** merge the [mobile location](../../deploy/nginx-mobile.conf.example)
+  into the existing HTTPS server block. It explicitly forwards HTTP/1.1,
+  `Upgrade` and `Connection`; a normal HTTP-only proxy configuration is
+  insufficient. Validate with `sudo nginx -t`, then reload Nginx.
+- **Apache 2.4.47+:** merge the [mobile route](../../deploy/apache-mobile.conf.example)
+  before the catch-all `ProxyPass` in the existing HTTPS virtual host. Enable
+  `mod_proxy` / `mod_proxy_http`, validate with `sudo apachectl configtest`,
+  then reload Apache.
+
+Use the relay's actual HTTP port if it differs from `8788`. Preserve the
+existing TLS and source-IP policy. When there is another proxy / CDN in front,
+configure the verified client-address chain consistently for ordinary HTTP
+and WebSocket requests. Trust only the actual proxy hops.
+
+Proxy references: [Nginx WebSocket proxying](https://nginx.org/en/docs/http/websocket.html)
+and [Apache protocol upgrades](https://httpd.apache.org/docs/2.4/mod/mod_proxy.html#proxypass).
 
 ## Desktop + mobile stacking
 

@@ -96,9 +96,13 @@ def control(value):
 
 def upgrade(handler):
     csrf = auth(handler)
-    if not handler.origin_ok():
-        raise PermissionError("The mobile WebSocket must originate from this relay.")
-    accept = handshake(handler.headers)
+    try:
+        if not handler.origin_ok():
+            raise PermissionError("The mobile WebSocket must originate from this relay.")
+        accept = handshake(handler.headers)
+    except (ValueError, PermissionError) as exc:
+        handler.relay.event("Mobile WebSocket upgrade rejected: " + handler.relay.config.redact(exc), "warning")
+        raise
     handler.protocol_version = "HTTP/1.1"
     handler.send_response(101)
     for key, value in {"Upgrade": "websocket", "Connection": "Upgrade", "Sec-WebSocket-Accept": accept,

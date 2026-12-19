@@ -40,6 +40,23 @@ reveal or rotate the publishing key, and configure storage. Local media and
 native decoders execute with the application account's privileges. Public HLS
 delivery is intentionally readable without administrator authentication.
 
+## December 19 addendum: relay 0.5.1 proxy compatibility
+
+WebSocket upgrades now accept one explicit `Content-Length: 0`; nonzero,
+duplicate or invalid lengths and any transfer encoding remain rejected.
+Origin, mobile sessions, setup CSRF and source-IP / trusted-proxy checks still
+apply. Authenticated handshake validation failures enter the bounded SQLite
+Activity log without copying request headers or authentication values. The
+phone checks its authenticated HTTPS state after a connection failure to show
+current publishing-policy errors or guidance for the WebSocket proxy route.
+
+Local validation ran **110 relay tests: 108 passed, two actual TCP listener
+checks skipped**. This includes rejection / cleanup behavior in the shipped
+JavaScript, ambiguous upgrade framing, missing proxy upgrade headers and actual
+media conversion with an explicit zero request length. Repository policy,
+shell syntax and native 0.5.1 diagnostics passed. Physical iPhone and production
+Apache routing verification remain deployment checks.
+
 ## December 19 addendum: relay 0.5.0 mobile publishing
 
 The independent `/broadcast/` page publishes media with separate mobile

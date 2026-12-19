@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1 — 2026-12-19
+
+- Accept one explicit `Content-Length: 0` during a mobile WebSocket upgrade for compatibility with HTTP proxies. Continue rejecting request bodies, transfer encoding and conflicting lengths.
+- Diagnose failed secure media connections using the authenticated HTTPS state endpoint, preserving current network-policy / session errors and identifying the WebSocket proxy route when HTTPS still works. Bound HTTP checks with a timeout and release capture after startup failures.
+- Preserve setup rejection messages when socket close follows an error, and record authenticated handshake rejections in administrator Activity without credentials or request headers.
+- Add Nginx / Apache mobile WebSocket configuration examples and troubleshooting steps. Updating source does not change a running proxy; operators must apply the appropriate upgrade routing when missing.
+
+Validation: **110 relay tests ran: 108 passed, two socket-dependent checks skipped**. Tests include the reported connection-error branch, policy / setup message preservation, capture cleanup, proxy upgrade rejection logging, strict body framing and native WebSocket media ingestion with a zero request length. Repository policy, shell syntax and native 0.5.1 diagnostics passed. The Apache route passed a syntax-only check with Apache 2.4.66; listener sockets were disabled for that check. The physical iPhone incident and production Apache configuration were not verified here.
+
 ## 0.5.0 — 2026-12-19
 
 - Added a separate mobile browser broadcaster in `relay/broadcaster/`, served at `/broadcast/`, with iPhone / Android-oriented capture, preview, camera switching, microphone mute, audio-only mode, quality presets and dark / light themes.

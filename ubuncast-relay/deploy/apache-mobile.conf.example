@@ -1,0 +1,7 @@
+# Apache 2.4.47+: mod_proxy and mod_proxy_http must be enabled.
+# Merge into the EXISTING HTTPS VirtualHost; retain TLS certificates/settings.
+# Put this specific route BEFORE any catch-all ProxyPass "/" directive.
+# In Mobile input, trust the actual Apache peer, normally 127.0.0.1/32.
+ProxyRequests Off
+ProxyPreserveHost On
+ProxyPass "/api/mobile/socket" "http://127.0.0.1:8788/api/mobile/socket" upgrade=websocket timeout=75

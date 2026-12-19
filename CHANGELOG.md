@@ -1,5 +1,13 @@
 # Changelog
 
+## Relay 0.5.1 — 2026-12-19
+
+- Fixed mobile WebSocket upgrades being rejected when a proxy explicitly supplies an empty `Content-Length: 0`.
+- Added actionable mobile connection errors, authenticated upgrade rejection entries in dashboard Activity, HTTP request timeouts and startup error / capture cleanup regression checks.
+- Added Nginx / Apache WebSocket route examples and a [troubleshooting guide](ubuncast-relay/relay/broadcaster/README.md#if-the-secure-media-connection-fails) for phones that can open the broadcaster but cannot establish its secure media connection. Production proxy configuration remains an operator deployment step.
+
+Validation: **108 relay tests passed, two socket-dependent checks skipped**; repository policy, shell syntax and native 0.5.1 diagnostics passed. Physical iPhone / production Apache verification remains a deployment check.
+
 ## Relay 0.5.0 — 2026-12-19
 
 - Added the independent mobile browser broadcaster at `/broadcast/` in its own `ubuncast-relay/relay/broadcaster/` directory, with camera / microphone preview, iPhone MP4 / Android WebM capture, front / rear camera switching, mute, audio-only mode and mobile-data quality presets.

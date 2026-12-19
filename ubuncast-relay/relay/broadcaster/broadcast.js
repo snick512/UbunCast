@@ -19,10 +19,29 @@ async function api(path, body) {
     options.method='POST'; options.headers={'Content-Type':'application/json','X-CSRF-Token':csrf};
     options.body=JSON.stringify(body);
   }
-  const response = await fetch('/api/mobile/'+path,options);
-  const data = await response.json();
-  if (!response.ok) {const error=new Error(data.error || 'The relay could not complete the request.');error.status=response.status;throw error;}
-  return data;
+  const controller=typeof AbortController==='function'?new AbortController():null;
+  const deadline=controller?setTimeout(()=>controller.abort(),8000):null;
+  if(controller)options.signal=controller.signal;
+  try {
+    const response = await fetch('/api/mobile/'+path,options);
+    const data = await response.json();
+    if (!response.ok) {const error=new Error(data.error || 'The relay could not complete the request.');error.status=response.status;throw error;}
+    return data;
+  } finally {if(deadline)clearTimeout(deadline);}
+}
+function connectionFailure() {
+  const error=new Error('The secure media connection failed. Check the relay and your network.');
+  error.connectionFailure=true;return error;
+}
+async function connectionMessage(error) {
+  if(!error.connectionFailure)return error.message;
+  try {
+    const data=await api('state');
+    if(!data.receiver_running)return 'Start the RTMP receiver in the relay dashboard before broadcasting from your phone.';
+    return 'The relay is reachable, but the secure media WebSocket could not open. Check that the HTTPS proxy forwards WebSocket upgrades for /api/mobile/socket. The relay dashboard Activity log may show the rejection.';
+  } catch(check) {
+    return check.status?check.message:'The relay could not be reached. Check your connection and reopen the broadcaster.';
+  }
 }
 function theme(mode) {
   document.body.classList.toggle('light',mode==='light');
@@ -135,15 +154,17 @@ async function goLive() {
     if(request!==requestId)return;
     const audioOnly=$('mode').value==='audio', type=mime(audioOnly), p=profile();
     const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/mobile/socket','ubuncast.broadcast.v1');
-    const current={ws,recorder:null,stopping:false,bytes:0,lastBytes:0,started:Date.now(),timer:null};
+    const current={ws,recorder:null,stopping:false,ready:false,bytes:0,lastBytes:0,started:Date.now(),timer:null};
     session=current;
     await new Promise((resolve,reject)=>{
-      const deadline=setTimeout(()=>reject(new Error('The relay connection timed out.')),10000);
+      let settled=false;
+      const finish=error=>{if(settled)return;settled=true;clearTimeout(deadline);if(error)reject(error);else resolve();};
+      const deadline=setTimeout(()=>finish(connectionFailure()),10000);
       ws.onopen=()=>ws.send(JSON.stringify({event:'start',csrf,mime:type,audio_only:audioOnly}));
-      ws.onmessage=event=>{try{const data=JSON.parse(event.data);if(data.error){clearTimeout(deadline);reject(new Error(data.error));note(data.error,true);if(!current.stopping)stopLive();}
-        else if(data.event==='ready'){clearTimeout(deadline);resolve();}}catch(error){reject(error);}};
-      ws.onerror=()=>{clearTimeout(deadline);reject(new Error('The secure media connection failed. Check the relay and your network.'));};
-      ws.onclose=()=>{clearTimeout(deadline);reject(new Error('The mobile connection closed.'));if(session===current&&!current.stopping){note('Your mobile connection ended. The desktop resumes if connected. Tap Go live to reconnect.',true);stopLive();}};
+      ws.onmessage=event=>{try{const data=JSON.parse(event.data);if(data.error){finish(new Error(data.error));if(current.ready&&!current.stopping){note(data.error,true);stopLive();}}
+        else if(data.event==='ready'&&!settled){current.ready=true;finish();}}catch(error){finish(error);}};
+      ws.onerror=()=>{if(!current.ready)finish(connectionFailure());};
+      ws.onclose=()=>{finish(connectionFailure());if(current.ready&&session===current&&!current.stopping){note('Your mobile connection ended. The desktop resumes if connected. Tap Go live to reconnect.',true);stopLive();}};
     });
     if(session!==current||current.stopping)return;
     const recorder=new MediaRecorder(media,{mimeType:type,audioBitsPerSecond:p.audio,...(audioOnly?{}:{videoBitsPerSecond:p.video})});
@@ -162,7 +183,7 @@ async function goLive() {
       $('upload').textContent=Math.round((current.bytes-current.lastBytes)*8/1000)+' kbps sent';current.lastBytes=current.bytes;
       if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({event:'ping'}));},1000);
     wakeScreen(); poll();
-  } catch(error) {if(request===requestId){note(error.message,true);await stopLive();}}
+  } catch(error) {if(request===requestId){const message=await connectionMessage(error);if(request===requestId){note(message,true);await stopLive();}}}
 }
 function render(data) {
   if(data.limits)limits=data.limits;

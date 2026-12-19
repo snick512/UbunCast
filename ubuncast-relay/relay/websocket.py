@@ -26,7 +26,10 @@ def handshake(headers):
         raise ValueError("A WebSocket upgrade is required.")
     if single("Sec-WebSocket-Version") != "13" or single("Sec-WebSocket-Protocol") != PROTOCOL:
         raise ValueError("Unsupported mobile WebSocket protocol.")
-    if headers.get_all("Transfer-Encoding") or headers.get_all("Content-Length"):
+    lengths = headers.get_all("Content-Length", [])
+    # Some HTTP proxies explicitly forward an empty GET body. Permit that one
+    # unambiguous form while rejecting bodies and conflicting framing.
+    if headers.get_all("Transfer-Encoding") or lengths and (len(lengths) != 1 or lengths[0].strip() != "0"):
         raise ValueError("A WebSocket upgrade must not have a request body.")
     key = single("Sec-WebSocket-Key")
     try:

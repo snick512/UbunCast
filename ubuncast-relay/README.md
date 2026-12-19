@@ -2,7 +2,7 @@
 
 An independent Python server that receives your studio's RTMP feed, records MP4 broadcasts, transcodes into web-ready HLS, and optionally pushes that live output to S3 compatible storage. A separate **Video.js** viewer can live on any static website and play directly from the selected bucket.
 
-**0.5.0 · MIT · © 2026 Tyeme Clifford**
+**0.5.1 · MIT · © 2026 Tyeme Clifford**
 
 **[Mobile browser broadcaster](relay/broadcaster/README.md)** ·
 **[MP4 recording](#record-incoming-streams-as-mp4)** ·
@@ -70,6 +70,11 @@ password, configure LAN / VPN / source-IP restrictions and trusted reverse
 proxies, then save. Open the relay's HTTPS `/broadcast/` address on the phone.
 Mobile publishing is **disabled by default** and defaults to LAN / VPN sources
 when enabled. Public / allowlisted access is an explicit administrator choice.
+
+If the phone reports a secure media connection failure, check the HTTPS
+proxy's WebSocket route as described in the
+[mobile troubleshooting guide](relay/broadcaster/README.md#if-the-secure-media-connection-fails).
+The dashboard can load even when the proxy rejects WebSocket upgrades.
 
 A desktop and a mobile publisher can stay connected together. Mobile media takes
 priority when ready; the desktop stays in standby and automatically resumes at

@@ -21,6 +21,7 @@ const setInterval=callback=>{timers.push(callback);return ++timerId;},clearInter
 const location={protocol:'https:',host:'relay.example.com'};
 const captures=[],websockets=[],recorders=[],requests=[];
 let supportedTypes=['video/mp4','audio/mp4'],mobileReady=false,delayedCapture=null;
+let socketFailure=false,socketServerError='',stateError='';
 function media(constraints){const audio={kind:'audio',enabled:true,stopped:false,stop(){this.stopped=true;}},video={kind:'video',enabled:true,stopped:false,stop(){this.stopped=true;}};
  const result={audio,video,tracks:constraints.video===false?[audio]:[audio,video],getTracks(){return this.tracks;},getAudioTracks(){return[audio];},getVideoTracks(){return constraints.video===false?[]:[video];}};return result;}
 const navigator={mediaDevices:{getUserMedia:constraints=>{captures.push({constraints});if(delayedCapture)return delayedCapture;const result=media(constraints);captures.at(-1).media=result;return Promise.resolve(result);}}};
@@ -34,15 +35,16 @@ class MediaRecorder {
 }
 class WebSocket {
  static OPEN=1;static CLOSED=3;
- constructor(url,protocol){this.url=url;this.protocol=protocol;this.readyState=1;this.bufferedAmount=0;this.sent=[];this.listeners={};websockets.push(this);Promise.resolve().then(()=>this.onopen?.());}
+ constructor(url,protocol){this.url=url;this.protocol=protocol;this.readyState=1;this.bufferedAmount=0;this.sent=[];this.listeners={};websockets.push(this);Promise.resolve().then(()=>{if(socketFailure){this.onerror?.();this.close();}else this.onopen?.();});}
  addEventListener(name,callback){(this.listeners[name]??=[]).push(callback);}
- send(value){this.sent.push(value);if(typeof value==='string'){const data=JSON.parse(value);if(data.event==='start')Promise.resolve().then(()=>this.onmessage?.({data:JSON.stringify({event:'ready'})}));if(data.event==='stop')this.close();}}
+ send(value){this.sent.push(value);if(typeof value==='string'){const data=JSON.parse(value);if(data.event==='start')Promise.resolve().then(()=>{this.onmessage?.({data:JSON.stringify(socketServerError?{error:socketServerError}:{event:'ready'})});if(socketServerError)this.close();});if(data.event==='stop')this.close();}}
  close(){if(this.readyState===3)return;this.readyState=3;mobileReady=false;Promise.resolve().then(()=>{this.onclose?.();for(const callback of this.listeners.close||[])callback();});}
 }
 window.MediaRecorder=MediaRecorder;window.WebSocket=WebSocket;
 const fetch=async(path,options={})=>{requests.push({path,options});const state={receiver_running:true,live:mobileReady,title:'Phone broadcast',inputs:{desktop:true,mobile:mobileReady,active:mobileReady?'mobile':'desktop'},limits:{height:720,fps:24,video_kbps:1400,audio_kbps:96,max_minutes:120}};
  if(path==='/api/mobile/session')return{ok:true,json:async()=>({authenticated:false})};
  if(path==='/api/mobile/login')return{ok:true,json:async()=>({csrf:'mobile-csrf',...state})};
+ if(path==='/api/mobile/state'&&stateError)return{ok:false,status:401,json:async()=>({error:stateError})};
  return{ok:true,json:async()=>state};};
 """
 
@@ -142,6 +144,30 @@ class MobileFrontendTests(unittest.TestCase):
         self.evaluate(context, "goLive();stopLive();releaseCamera(media({video:true}));")
         self.assertEqual(self.evaluate(context, "websockets.length").to_int32(), 0)
         self.assertTrue(self.evaluate(context, "nodes['go-live'].disabled===false").to_boolean())
+
+    def test_socket_error_and_close_preserve_actionable_proxy_diagnosis(self):
+        context = self.context("socketFailure=true;")
+        self.evaluate(context, "goLive();")
+        self.assertIn("WebSocket", self.evaluate(context, "nodes.error.textContent").to_string())
+        self.assertIn("/api/mobile/socket", self.evaluate(context, "nodes.error.textContent").to_string())
+        self.assertEqual(self.evaluate(context, "recorders.length").to_int32(), 0)
+        self.assertTrue(self.evaluate(context, "session===null&&!busy").to_boolean())
+        self.assertTrue(self.evaluate(context, "captures[0].media.getTracks().every(track=>track.stopped)").to_boolean())
+
+    def test_connection_failure_surfaces_current_publishing_policy_error(self):
+        context = self.context("socketFailure=true;stateError='This IP address is not allowed to publish mobile streams.';")
+        self.evaluate(context, "goLive();")
+        self.assertEqual(self.evaluate(context, "nodes.error.textContent").to_string(),
+                         "This IP address is not allowed to publish mobile streams.")
+        self.assertTrue(self.evaluate(context, "session===null&&!busy").to_boolean())
+
+    def test_encoder_setup_rejection_is_not_overwritten_by_socket_close(self):
+        context = self.context("socketServerError='Another mobile publisher is already connected.';")
+        self.evaluate(context, "goLive();")
+        self.assertEqual(self.evaluate(context, "nodes.error.textContent").to_string(),
+                         "Another mobile publisher is already connected.")
+        self.assertEqual(self.evaluate(context, "recorders.length").to_int32(), 0)
+        self.assertTrue(self.evaluate(context, "session===null&&!busy").to_boolean())
 
     def test_password_is_not_saved_in_browser_storage(self):
         context = self.context()

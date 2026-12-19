@@ -16,6 +16,28 @@ def frame(data, opcode=2, final=True, masked=True):
 
 
 class WebSocketTests(unittest.TestCase):
+    def headers(self):
+        headers = Message()
+        for key, value in {"Upgrade": "websocket", "Connection": "Upgrade", "Sec-WebSocket-Version": "13",
+                "Sec-WebSocket-Protocol": PROTOCOL, "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="}.items():
+            headers[key] = value
+        return headers
+
+    def test_proxy_can_explicitly_mark_an_upgrade_as_having_no_body(self):
+        headers = self.headers()
+        headers["Content-Length"] = "0"
+        self.assertEqual(handshake(headers), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
+
+    def test_upgrade_still_rejects_a_body_and_ambiguous_request_framing(self):
+        for fields in ((('Content-Length', '1'),), (('Content-Length', '0'), ('Content-Length', '0')),
+                       (('Content-Length', '0, 0'),), (('Transfer-Encoding', 'chunked'),),
+                       (('Content-Length', '-1'),), (('Content-Length', 'invalid'),)):
+            headers = self.headers()
+            for key, value in fields:
+                headers[key] = value
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                handshake(headers)
+
     def test_standard_handshake_and_ambiguous_headers(self):
         headers = Message()
         for key, value in {"Upgrade": "websocket", "Connection": "keep-alive, Upgrade", "Sec-WebSocket-Version": "13",
