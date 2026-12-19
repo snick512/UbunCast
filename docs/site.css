@@ -268,3 +268,26 @@ body{isolation:isolate}
   .mix-node span.channel-name{font-size:.69rem;letter-spacing:-.02em}
 }
 @media(max-width:380px){.flow-column{grid-template-columns:1fr}.mix-node span.channel-name{font-size:.60rem;letter-spacing:-.035em}}
+
+/* Phone publishing has its own section, alongside the existing studio remote. */
+.mobile-layout>*,.handoff-steps>*{min-width:0}
+.mobile-features{border-color:color-mix(in srgb,var(--accent) 55%,var(--border))}
+.mobile-badge{display:inline-block;flex:none;padding:5px 10px;border:1px solid var(--border);border-radius:30px;color:var(--accent);background:var(--bg);font-size:.78rem;font-weight:700;line-height:1.5}
+.mobile-start .eyebrow{margin:0}
+.mobile-start h3{margin-top:0}
+.mobile-start code,.mobile-proxy-help code{overflow-wrap:anywhere}
+.mobile-start .actions{margin-top:0}
+.mobile-setup-note,.mobile-proxy-help{color:var(--muted);font-size:.87rem;line-height:1.55}
+.mobile-proxy-help{border-top:1px solid var(--border);padding-top:14px}
+.mobile-proxy-help summary{cursor:pointer;color:var(--text);font-weight:650;min-height:44px;display:list-item;padding-block:9px}
+.mobile-proxy-help summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.mobile-proxy-help p{margin-block:8px 12px}
+.mobile-handoff{margin-top:20px;padding:clamp(20px,3vw,34px);background:linear-gradient(125deg,var(--surface),var(--bg))}
+.handoff-steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.handoff-steps li{padding:20px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+.handoff-number{display:block;color:var(--accent);font-size:.78rem;font-weight:800;letter-spacing:.12em;margin-bottom:12px}
+.handoff-steps strong{display:block;font-size:1.12rem;line-height:1.35}
+.handoff-steps p{font-size:.9rem;line-height:1.55;color:var(--muted);margin-top:9px}
+.handoff-steps .handoff-mobile{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.mobile-handoff>.graphic-note{margin-top:18px;line-height:1.6;max-width:100ch}
+@media(max-width:760px){.handoff-steps{grid-template-columns:1fr}.handoff-steps li{padding:16px}.handoff-number{margin-bottom:7px}}

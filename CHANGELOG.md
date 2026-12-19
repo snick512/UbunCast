@@ -1,5 +1,11 @@
 # Changelog
 
+## Website — 2026-12-19
+
+- Added mobile broadcasting to the UbunCast GitHub Pages homepage, including iPhone / Android camera and microphone capture, a desktop / mobile handover illustration, network controls and HTTPS proxy setup links.
+- Updated the relay overview to 0.5.1 with desktop + mobile input and MP4 recording. Kept the desktop remote console and relay broadcaster clearly described as separate interfaces.
+- Added a brief mobile broadcasting mention and direct feature link to the main GitHub Pages homepage at tyclifford.com.
+
 ## Relay 0.5.1 — 2026-12-19
 
 - Fixed mobile WebSocket upgrades being rejected when a proxy explicitly supplies an empty `Content-Length: 0`.

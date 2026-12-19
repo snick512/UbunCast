@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="UbunCast is an audio-first Linux broadcast studio with a smartphone web console, independent Icecast audio and RTMP video, optional S3-compatible HLS delivery, and an exportable public Video.js viewer.">
+  <meta name="description" content="UbunCast is an audio-first Linux broadcast studio with iPhone and Android browser broadcasting through UbunCast Relay, desktop-to-mobile handovers, Icecast audio, RTMP video, and a viewer for your own website.">
   <meta name="theme-color" content="#000000">
   <meta property="og:type" content="website">
   <meta property="og:title" content="UbunCast — Your studio. Your broadcast. Your domain.">
-  <meta property="og:description" content="Built for modern live broadcasting. Control your studio from a browser, cast to Icecast and RTMP at the same time, and host live video on your own domain.">
+  <meta property="og:description" content="Produce your show on Linux, broadcast your phone camera through UbunCast Relay, and return to the connected desktop when you stop. Your studio, your broadcast, your domain.">
   <meta property="og:url" content="https://snick512.github.io/UbunCast/">
   <meta property="og:image" content="https://snick512.github.io/UbunCast/media/studio-parallax.webp">
   <title>UbunCast — Your studio. Your broadcast. Your domain.</title>
   <link rel="canonical" href="https://snick512.github.io/UbunCast/">
   <link rel="icon" href="ubuncast.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="site.css?v=mixer-20261218">
+  <link rel="stylesheet" href="site.css?v=mobile-20261219">
   <script src="site.js?v=mixer-20261218" defer></script>
   <script src="mixer.js?v=mixer-20261218" defer></script>
 </head>
@@ -24,7 +24,7 @@
     <div class="shell header-inner">
       <a class="brand" href="./"><img src="ubuncast.svg" width="36" height="36" alt=""><span>UbunCast</span></a>
       <nav id="main-navigation" aria-label="Main navigation">
-        <a href="#control">Browser control</a><a href="#relay">Self-hosting</a><a href="#flow">Studio</a><a href="#watch">Watch</a><a href="#install">Install</a><a class="mobile-github" href="https://github.com/snick512/UbunCast">GitHub ↗</a>
+        <a href="#mobile">Mobile broadcast</a><a href="#control">Browser control</a><a href="#relay">Relay</a><a href="#flow">Studio</a><a href="#watch">Watch</a><a href="#install">Install</a><a class="mobile-github" href="https://github.com/snick512/UbunCast">GitHub ↗</a>
       </nav>
       <div class="header-actions">
         <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="main-navigation" aria-expanded="false"><span aria-hidden="true">☰</span> Menu</button>
@@ -38,10 +38,10 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Built for modern live broadcasting</p>
         <h1>Your studio.<br>Your broadcast.<br><span class="accent">Your domain.</span></h1>
-        <p class="hero-promise">Let your inspiration direct the flow.</p><p class="lead">An audio-first Linux studio for live talk, internet radio, and creative casting. Control your show from your phone, send video to your own website, and broadcast an independent audio-only mix to Icecast — at the same time.</p>
+        <p class="hero-promise">Let your inspiration direct the flow.</p><p class="lead">An audio-first Linux studio for live talk, internet radio, and creative casting. Produce your show on the desktop, control it from your phone, or broadcast your phone’s camera and microphone through UbunCast Relay. Send your program to your own website while the desktop’s independent radio mix goes straight to Icecast.</p>
         <div class="actions">
           <a class="button primary" href="#install">Get UbunCast <span aria-hidden="true">↓</span></a>
-          <a class="button" href="#relay">Explore self-hosting <span aria-hidden="true">→</span></a>
+          <a class="button" href="#mobile">Broadcast from your phone <span aria-hidden="true">→</span></a>
         </div>
         <p class="meta">0.0.1.9-alpha &nbsp;·&nbsp; MIT licensed &nbsp;·&nbsp; Linux</p>
       </div>
@@ -52,13 +52,51 @@
       </figure>
     </section>
     <div class="shell capabilities" aria-label="Key capabilities">
-      <div><strong>Web</strong><span>Browser and smartphone control</span></div>
+      <div><strong>Mobile</strong><span>Phone broadcasting &amp; browser control</span></div>
       <div><strong>2 RTMP</strong><span>Program destinations</span></div>
       <div><strong>2 Icecast</strong><span>Independent audio destinations</span></div>
       <div><strong>HLS + S3</strong><span>Optional self-hosted viewer</span></div>
     </div>
+    <section id="mobile" class="section shell" aria-labelledby="mobile-title">
+      <div class="section-head"><p class="eyebrow">Your phone becomes the live camera</p><h2 id="mobile-title">Take your show<br>with you.</h2><p>Go live from Safari on iPhone or Chrome on Android. Send your camera and microphone, or just your voice, straight to your own UbunCast Relay from the separate mobile broadcaster.</p></div>
+      <div class="remote-layout mobile-layout">
+        <article class="panel remote-features mobile-features">
+          <div class="graphic-heading"><h3>From preview to on air.</h3><span class="mobile-badge">iPhone · Android</span></div>
+          <dl class="remote-feature-grid">
+            <div><dt>Camera or voice</dt><dd>Broadcast video with microphone audio, or choose microphone-only mode for live talk.</dd></div>
+            <div><dt>Choose your angle</dt><dd>Preview locally, switch between front and rear cameras, and mute or unmute your microphone.</dd></div>
+            <div><dt>Fit your connection</dt><dd>Choose a mobile-data quality preset within the height, frame rate and bitrate limits set by your relay administrator.</dd></div>
+            <div><dt>See your live state</dt><dd>Follow the microphone meter, sent bitrate, elapsed time, and whether the relay has put your phone on air.</dd></div>
+            <div><dt>Bring the desktop along</dt><dd>With mobile priority enabled, your connected desktop stays in standby while the phone is selected and resumes when mobile ends.</dd></div>
+            <div><dt>Choose who can publish</dt><dd>Use a separate publishing password and dashboard controls for LAN / VPN access, public sources, or specific IP addresses and networks.</dd></div>
+          </dl>
+          <p class="graphic-note">Keep the page visible and your phone unlocked while broadcasting. Switching cameras briefly reconnects the feed; your relay handles the return to an attached desktop.</p>
+        </article>
+        <aside class="panel remote-start mobile-start" aria-labelledby="mobile-setup-title">
+          <p class="eyebrow">UbunCast Relay 0.5.1</p>
+          <h3 id="mobile-setup-title">Open your own broadcaster.</h3>
+          <ol>
+            <li>Install the relay on a reachable Linux server and configure its public HTTPS URL.</li>
+            <li>In the relay dashboard’s <strong>Mobile input</strong> tab, enable publishing, set a publishing password, and choose the allowed networks and trusted proxies.</li>
+            <li>Open <code>https://YOUR-RELAY/broadcast/</code> on your phone, sign in, allow camera / microphone access, preview, and select <strong>Go live</strong>.</li>
+          </ol>
+          <p class="mobile-setup-note">The broadcaster runs on your relay. This GitHub Pages website introduces the feature and links to its setup guide.</p>
+          <div class="actions"><a class="button primary" href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/relay/broadcaster/README.md">Set up mobile broadcasting ↗</a></div>
+          <details class="mobile-proxy-help"><summary>HTTPS and proxy setup</summary><p>The secure media connection needs WebSocket upgrades at <code>/api/mobile/socket</code>. Caddy forwards these automatically; the guide includes Apache and Nginx configuration examples.</p><a href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/relay/broadcaster/README.md#if-the-secure-media-connection-fails">Connection troubleshooting →</a></details>
+        </aside>
+      </div>
+      <div class="panel mobile-handoff" aria-labelledby="handoff-title">
+        <div class="graphic-heading"><h3 id="handoff-title">Desktop + phone, one selected broadcast.</h3><p>Example handover with mobile priority enabled</p></div>
+        <ol class="handoff-steps">
+          <li><span class="handoff-number" aria-hidden="true">01</span><strong>Studio on air</strong><p>The desktop sends its normal RTMP program to your relay.</p></li>
+          <li class="handoff-mobile"><span class="handoff-number" aria-hidden="true">02</span><strong>Phone takes priority</strong><p>When mobile media is ready, the relay selects it. The desktop stays connected in standby.</p></li>
+          <li><span class="handoff-number" aria-hidden="true">03</span><strong>Back to the studio</strong><p>Stop mobile broadcasting or let its connection time out. The desktop resumes at its current live position.</p></li>
+        </ol>
+        <p class="graphic-note">Allow for normal streaming preparation and playback delay during a handover. Each switch starts a fresh HLS session and, when relay recording is enabled, a separate MP4 archive. The desktop’s Icecast output continues on its own route.</p>
+      </div>
+    </section>
     <section id="control" class="section shell">
-      <div class="section-head"><p class="eyebrow">Studio in your hands</p><h2>Control the show from your phone.</h2><p>Open the UbunCast mobile web console in your smartphone or computer browser while connected to the same trusted network. Your desktop remains the studio; the console follows its actual state.</p></div>
+      <div class="section-head"><p class="eyebrow">Desktop remote control</p><h2>Control the show from your phone.</h2><p>Open the UbunCast mobile web console in your smartphone or computer browser while connected to the same trusted network. Your desktop remains the studio; the console follows its actual state. The separate <a href="#mobile">mobile broadcaster</a> sends the phone’s own camera and microphone to the relay.</p></div>
       <div class="remote-layout">
         <div class="panel remote-features">
           <div class="graphic-heading"><h3>Available in the web console today</h3><a href="https://github.com/snick512/UbunCast/blob/main/ubuncast/web/console.js">Console source ↗</a></div>
@@ -119,15 +157,17 @@
             <div class="branch-note"><strong>Separate paths.</strong> The Icecast connection goes directly from the desktop to Icecast, not through the RTMP relay or the S3 bucket.</div>
           </div>
         </div>
-        <figcaption>Illustration of supported routing, not a live broadcast. Addresses are examples. Both outputs may run while you record locally or keep a replay buffer. Configure and host the necessary servers, domains, and storage yourself.</figcaption>
+        <figcaption>Illustration of desktop routing, not a live broadcast. The <a href="#mobile">mobile broadcaster</a> can also send camera / microphone media to the relay over HTTPS and take priority over the connected desktop. Icecast remains a direct desktop output. Addresses are examples; configure and host the necessary servers, domains, and storage yourself.</figcaption>
       </figure>
       <div class="selfhost-intro">
         <article class="panel relay-overview">
-          <div class="surface-title"><p class="eyebrow">Private administration</p><h3>UbunCast Relay</h3><p class="surface-version">Independent Linux server · 0.3.0</p></div>
-          <p>Run the relay on a reachable Linux machine, add it as an RTMP destination in Studio, and send your live program to your own infrastructure.</p>
+          <div class="surface-title"><p class="eyebrow">Private administration</p><h3>UbunCast Relay</h3><p class="surface-version">Independent Linux server · 0.5.1</p></div>
+          <p>Run the relay on a reachable Linux machine and send your live program from the desktop or a phone browser to your own infrastructure.</p>
           <dl class="verified-features">
             <div><dt>Receiver &amp; preview</dt><dd>Start or pause the RTMP receiver, disconnect a publisher, see status and errors, and open the public broadcast preview.</dd></div>
-            <div><dt>RTMP input</dt><dd>Configurable hostname, port, application name, and private stream key. One authenticated publisher at a time.</dd></div>
+            <div><dt>Desktop + mobile input</dt><dd>One desktop and one mobile publisher can stay connected, with a separate mobile RTMP application / key or browser broadcaster. Configure mobile priority and automatic desktop return.</dd></div>
+            <div><dt>Mobile access</dt><dd>Enable browser publishing, set its separate password, configure allowed IPs / networks and trusted HTTPS proxies, and disconnect or revoke mobile access from the dashboard.</dd></div>
+            <div><dt>MP4 recording</dt><dd>Record manually or automatically in configurable parts, then combine into a complete private MP4 download when that recording ends. Manage storage limits and saved broadcasts in the dashboard.</dd></div>
             <div><dt>Transcoding</dt><dd>Video + audio or audio-only AAC HLS; adjustable CPU encoding, resolution, frame rate, bitrates, segments, live window, and cache limits.</dd></div>
             <div><dt>S3 delivery</dt><dd>Configure a compatible endpoint, bucket, prefix, public bucket/CDN URL, and credentials; test the saved connection and manage retention.</dd></div>
             <div><dt>Data &amp; activity</dt><dd>Searchable activity, broadcast history and upload receipts in SQLite, private JSON settings, optional MySQL/MariaDB migration, and optional aggregate viewer counts.</dd></div>
@@ -283,6 +323,7 @@ cd UbunCast
       <div class="docs-grid">
         <a href="https://github.com/snick512/UbunCast#quick-guide"><strong>Quick guide</strong><span>Start your first show</span></a>
         <a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md"><strong>Desktop guide</strong><span>Full setup and feature reference</span></a>
+        <a href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/relay/broadcaster/README.md"><strong>Mobile broadcasting</strong><span>iPhone / Android setup and desktop handovers</span></a>
         <a href="https://github.com/snick512/UbunCast/tree/main/ubuncast-relay"><strong>Relay guide</strong><span>Host your broadcast</span></a>
         <a href="https://github.com/snick512/UbunCast/blob/main/CHANGELOG.md"><strong>Changelog</strong><span>What's new</span></a>
         <a href="https://github.com/snick512/UbunCast/blob/main/SECURITY.md"><strong>Security</strong><span>Audit and reporting policy</span></a>
