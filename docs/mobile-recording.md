@@ -99,3 +99,12 @@ Run `python -m unittest tests.test_remote_recording tests.test_remote_recording_
 The integration uses real local RTMP, HTTP and FFmpeg. Speech recognition
 accuracy, physical devices, target GPU, production proxy and desktop GUI
 require target-machine verification.
+
+
+## Optional live audience captions
+
+The relay's separate **Audience captions** dashboard module can recognize
+mobile audio locally and publish selectable live WebVTT to its HLS viewer,
+independently of desktop recording captions. Configure the speech context and
+extra audience synchronization delay between broadcasts. See the
+[relay audience captions instructions](../ubuncast-relay/README.md#live-audience-captions-optional).

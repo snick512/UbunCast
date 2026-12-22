@@ -1,6 +1,7 @@
 """Shared encoder, local HLS publication and bounded, retrying S3 delivery."""
 
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -13,6 +14,7 @@ from urllib.parse import quote
 import uuid
 
 from .config import atomic_write
+from .audience_captions import AudienceCaptions
 from .delivery import active_provider, bucket_settings
 from .rtmp import Receiver
 from .recording import Recordings
@@ -21,8 +23,12 @@ from .s3 import Publisher, S3Error, master_playlist, references
 from .store import Store
 
 
-def ffmpeg_command(settings, directory):
+def ffmpeg_command(settings, directory, captions=False):
     t = settings["transcode"]
+    window = t["window_segments"]
+    if captions:
+        options = settings["audience_captions"]
+        window += math.ceil((options["delay_seconds"] + options["speech_window"]) / t["segment_seconds"]) + 2
     command = ["ffmpeg", "-hide_banner", "-loglevel", "warning", "-nostdin", "-y",
                "-analyzeduration", "1000000", "-probesize", "2097152", "-f", "flv", "-i", "pipe:0"]
     if t["mode"] == "audio":
@@ -36,16 +42,16 @@ def ffmpeg_command(settings, directory):
                     "-sc_threshold", "0", "-force_key_frames", f"expr:gte(t,n_forced*{t['segment_seconds']})"]
     command += ["-c:a", "aac", "-b:a", f"{t['audio_kbps']}k", "-ar", "48000", "-ac", "2",
                 "-max_muxing_queue_size", "1024", "-f", "hls", "-hls_segment_type", "fmp4",
-                "-hls_time", str(t["segment_seconds"]), "-hls_list_size", str(t["window_segments"]),
+                "-hls_time", str(t["segment_seconds"]), "-hls_list_size", str(window),
                 "-hls_delete_threshold", str(max(3, t["retention_seconds"] // t["segment_seconds"])),
                 "-hls_flags", "delete_segments+temp_file+independent_segments+program_date_time",
                 "-hls_fmp4_init_filename", "init.mp4", "-hls_segment_filename", str(directory / "segment_%09d.m4s"),
-                str(directory / "stream.m3u8")]
+                str(directory / ("encoder.m3u8" if captions else "stream.m3u8"))]
     return command
 
 
 class Job:
-    def __init__(self, settings, media_root, recordings=None):
+    def __init__(self, settings, media_root, recordings=None, role="desktop"):
         self.id = uuid.uuid4().hex
         self.directory = media_root / self.id
         self.directory.mkdir(mode=0o700)
@@ -53,11 +59,17 @@ class Job:
         self.stopped, self.close_lock = threading.Event(), threading.Lock()
         self.closed, self.error = False, ""
         self.recordings = recordings
-        self.process = subprocess.Popen(ffmpeg_command(settings, self.directory), stdin=subprocess.PIPE,
+        options = settings.get("audience_captions", {})
+        enabled = options.get("enabled", False) and (role == "mobile" or options["source"] == "all")
+        self.captions = None
+        self.process = subprocess.Popen(ffmpeg_command(settings, self.directory, enabled), stdin=subprocess.PIPE,
                                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, bufsize=0, start_new_session=True)
         os.set_blocking(self.process.stdin.fileno(), False)
         self.reader = threading.Thread(target=self.drain, daemon=True, name="relay-encoder-errors")
         self.reader.start()
+        if enabled:
+            self.captions = AudienceCaptions(self.directory, options, settings["transcode"],
+                                              media_root.parent / "whisper-models")
 
     def drain(self):
         try:
@@ -106,6 +118,8 @@ class Job:
                     self.process.kill()
                     self.process.wait(2)
             self.reader.join(2)
+            if self.captions:
+                self.captions.stop()
             self.closed = True
 
 
@@ -202,7 +216,7 @@ class Relay:
         """Called with route_lock held; a new HLS session avoids codec/timestamp mixing."""
         if self.active_input is source:
             return
-        job = Job(self.config.snapshot(), self.media, self.recordings)
+        job = Job(self.config.snapshot(), self.media, self.recordings, source.role)
         try:
             if self.job:
                 self.finish_job(self.job)
@@ -278,15 +292,27 @@ class Relay:
     def public_status(self):
         with self.lock:
             job, receiver = self.job, self.receiver
+            # Allow the delayed final HLS window to finish after a captioned
+            # publisher disconnects. A new source immediately supersedes it.
+            if not job and self.latest and self.latest.captions and not self.halt.is_set():
+                grace = self.latest.captions.options["delay_seconds"] + max(
+                    15, self.config.values["transcode"]["segment_seconds"] * self.config.values["transcode"]["window_segments"])
+                if time.time() - self.changed_at < grace:
+                    job = self.latest
             live = False
             if job:
                 playlist = job.directory / "stream.m3u8"
                 try:
-                    live = playlist.is_file() and time.time() - playlist.stat().st_mtime < max(15, self.config.values["transcode"]["segment_seconds"] * 4)
+                    live = playlist.is_file() and (
+                        (job.closed and job is not self.job) or
+                        time.time() - playlist.stat().st_mtime < max(15, self.config.values["transcode"]["segment_seconds"] * 4))
                 except OSError:
                     pass
+            caption_track = bool(live and job.captions)
             return {"live": live, "updated_at": int(time.time()) // 5 * 5 if live else self.changed_at,
-                    "session": job.id if live else "", "title": self.config.values["viewer"]["title"],
+                    "session": job.id if live else "", "captions": caption_track,
+                    "caption_state": job.captions.state() if caption_track else "off",
+                    "title": self.config.values["viewer"]["title"],
                     "state": "live" if live else "receiving" if job or self.inputs else "listening" if receiver else "offline"}
 
     def write_status(self, status):
@@ -318,6 +344,7 @@ class Relay:
                            "stats": self.store.stats(), "events": self.store.events(search),
                            "recording": self.recordings.state(),
                            "inputs": self.input_state(),
+                           "audience_captions": self.job.captions.state() if self.job and self.job.captions else "off",
                            "viewer": self.viewer_config(absolute=True)})
         return result
 
@@ -383,10 +410,11 @@ class Relay:
                     time.monotonic() - mobile.started > settings["mobile"]["max_minutes"] * 60):
                 self.drop_input("mobile")
                 self.event("Mobile publisher timed out; returning to the desktop input.", "warning")
-            status = self.public_status()
-            self.write_status(status)
             with self.lock:
                 latest = self.latest
+            if latest and latest.captions:
+                latest.captions.publish()
+            status = self.public_status()
             text = None
             if latest:
                 try:
@@ -396,12 +424,14 @@ class Relay:
                         text = None
                     if text:
                         bandwidth = ((settings["transcode"]["video_kbps"] if settings["transcode"]["mode"] == "video" else 0) + settings["transcode"]["audio_kbps"]) * 1200
-                        master = master_playlist(latest.id, bandwidth)
+                        master = master_playlist(latest.id, bandwidth,
+                                                 settings["audience_captions"]["language"] if latest.captions else None)
                         path = self.media / "live.m3u8"
                         if not path.exists() or path.read_text() != master:
                             atomic_write(path, master)
                 except (OSError, ValueError):
                     text = None
+            self.write_status(status if text else {**status, "live": False, "session": ""})
             now = time.monotonic()
             bucket = bucket_settings(settings)
             if bucket and now >= self.next_delivery:
@@ -409,7 +439,8 @@ class Relay:
                     self.publisher = Publisher(bucket, self.store, bandwidth=((settings["transcode"]["video_kbps"] if settings["transcode"]["mode"] == "video" else 0) + settings["transcode"]["audio_kbps"]) * 1200)
                 try:
                     if text:
-                        self.publisher.sync(latest.directory, text, status)
+                        self.publisher.sync(latest.directory, text, status,
+                                            settings["audience_captions"]["language"] if latest.captions else None)
                     else:
                         # An interrupted upload must not advertise live playback.
                         self.publisher.status({**status, "live": False, "session": ""})

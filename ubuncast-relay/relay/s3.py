@@ -128,9 +128,19 @@ def references(text):
     return files
 
 
-def master_playlist(session, bandwidth=3000000):
-    # A single encoded rendition; Video.js and Safari follow the variant playlist.
-    return f"#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-STREAM-INF:BANDWIDTH={bandwidth}\n{session}/stream.m3u8\n"
+def master_playlist(session, bandwidth=3000000, caption_language=None):
+    # One media rendition; the optional independent WebVTT track is selectable.
+    result = "#EXTM3U\n#EXT-X-VERSION:7\n"
+    if caption_language is not None:
+        language = "und" if caption_language == "auto" else caption_language
+        if not re.fullmatch(r"[a-z]{2,3}", language):
+            raise ValueError("Invalid caption language")
+        result += (f'#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="speech",NAME="Auto-generated captions",'
+                   f'LANGUAGE="{language}",DEFAULT=NO,AUTOSELECT=YES,FORCED=NO,URI="{session}/captions.m3u8"\n')
+    result += f"#EXT-X-STREAM-INF:BANDWIDTH={bandwidth}"
+    if caption_language is not None:
+        result += ',SUBTITLES="speech"'
+    return result + f"\n{session}/stream.m3u8\n"
 
 
 class Publisher:
@@ -145,26 +155,41 @@ class Publisher:
     def key(self, relative):
         return self.settings["prefix"] + "/" + relative
 
-    def sync(self, directory, text, status):
+    def sync(self, directory, text, status, caption_language=None):
         session = directory.name
         files = references(text)
+        subtitle_text = None
+        if caption_language is not None:
+            subtitle_text = (directory / "captions.m3u8").read_text()
+            subtitles = [line for line in subtitle_text.splitlines() if line and not line.startswith("#")]
+            expected = [name.replace(".m4s", ".vtt") for name in files if name.endswith(".m4s")]
+            if subtitles != expected:
+                raise ValueError("Caption playlist does not match media")
+            files += subtitles
         protected = {self.key(session + "/" + name) for name in files}
         # Media always commits before either playlist. A failed PUT leaves the previous playlist intact.
         for name in files:
             key = self.key(session + "/" + name)
             if not self.store.has_upload(key, self.target):
                 body = (directory / name).read_bytes()
-                self.client.put(key, body, "video/mp4" if name == "init.mp4" else "video/iso.segment")
+                self.client.put(key, body, "video/mp4" if name == "init.mp4" else "text/vtt; charset=utf-8" if name.endswith(".vtt") else "video/iso.segment")
                 self.store.uploaded(key, len(body), self.target)
-        identity = (session, text)
+        identity = (session, text, subtitle_text, caption_language)
         if identity != self.last_playlist:
+            if subtitle_text is not None:
+                key = self.key(session + "/captions.m3u8")
+                body = subtitle_text.encode()
+                self.client.put(key, body, "application/vnd.apple.mpegurl", mutable=True)
+                self.store.uploaded(key, len(body), self.target)
             key = self.key(session + "/stream.m3u8")
             body = text.encode()
             self.client.put(key, body, "application/vnd.apple.mpegurl", mutable=True)
             self.store.uploaded(key, len(body), self.target)
-            self.client.put(self.key("live.m3u8"), master_playlist(session, self.bandwidth).encode(), "application/vnd.apple.mpegurl", mutable=True)
+            self.client.put(self.key("live.m3u8"), master_playlist(session, self.bandwidth, caption_language).encode(), "application/vnd.apple.mpegurl", mutable=True)
             self.last_playlist = identity
         self.protected = protected | {self.key(session + "/stream.m3u8")}
+        if subtitle_text is not None:
+            self.protected.add(self.key(session + "/captions.m3u8"))
         self.status(status)
 
     def status(self, status):
@@ -181,7 +206,7 @@ class Publisher:
         for row in rows:
             key = row["object_key"]
             # The ledger records only this application's completed uploads. Never scan a bucket.
-            owned = re.fullmatch(re.escape(self.settings["prefix"]) + r"/[a-f0-9]{32}/(?:init\.mp4|stream\.m3u8|segment_[0-9]+\.m4s)", key)
+            owned = re.fullmatch(re.escape(self.settings["prefix"]) + r"/[a-f0-9]{32}/(?:init\.mp4|(?:stream|captions)\.m3u8|segment_[0-9]+\.(?:m4s|vtt))", key)
             if key not in self.protected and owned:
                 self.client.delete(key)
                 self.store.query("DELETE FROM uploads WHERE object_key=? AND target=?", (key, self.target))

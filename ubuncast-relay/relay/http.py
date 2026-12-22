@@ -26,7 +26,7 @@ from . import mobile_http, desktop_recording
 
 ROOT = Path(__file__).parent
 VIEWER_FILES = {"index.html", "viewer.css", "viewer.js", "videojs-loader.js", "README.txt"}
-TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".m4s": "video/iso.segment", ".mp4": "video/mp4",
+TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".m4s": "video/iso.segment", ".mp4": "video/mp4", ".vtt": "text/vtt; charset=utf-8",
          ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".css": "text/css; charset=utf-8"}
 
 
@@ -265,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.file(ROOT / "viewer" / name)
             if path.startswith("/media/"):
                 name = path[len("/media/"):]
-                if re.fullmatch(r"(?:live\.(?:m3u8|json)|[a-f0-9]{32}/(?:stream\.m3u8|init\.mp4|segment_[0-9]+\.m4s))", name):
+                if re.fullmatch(r"(?:live\.(?:m3u8|json)|[a-f0-9]{32}/(?:(?:stream|captions)\.m3u8|init\.mp4|segment_[0-9]+\.(?:m4s|vtt)))", name):
                     return self.file(self.relay.media / name, public=True,
                                      cache="no-store" if name.endswith((".m3u8", ".json")) else "public, max-age=31536000, immutable")
             if path == "/api/session":

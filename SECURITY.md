@@ -424,3 +424,20 @@ SQLite persistence and MySQL-adapter round trips. The real Qt / FFmpeg path is
 checked with known-text inference fixtures. Package-network access was
 unavailable, so real Whisper accuracy, model loading, downloaded dependency
 advisories, CUDA and physical-microphone performance remain unverified.
+
+
+### Audience caption publication (branch implementation)
+
+Off by default; only administrator settings enable audience speech publication.
+The relay passes only validated caption options and its own completed fMP4
+fragments to a separate recognizer process, with capped input size and bounded
+decode/probe time. The recognizer permits model downloads only when enabled;
+audio is decoded locally and never submitted to an external recognition API.
+Model/decode failure does not block media publication. Caption cues are bounded,
+escaped as WebVTT text, and committed once before exposure; late results are
+discarded. The HTTP and S3 allowlists expose only session-specific published
+subtitle playlists and generated VTT filenames, not encoder playlists,
+recognizer drafts/status, or model files. Public subtitles have the same
+visibility and retention as public media. Automatic transcription is not a
+complete accessibility or accuracy guarantee. Verify model provenance and
+hardware/runtime behavior before enabling in production.

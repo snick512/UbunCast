@@ -67,3 +67,17 @@ Validation: the complete relay suite ran 69 tests (67 passed, two local TCP test
 - Local playback origin, configurable public domains, bucket CORS / policy helpers and scoped connection test.
 - Password-protected dashboard, CSRF protection, bounded connections, key rotation, secret redaction and private settings.
 - SQLite operational history and optional aggregate visitor counts, with administrator-triggered import into MySQL / MariaDB.
+
+
+### Live audience captions — mobile-desktop-recording branch
+
+- Optional local faster-whisper recognition of HLS fMP4 audio, independent of
+  desktop/local recording captions; selectable mobile-only or all inputs.
+- Administrator controls for model, language, compute device, speech context
+  and bounded additional publication delay. Missing/late recognition falls
+  back to empty WebVTT rather than blocking the broadcast.
+- HLS timestamp-mapped subtitle rendition for local and S3-compatible delivery;
+  the existing player offers its native caption controls. Public auto-caption
+  availability note, scoped retention and private worker status.
+- Added real fMP4 timestamp extraction, bounded deadline and S3 publication
+  tests. Real model and browser validation remain deployment checks.

@@ -191,3 +191,40 @@ FFmpeg and optional PyMySQL remain separately installed dependencies with their 
 ### Desktop mobile recording
 
 In **Mobile input → Desktop mobile recordings**, generate a dedicated key and configure the Desktop app’s Mobile recording settings. The authenticated desktop receives original mobile H.264/AAC packets independently of the public HLS player or the Relay MP4 recorder. Rotation or disabling desktop access discards queued media and clears the phone's recording request without stopping Relay's independent recorder. Phone logout affects only that browser's publisher. See the [setup guide](../docs/mobile-recording.md) and [security audit](../SECURITY.md).
+
+
+## Live audience captions (optional)
+
+Install the relay's optional local recognizer with `./install.sh --captions`
+(combine with `--mysql` if needed). In the administrator dashboard, open
+**Audience captions** between broadcasts. Enable captions independently of
+mobile/relay recording, choose the source (mobile only or all inputs), model,
+language, CPU/CUDA, recognition threads and whether model downloads are allowed.
+The default is disabled. Cached models are stored in the relay data directory
+under `whisper-models/`; the relay otherwise requires explicit permission to
+download a model. Speech is processed locally, not sent to a transcription API.
+
+Set **Speech context window** (2–12 seconds, default 4) and **Additional audience
+delay** (0–15 seconds, default 5). The worker groups finished HLS fragments for
+recognition; the effective window rounds up to the next fragment. Publication
+holds media for the configured delay after segment completion, independently of
+the recognizer. Existing encoding, HLS and player buffering add their own latency.
+If a model is unavailable, overloaded or late, the relay publishes an empty
+subtitle segment and continues playing. Increase the delay or use a smaller
+local model if cues arrive too late. The relay status shows model loading,
+recognition, degraded or unavailable.
+
+An HLS subtitle rendition provides a selectable **Auto-generated captions**
+track in compatible players (the existing Video.js player / native controls).
+Caption appearance uses the player/browser capabilities, not burned-in pixels.
+Audio-only broadcasts also receive subtitle segments. Avoid selecting all inputs
+if your desktop already broadcasts burned-in captions. Download an updated
+viewer export for the caption-availability note; the new subtitle rendition is
+advertised by the media master playlist itself.
+
+Local and S3-compatible delivery both publish WebVTT segments before manifests.
+Use the existing public media CORS and cache settings; do not cache live
+playlists, and allow `.vtt` GET/HEAD. Captions are public wherever the broadcast is
+public and follow the normal media retention. No permanent transcription history
+or desktop cue-upload endpoint is provided yet. Delayed playback follows a new
+session on input takeover; final late cues may be omitted when a source ends.

@@ -18,6 +18,9 @@ DEFAULTS = {
     "transcode": {"mode": "video", "height": 720, "fps": 30, "video_kbps": 2500, "audio_kbps": 128,
                   "preset": "veryfast", "threads": 2, "segment_seconds": 2, "window_segments": 8,
                   "retention_seconds": 120, "max_cache_mb": 512},
+    "audience_captions": {"enabled": False, "source": "mobile", "model": "base.en", "language": "en",
+                          "device": "cpu", "threads": 2, "speech_window": 4, "delay_seconds": 5,
+                          "download_model": False},
     "recording": {"mode": "manual", "tracks": "source", "segment_minutes": 15, "max_total_mb": 10240,
                   "min_free_mb": 256, "retention_days": 0, "delete_oldest": False},
     "mobile": {"enabled": False, "application": "mobile", "stream_key": "", "password_hash": "",
@@ -87,6 +90,8 @@ def validate(values):
               ("transcode", "segment_seconds"): (1, 10), ("transcode", "window_segments"): (4, 30),
               ("transcode", "retention_seconds"): (30, 86400), ("transcode", "max_cache_mb"): (32, 65536),
               ("s3", "retention_seconds"): (30, 86400), ("database", "port"): (1, 65535),
+              ("audience_captions", "threads"): (1, 8), ("audience_captions", "speech_window"): (2, 12),
+              ("audience_captions", "delay_seconds"): (0, 15),
               ("recording", "segment_minutes"): (1, 240), ("recording", "max_total_mb"): (32, 1048576),
               ("recording", "min_free_mb"): (0, 1048576), ("recording", "retention_days"): (0, 3650),
               ("mobile", "idle_seconds"): (10, 60), ("mobile", "max_minutes"): (1, 1440),
@@ -101,6 +106,9 @@ def validate(values):
             ("s3", "addressing", {"path", "virtual"}), ("viewer", "theme", {"dark", "light"}),
             ("viewer", "accent", {"pink", "green", "purple", "blue", "red", "orange"}),
             ("recording", "mode", {"off", "manual", "auto"}),
+            ("audience_captions", "source", {"mobile", "all"}),
+            ("audience_captions", "device", {"cpu", "cuda"}),
+            ("audience_captions", "model", {"tiny.en", "base.en", "small.en", "tiny", "base", "small", "medium", "large-v3", "turbo"}),
             ("recording", "tracks", {"source", "audio"}),
             ("mobile", "network_mode", {"private", "allowlist", "public", "any"}),
             ("database", "engine", {"sqlite", "mysql"})):
@@ -156,7 +164,14 @@ def validate(values):
         raise ValueError("Use a valid lowercase S3 bucket name.")
     if result["s3"]["enabled"] and not all(result["s3"][k] for k in ("bucket", "access_key", "secret_key")):
         raise ValueError("S3 delivery needs a bucket, access key and secret key.")
+    captions = result["audience_captions"]
+    if not re.fullmatch(r"auto|[a-z]{2,3}", captions["language"]):
+        raise ValueError("Use auto or a Whisper language code.")
+    if captions["model"].endswith(".en") and captions["language"] != "en":
+        raise ValueError("English-only caption models require language en.")
     minimum = result["transcode"]["segment_seconds"] * result["transcode"]["window_segments"] * 2
+    if captions["enabled"]:
+        minimum += captions["delay_seconds"] + captions["speech_window"]
     for section in ("transcode", "s3"):
         if section != "transcode" and not result[section]["enabled"]:
             continue
