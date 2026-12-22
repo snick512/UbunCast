@@ -265,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.file(ROOT / "viewer" / name)
             if path.startswith("/media/"):
                 name = path[len("/media/"):]
-                if re.fullmatch(r"(?:live\.(?:m3u8|json)|[a-f0-9]{32}/(?:(?:stream|captions)\.m3u8|init\.mp4|segment_[0-9]+\.(?:m4s|vtt)))", name):
+                if re.fullmatch(r"(?:live\.(?:m3u8|json)|[a-f0-9]{32}/(?:(?:master|stream|captions)\.m3u8|init\.mp4|segment_[0-9]+\.(?:m4s|vtt)))", name):
                     return self.file(self.relay.media / name, public=True,
                                      cache="no-store" if name.endswith((".m3u8", ".json")) else "public, max-age=31536000, immutable")
             if path == "/api/session":

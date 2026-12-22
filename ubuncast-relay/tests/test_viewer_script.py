@@ -19,7 +19,7 @@ class Element{constructor(){this.hidden=false;this.textContent='';this.classes=n
 const nodes=Object.fromEntries(['title','description','state','standby','standby-title','standby-detail','error','theme'].map(key=>[key,new Element()]));
 const document={baseURI:'https://watch.example.com/',body:new Element(),documentElement:new Element(),getElementById:id=>nodes[id],title:''};
 const location={protocol:'https:'},localStorage={getItem:()=>null,setItem(){}};
-class URL{constructor(value,base){const match=/^(https?):\/\/([^/?#]+)([^?#]*)/.exec(value);if(!match)throw new Error('Invalid URL');this.protocol=match[1]+':';this.username=match[2].includes('@')?'bad':'';this.password='';this.href=value;this.searchParams={set:(key,value)=>{this.href=this.href.split('?')[0]+'?'+key+'='+encodeURIComponent(value);}};}}
+class URL{constructor(value,base){if(!/^https?:/.test(value)&&base)value=base.slice(0,base.lastIndexOf('/')+1)+value;const match=/^(https?):\/\/([^/?#]+)([^?#]*)/.exec(value);if(!match)throw new Error('Invalid URL');this.protocol=match[1]+':';this.username=match[2].includes('@')?'bad':'';this.password='';this.href=value;this.searchParams={set:(key,value)=>{this.href=this.href.split('?')[0]+'?'+key+'='+encodeURIComponent(value);}};}}
 let now=1000000;Date.now=()=>now;
 const config={title:'My live show',description:'Welcome.',source_url:'https://media.example.com/live/live.m3u8',status_url:'https://media.example.com/live/live.json',theme:'dark',accent:'pink',analytics_url:''};
 let broadcast={live:true,updated_at:now/1000,session:'first'};
@@ -84,10 +84,12 @@ class Events {
   constructor(){this.events=new Map();}
   addEventListener(name,fn){if(!this.events.has(name))this.events.set(name,new Set());this.events.get(name).add(fn);}
   removeEventListener(name,fn){this.events.get(name)?.delete(fn);}
-  emit(name){for(const fn of this.events.get(name)||[])fn();}
+  emit(name){for(const fn of this.events.get(name)||[])fn({type:name});}
 }
 for(const id of ['cc-toggle','cc-status','pip-toggle','pip-status','viewer-control-message','caption-note'])nodes[id]=new Element();
-const media=Object.assign(new Events(),{readyState:0,videoWidth:0});
+const media=Object.assign(new Events(),{readyState:0,videoWidth:0,videoHeight:0});
+const stage={values:{},style:{setProperty(name,value){stage.values[name]=value;}}};
+document.querySelector=selector=>selector==='.stage'?stage:null;
 const tracks=Object.assign(new Events(),{length:0});
 const track=(kind,mode='disabled')=>({kind,mode});
 const cc=track('captions'),sub=track('subtitles'),metadata=track('metadata','hidden');
@@ -145,6 +147,32 @@ broadcast.live=true;broadcast.session='next';await timers[0]();
 assert.equal(nodes['cc-toggle'].disabled,true);
 Object.assign(tracks,{0:cc,length:1});tracks.emit('addtrack');
 assert.equal(nodes['cc-toggle'].disabled,false);
+""")
+
+    def test_session_master_switches_aspect_and_retains_caption_choice(self):
+        self.run_viewer(r"""
+const portrait='a'.repeat(32),landscape='b'.repeat(32);
+Object.assign(broadcast,{session:portrait,manifest:portrait+'/master.m3u8',captions:true,video_orientation:'portrait'});
+await timers[0]();
+assert.equal(player.sources.at(-1),'https://media.example.com/live/'+portrait+'/master.m3u8');
+assert.equal(stage.values['--media-aspect'],String(9/16));
+media.videoWidth=720;media.videoHeight=1280;media.emit('loadedmetadata');
+Object.assign(tracks,{0:cc,length:1});tracks.emit('addtrack');
+nodes['cc-toggle'].onclick();
+assert.equal(cc.mode,'showing');
+tracks.length=0;tracks.emit('removetrack');
+Object.assign(broadcast,{session:landscape,manifest:landscape+'/master.m3u8',video_orientation:'landscape'});
+await timers[0]();
+assert.equal(player.sources.at(-1),'https://media.example.com/live/'+landscape+'/master.m3u8');
+assert.equal(stage.values['--media-aspect'],String(16/9));
+media.videoWidth=1280;media.videoHeight=720;media.emit('loadedmetadata');
+const next=track('subtitles');Object.assign(tracks,{0:next,length:1});tracks.emit('addtrack');
+assert.equal(next.mode,'showing');assert.equal(nodes['cc-toggle']['aria-pressed'],'true');
+nodes['cc-toggle'].onclick();assert.equal(next.mode,'disabled');
+Object.assign(broadcast,{captions:false,manifest:'https://evil.example/fake.m3u8'});
+await timers[0]();
+assert.equal(player.sources.at(-1),'https://media.example.com/live/live.m3u8?broadcast='+landscape);
+assert.match(nodes['caption-note'].textContent,/not available/);
 """)
 
     def test_picture_in_picture_native_events_error_and_offline(self):

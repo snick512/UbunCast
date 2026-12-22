@@ -11,3 +11,10 @@
 .viewer-controls button:disabled{cursor:not-allowed;color:var(--muted);border-color:var(--border)}
 .viewer-controls button:disabled .control-state{color:inherit}
 @media(max-width:420px){.viewer-controls button{flex:1 1 auto;justify-content:center}}
+
+/* Match the active video's actual format. A new session resets the ratio
+   before the next video's metadata arrives; rotating the phone is CSS-only. */
+.stage{--media-aspect:1.77777778;--stage-height:82svh;aspect-ratio:var(--media-aspect);width:min(100%,calc(var(--stage-height)*var(--media-aspect)));min-height:0;max-height:var(--stage-height);margin-inline:auto}
+.stage>.video-js .vjs-tech{object-fit:contain}
+.audio .stage{aspect-ratio:3/1;width:100%;min-height:190px}
+@media(orientation:landscape) and (max-height:550px){main{padding:12px 16px}header{margin-bottom:12px}.broadcast-heading{margin-bottom:10px}.eyebrow{margin-bottom:4px}h1{font-size:24px}.stage{--stage-height:calc(100svh - 70px)}.viewer-controls{margin-top:8px}}

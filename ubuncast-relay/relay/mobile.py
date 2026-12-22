@@ -65,6 +65,7 @@ class Bridge:
         self.credit, self.updated = max(2 * MIB, self.rate * 2), time.monotonic()
         self.source = relay.begin("mobile", self.disconnect, owner=owner)
         self.source.expect_video = not audio_only
+        self.source.orientation = "auto" if audio_only else orientation
         try:
             self.process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE, bufsize=0, start_new_session=True)

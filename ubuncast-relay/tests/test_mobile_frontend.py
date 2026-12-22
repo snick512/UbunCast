@@ -229,6 +229,24 @@ assert.equal(nodes['viewfinder-fullscreen'].disabled,true);
 await stopLive();
 """)
 
+    def test_landscape_falls_back_to_native_camera_and_avoids_level_3_h264(self):
+        self.run_broadcaster(r"""
+nodes.orientation.value='landscape';
+const native=navigator.mediaDevices.getUserMedia;
+let attempted=0;
+navigator.mediaDevices.getUserMedia=constraints=>{
+  if(++attempted===1){const error=new Error('Width not supported');error.name='OverconstrainedError';return Promise.reject(error);}
+  return native(constraints);
+};
+supportedTypes=['video/mp4','video/mp4;codecs=avc1.42E01E,mp4a.40.2'];
+await goLive();
+assert.equal(attempted,2);
+assert.equal(captures[0].constraints.video.width,undefined);
+assert.equal(recorders[0].mimeType,'video/mp4');
+assert.equal(JSON.parse(websockets[0].sent[0]).orientation,'landscape');
+await stopLive();
+""")
+
     def test_immersive_fallback_preserves_capture_and_exits_on_stop(self):
         self.run_broadcaster(r"""
 const behind=new Element();document.querySelectorAll=()=>[behind];

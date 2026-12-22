@@ -111,6 +111,7 @@ class HTTPTests(unittest.TestCase):
         directory.mkdir()
         (directory / "segment_000000000.vtt").write_text("WEBVTT\n\n")
         (directory / "captions.m3u8").write_text("#EXTM3U\n")
+        (directory / "master.m3u8").write_text("#EXTM3U\n")
         (directory / "encoder.m3u8").write_text("private")
         (directory / "caption-status").write_text("loading")
         (directory / "segment_000000001.vtt.draft").write_text("private")
@@ -121,6 +122,7 @@ class HTTPTests(unittest.TestCase):
         code, headers, _ = self.call("GET", prefix + "captions.m3u8")
         self.assertEqual(code, 200)
         self.assertIn("no-store", headers["Cache-Control"])
+        self.assertEqual(self.call("GET",prefix+"master.m3u8")[0],200)
         for name in ("encoder.m3u8", "caption-status", "segment_000000001.vtt.draft"):
             self.assertNotEqual(self.call("GET", prefix + name)[0], 200)
 

@@ -223,6 +223,14 @@ viewer export for the caption-availability note; the new subtitle rendition is
 advertised by the media master playlist itself.
 
 Local and S3-compatible delivery both publish WebVTT segments before manifests.
+Each new broadcast now advertises its own session-specific master playlist
+in live.json; the viewer uses it when present, retaining compatibility with
+the older global master. This keeps portrait/landscape and caption track
+selection tied to the actual input session. Clear any CDN rules that cache
+mutable HLS manifests or status responses.
+If captions are set to Mobile only, a desktop fallback has no relay-generated
+caption track by design; the administrator status distinguishes an excluded
+desktop input from disabled captions and model errors.
 Use the existing public media CORS and cache settings; do not cache live
 playlists, and allow `.vtt` GET/HEAD. Captions are public wherever the broadcast is
 public and follow the normal media retention. No permanent transcription history

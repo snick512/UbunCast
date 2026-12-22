@@ -182,7 +182,7 @@ function supported() {
 }
 function mime(audioOnly) {
   const candidates=audioOnly?['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm']:
-    ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];
+    ['video/mp4','video/mp4;codecs=avc1.42E028,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm'];
   const chosen=candidates.find(value=>MediaRecorder.isTypeSupported(value));
   if (!chosen) throw new Error('No supported MP4 or WebM capture format was found in this browser.');
   return chosen;
@@ -210,9 +210,18 @@ function meter(media) {
 }
 async function preview() {
   supported(); const current=++generation; const p=profile(), frame=cameraFrame(p); closePreview();
-  const media=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
+  const constraints={audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
     video:$('mode').value==='audio'?false:{facingMode:{ideal:facing},height:{ideal:frame.height},width:{ideal:frame.width},
-      ...(orientation()==='auto'?{}:{aspectRatio:{ideal:frame.width/frame.height}}),frameRate:{ideal:p.fps,max:p.fps}}});
+      ...(orientation()==='auto'?{}:{aspectRatio:{ideal:frame.width/frame.height}}),frameRate:{ideal:p.fps,max:p.fps}}};
+  let media;
+  try{media=await navigator.mediaDevices.getUserMedia(constraints);}
+  catch(error){
+    if(current!==generation||!constraints.video||!['OverconstrainedError','ConstraintNotSatisfiedError'].includes(error.name))throw error;
+    // Use the camera's native geometry when its browser cannot fulfill the
+    // requested size. The relay still creates the selected output canvas.
+    media=await navigator.mediaDevices.getUserMedia({audio:constraints.audio,
+      video:{facingMode:{ideal:facing},frameRate:{ideal:p.fps}}});
+  }
   if(current!==generation){media.getTracks().forEach(track=>track.stop());throw new Error('Camera request cancelled.');}
   stream=media; media.getAudioTracks().forEach(track=>track.enabled=!muted); $('preview').srcObject=media;
   $('preview-empty').hidden=$('mode').value!=='audio';

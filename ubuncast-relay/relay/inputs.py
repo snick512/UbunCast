@@ -15,6 +15,7 @@ class Input:
         self.started = self.last_media = time.monotonic()
         self.headers, self.origin, self.ended = {}, None, False
         self.expect_video = False
+        self.orientation = "auto"
         self.desktop_subscribers = set()
         self.desktop_recording_requested = None
 

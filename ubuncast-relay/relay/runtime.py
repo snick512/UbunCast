@@ -59,6 +59,7 @@ class Job:
         self.stopped, self.close_lock = threading.Event(), threading.Lock()
         self.closed, self.error = False, ""
         self.recordings = recordings
+        self.orientation = "auto"
         options = settings.get("audience_captions", {})
         enabled = options.get("enabled", False) and (role == "mobile" or options["source"] == "all")
         self.captions = None
@@ -217,6 +218,7 @@ class Relay:
         if self.active_input is source:
             return
         job = Job(self.config.snapshot(), self.media, self.recordings, source.role)
+        job.orientation = source.orientation
         try:
             if self.job:
                 self.finish_job(self.job)
@@ -311,6 +313,7 @@ class Relay:
             caption_track = bool(live and job.captions)
             return {"live": live, "updated_at": int(time.time()) // 5 * 5 if live else self.changed_at,
                     "session": job.id if live else "", "captions": caption_track,
+                    "video_orientation": job.orientation if live else "auto",
                     "caption_state": job.captions.state() if caption_track else "off",
                     "title": self.config.values["viewer"]["title"],
                     "state": "live" if live else "receiving" if job or self.inputs else "listening" if receiver else "offline"}
@@ -344,7 +347,10 @@ class Relay:
                            "stats": self.store.stats(), "events": self.store.events(search),
                            "recording": self.recordings.state(),
                            "inputs": self.input_state(),
-                           "audience_captions": self.job.captions.state() if self.job and self.job.captions else "off",
+                           "audience_captions": self.job.captions.state() if self.job and self.job.captions else (
+                               "disabled" if not self.config.values["audience_captions"]["enabled"] else
+                               "source-excluded" if self.active_input and self.active_input.role != "mobile"
+                               and self.config.values["audience_captions"]["source"] == "mobile" else "off"),
                            "viewer": self.viewer_config(absolute=True)})
         return result
 
@@ -424,14 +430,24 @@ class Relay:
                         text = None
                     if text:
                         bandwidth = ((settings["transcode"]["video_kbps"] if settings["transcode"]["mode"] == "video" else 0) + settings["transcode"]["audio_kbps"]) * 1200
-                        master = master_playlist(latest.id, bandwidth,
-                                                 settings["audience_captions"]["language"] if latest.captions else None)
+                        language = settings["audience_captions"]["language"] if latest.captions else None
+                        session_master = master_playlist(latest.id, bandwidth, language, relative=True)
+                        session_path = latest.directory / "master.m3u8"
+                        if not session_path.exists() or session_path.read_text() != session_master:
+                            atomic_write(session_path, session_master)
+                        master = master_playlist(latest.id, bandwidth, language)
                         path = self.media / "live.m3u8"
                         if not path.exists() or path.read_text() != master:
                             atomic_write(path, master)
                 except (OSError, ValueError):
                     text = None
-            self.write_status(status if text else {**status, "live": False, "session": ""})
+            # Advertise the session-specific master only once it and its media
+            # have committed. Older viewers still have the global master.
+            if text and status["live"] and status["session"] == latest.id:
+                status["manifest"] = latest.id + "/master.m3u8"
+            else:
+                status = {**status, "live": False, "session": "", "captions": False, "caption_state": "off"}
+            self.write_status(status)
             now = time.monotonic()
             bucket = bucket_settings(settings)
             if bucket and now >= self.next_delivery:

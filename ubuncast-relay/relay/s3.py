@@ -128,19 +128,20 @@ def references(text):
     return files
 
 
-def master_playlist(session, bandwidth=3000000, caption_language=None):
+def master_playlist(session, bandwidth=3000000, caption_language=None, relative=False):
     # One media rendition; the optional independent WebVTT track is selectable.
+    prefix = "" if relative else session + "/"
     result = "#EXTM3U\n#EXT-X-VERSION:7\n"
     if caption_language is not None:
         language = "und" if caption_language == "auto" else caption_language
         if not re.fullmatch(r"[a-z]{2,3}", language):
             raise ValueError("Invalid caption language")
         result += (f'#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="speech",NAME="Auto-generated captions",'
-                   f'LANGUAGE="{language}",DEFAULT=NO,AUTOSELECT=YES,FORCED=NO,URI="{session}/captions.m3u8"\n')
+                   f'LANGUAGE="{language}",DEFAULT=NO,AUTOSELECT=YES,FORCED=NO,URI="{prefix}captions.m3u8"\n')
     result += f"#EXT-X-STREAM-INF:BANDWIDTH={bandwidth}"
     if caption_language is not None:
         result += ',SUBTITLES="speech"'
-    return result + f"\n{session}/stream.m3u8\n"
+    return result + f"\n{prefix}stream.m3u8\n"
 
 
 class Publisher:
@@ -185,9 +186,16 @@ class Publisher:
             body = text.encode()
             self.client.put(key, body, "application/vnd.apple.mpegurl", mutable=True)
             self.store.uploaded(key, len(body), self.target)
+            # A unique session path prevents CDN/browser caches of the global
+            # master from silently keeping the viewer on the previous input.
+            key = self.key(session + "/master.m3u8")
+            body = master_playlist(session, self.bandwidth, caption_language, relative=True).encode()
+            if not self.store.has_upload(key, self.target):
+                self.client.put(key, body, "application/vnd.apple.mpegurl", mutable=True)
+                self.store.uploaded(key, len(body), self.target)
             self.client.put(self.key("live.m3u8"), master_playlist(session, self.bandwidth, caption_language).encode(), "application/vnd.apple.mpegurl", mutable=True)
             self.last_playlist = identity
-        self.protected = protected | {self.key(session + "/stream.m3u8")}
+        self.protected = protected | {self.key(session + "/stream.m3u8"), self.key(session + "/master.m3u8")}
         if subtitle_text is not None:
             self.protected.add(self.key(session + "/captions.m3u8"))
         self.status(status)
@@ -206,7 +214,7 @@ class Publisher:
         for row in rows:
             key = row["object_key"]
             # The ledger records only this application's completed uploads. Never scan a bucket.
-            owned = re.fullmatch(re.escape(self.settings["prefix"]) + r"/[a-f0-9]{32}/(?:init\.mp4|(?:stream|captions)\.m3u8|segment_[0-9]+\.(?:m4s|vtt))", key)
+            owned = re.fullmatch(re.escape(self.settings["prefix"]) + r"/[a-f0-9]{32}/(?:init\.mp4|(?:master|stream|captions)\.m3u8|segment_[0-9]+\.(?:m4s|vtt))", key)
             if key not in self.protected and owned:
                 self.client.delete(key)
                 self.store.query("DELETE FROM uploads WHERE object_key=? AND target=?", (key, self.target))

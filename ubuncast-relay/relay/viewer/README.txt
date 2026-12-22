@@ -31,7 +31,10 @@ start playback; mobile browser autoplay policies are respected. This is live
 HLS with a rolling window, not an on-demand recording archive.
 
 The viewer's CC button toggles available caption/subtitle tracks after the
-player discovers them. Use the Video.js captions menu to choose a language
+player discovers them. The selection is remembered across input changes.
+The player resizes to the incoming video dimensions, whether landscape or
+portrait. Updated relays advertise a per-broadcast master playlist so a
+previous session cannot be reused by a cached global master. Use the Video.js captions menu to choose a language
 or customize captions. Picture-in-Picture opens a floating video window on
 supported browsers after video loads; its availability and whether captions
 appear in that window depend on the browser. Audio-only feeds do not have PiP.

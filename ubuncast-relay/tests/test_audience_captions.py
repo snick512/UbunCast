@@ -73,6 +73,9 @@ class CaptionTests(unittest.TestCase):
         self.assertIn('SUBTITLES="speech"', text)
         self.assertIn('LANGUAGE="en"', text)
         self.assertIn("captions.m3u8", text)
+        relative = master_playlist("a"*32, caption_language="en", relative=True)
+        self.assertIn('URI="captions.m3u8"', relative)
+        self.assertNotIn("a"*32, relative)
         for name in ("../malicious.m4s", "https://evil.test/file.m4s"):
             with self.assertRaises(ValueError):
                 parse_playlist(RAW.replace("segment_000000007.m4s", name))
@@ -98,6 +101,10 @@ class CaptionTests(unittest.TestCase):
                 track = prefix + session.name + "/captions.m3u8"
                 self.assertLess(paths.index(cue), paths.index(track))
                 self.assertLess(paths.index(track), paths.index(prefix + "live.m3u8"))
+                session_master = prefix + session.name + "/master.m3u8"
+                self.assertLess(paths.index(track), paths.index(session_master))
+                self.assertLess(paths.index(session_master), paths.index(prefix + "live.json"))
+                self.assertIn('URI="captions.m3u8"', service.objects[session_master].decode())
                 self.assertIn("text/vtt", service.metadata[cue]["Content-Type"])
                 self.assertIn("captions.m3u8", service.objects[prefix + "live.m3u8"].decode())
                 self.assertEqual(service.auth_errors, [])
@@ -134,6 +141,58 @@ class CaptionTests(unittest.TestCase):
                 later, cues = recognize(job.directory, segments[1:2], FakeModel(), "en")
                 self.assertGreater(later, earlier)
                 self.assertEqual(cues, [(.1, .5, "fixture")])
+
+    @unittest.skipUnless(FFMPEG, "FFmpeg required")
+    def test_landscape_browser_hls_has_a_matching_captioned_session_master(self):
+        from relay.mobile import Bridge
+        from tests.test_mobile_browser_ingest import browser_fixture
+        import json
+        import subprocess
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("NumPy is optional")
+        with tempfile.TemporaryDirectory() as d, memory_relay() as relay:
+            Path(d, "faster_whisper.py").write_text(
+                'from types import SimpleNamespace\n'
+                'class WhisperModel:\n'
+                ' def __init__(self, *args, **kwargs): pass\n'
+                ' def transcribe(self, audio, **kwargs):\n'
+                '  return iter([SimpleNamespace(start=.15,end=.85,text="landscape fixture")]), None\n')
+            enable(relay)
+            settings = relay.config.snapshot()
+            settings["audience_captions"].update(enabled=True, source="mobile", speech_window=2, delay_seconds=3)
+            relay.config.save(settings)
+            env = d + os.pathsep + os.environ.get("PYTHONPATH", "")
+            with patch.dict(os.environ, {"PYTHONPATH": env}):
+                bridge = Bridge(relay, "video/mp4", False, lambda: None, orientation="landscape", video_height=480)
+                try:
+                    raw = browser_fixture(size="180x320")
+                    for i in range(0,len(raw),32768):
+                        bridge.offer(raw[i:i+32768])
+                    until(lambda: relay.job and (relay.job.directory / "encoder.m3u8").exists())
+                    job = relay.job
+                    def published():
+                        relay.maintain_once()
+                        return (job.directory / "master.m3u8").exists() and any(
+                            "landscape fixture" in path.read_text() for path in job.directory.glob("*.vtt"))
+                    until(published, timeout=15)
+                    status = json.loads((relay.media / "live.json").read_text())
+                    self.assertEqual(status["session"],job.id)
+                    self.assertEqual(status["video_orientation"],"landscape")
+                    self.assertTrue(status["captions"])
+                    self.assertEqual(status["manifest"],job.id+"/master.m3u8")
+                    master=(job.directory/"master.m3u8").read_text()
+                    self.assertIn('URI="captions.m3u8"',master)
+                    _, segments = parse_playlist((job.directory / "stream.m3u8").read_text())
+                    fragment = (job.directory/"init.mp4").read_bytes() + (job.directory/segments[0].file).read_bytes()
+                    result=subprocess.run(["ffprobe","-v","error","-select_streams","v:0","-show_streams","-of","json",
+                        "-f","mp4","pipe:0"],input=fragment,capture_output=True,check=True,timeout=10)
+                    video=json.loads(result.stdout)["streams"][0]
+                    self.assertGreater(video["width"],video["height"])
+                    self.assertEqual(video["display_aspect_ratio"],"16:9")
+                finally:
+                    bridge.close()
 
     @unittest.skipUnless(FFMPEG, "FFmpeg required")
     def test_worker_publishes_caption_for_mobile_video(self):
