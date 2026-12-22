@@ -1,2 +1,0 @@
-# Install in .venv-semgrep to isolate the scanner's dependencies from the app.
-semgrep==1.190.0

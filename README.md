@@ -1,6 +1,6 @@
 # UbunCast
 
-**[Project website](https://snick512.github.io/UbunCast/) · [Relay guide](ubuncast-relay/README.md) · [Install](#install) · [Quick guide](#quick-guide) · [Security tools](security/README.md)**
+**[Project website](https://snick512.github.io/UbunCast/) · [Relay guide](ubuncast-relay/README.md) · [Install](#install) · [Quick guide](#quick-guide)**
 
 **Your voice. Your music. Your broadcast.**
 

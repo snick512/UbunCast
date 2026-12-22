@@ -1,45 +1,5 @@
 # Security policy and audit
 
-## December 22, 2026 — additional security tooling (unreleased)
-
-Added [development security tools and commands](security/README.md) for full-history
-Gitleaks scanning, Python / JavaScript Semgrep checks, ShellCheck, generated
-Hypothesis parser / session tests, Trivy dependency / host-package checks, and
-authenticated local ZAP passive checks. Existing Bandit, pip-audit, policy and
-regression gates remain available.
-
-The new [GitHub security workflow](.github/workflows/security.yml) and
-[web security workflow](.github/workflows/security-web.yml) run on pushes, pull
-requests, manual dispatch and weekly schedules after the files are pushed and
-Actions is enabled. Actions use full commit pins and read-only repository
-permissions. Binary scanner downloads use reviewed version / SHA-256 pins.
-Both GitHub dependency jobs and the existing Gitea gate include `mysql,captions`.
-
-ZAP uses temporary loopback services, random temporary credentials and actual
-HTTP handlers, with an inert desktop controller and disabled media/cloud
-activity. It checks public and authenticated reads plus administrator/mobile
-role boundaries. Medium / high alerts, absent rules, absent traffic and scanner
-errors fail. Its report omits credentials, cookies, bodies and evidence.
-The Trivy source CI job audits exact Python versions; `make security-host` must
-be run separately on deployment machines for their OS-packaged native libraries.
-
-Local validation: the offline policy passed; 20 focused desktop security tests,
-24 focused Relay security / WebSocket / network-policy tests, and 12 new tooling /
-HTTP-fixture checks passed. Both GitHub workflow files and the updated Gitea file
-parse as YAML and retain full SHA action pins / read-only permissions; Gitleaks
-TOML, toolchain JSON, rule YAML, Python syntax and shell syntax were checked.
-
-Scanner downloads / package installation were unavailable in this environment,
-and loopback listener creation was refused. Consequently no independent Gitleaks,
-Semgrep, ShellCheck, Trivy, Bandit, pip-audit, Hypothesis-generated or live ZAP
-clearance is claimed. `make security-properties` failed on missing Hypothesis;
-the local web smoke command also failed on unavailable listeners. All seeded
-web routes, actual logins and role-isolation responses were separately exercised
-through the real handlers using in-memory HTTP transports. GitHub Actions,
-Semgrep's own rule validation / fixture runner, the generated tests and actual
-ZAP startup / proxy checks remain to be executed on a network-enabled runner.
-No GitHub workflow execution or production scan is implied by adding these files.
-
 ## December 22, 2026 — follow-up live publishing and captions audit (unreleased)
 
 Reviewed the feature branch at `38eb679b751d18430e29a7f679eef36b0b923ecf`
