@@ -18,7 +18,7 @@ import zipfile
 
 from .config import validate
 from .delivery import bucket_settings, viewer_cors
-from .s3 import S3
+from .s3 import S3, media_cache_control
 from .security import Sessions, hash_password, verify_password
 from .http_security import RequestError, read_json
 from . import mobile_http, desktop_recording
@@ -97,7 +97,15 @@ class Handler(BaseHTTPRequestHandler):
             return False
         origin = self.headers.get("Origin", "")
         config = self.relay.config.values["server"]
-        allowed = {config["public_url"].rstrip("/"), "http://" + self.headers.get("Host", "")}
+        host = self.headers.get("Host", "").lower()
+        allowed = {config["public_url"].rstrip("/")}
+        # Do not infer a cleartext origin for the configured HTTPS public host.
+        # Allow direct loopback administration (including the local HTTP default).
+        port = self.server.server_address[1]
+        if host in {f"127.0.0.1:{port}", f"localhost:{port}"}:
+            allowed.add("http://" + host)
+        elif urlsplit(config["public_url"]).scheme == "http" and host == f"{config['host']}:{port}":
+            allowed.add("http://" + host)
         if public and config["viewer_origin"]:
             allowed.add(config["viewer_origin"].rstrip("/"))
         return origin in allowed
@@ -151,9 +159,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Security-Policy", policy)
         if public:
             origin = self.headers.get("Origin", "")
+            self.send_header("Vary", "Origin")
             if origin and self.origin_ok(public=True):
                 self.send_header("Access-Control-Allow-Origin", origin)
-                self.send_header("Vary", "Origin")
                 self.send_header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
         for key, value in (extra or {}).items():
             self.send_header(key, value)
@@ -267,7 +275,7 @@ class Handler(BaseHTTPRequestHandler):
                 name = path[len("/media/"):]
                 if re.fullmatch(r"(?:live\.(?:m3u8|json)|[a-f0-9]{32}/(?:(?:master|stream|captions)\.m3u8|init\.mp4|segment_[0-9]+\.(?:m4s|vtt)))", name):
                     return self.file(self.relay.media / name, public=True,
-                                     cache="no-store" if name.endswith((".m3u8", ".json")) else "public, max-age=31536000, immutable")
+                                     cache="no-store" if name.endswith((".m3u8", ".json")) else media_cache_control(self.relay.config.values["transcode"]["retention_seconds"]))
             if path == "/api/session":
                 csrf = self.server.sessions.get(self.token())
                 return self.reply(200, {"authenticated": bool(csrf), "csrf": csrf})
@@ -316,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/login":
                 if not self.origin_ok():
                     raise PermissionError("Sign in from the dashboard origin.")
-                token, csrf = self.server.sessions.login(data.get("password"), self.relay.config.values["security"]["password_hash"], self.client_address[0])
+                token, csrf = self.server.sessions.login(data.get("password"), lambda: self.relay.config.values["security"]["password_hash"], self.client_address[0])
                 secure = "; Secure" if self.relay.config.values["server"]["public_url"].startswith("https:") else ""
                 return self.reply(200, {"csrf": csrf}, extra={"Set-Cookie": f"relay_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800{secure}"})
             if path == "/api/visit":

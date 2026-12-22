@@ -1,5 +1,63 @@
 # Security policy and audit
 
+## December 22, 2026 — follow-up live publishing and captions audit (unreleased)
+
+Reviewed the feature branch at `38eb679b751d18430e29a7f679eef36b0b923ecf`
+after the audience-caption recognition and landscape changes. Scope: repository
+policy and bundled asset integrity, administrator and mobile authentication,
+proxy origins, WebSocket framing, encoder/recognizer publication, local and
+bucket media delivery, and desktop-recording authorization regression checks.
+No live production endpoint was probed or modified. The earlier reviews remain
+historical evidence, not certification of this revision.
+
+| Assessment | Finding and remediation |
+| --- | --- |
+| Medium | **Credential revocation race:** a queued administrator or mobile login could retain a password hash read before a rotation and recreate a session after revocation. Read the current hash under the session lock; mobile login also rechecks its IP/publishing policy there. Regression tests simulate rotation immediately before login acquires that lock. |
+| Medium | **Ambiguous mobile controls and allocation:** WebSocket control messages previously accepted duplicate JSON keys, non-finite numbers and excessive nesting. Reuse the strict HTTP object decoder and reject oversized text/continuation frames before reading their masks or bodies. Binary media remains limited to 2 MiB. |
+| Medium | **Media filesystem boundary:** cloud publication and caption recognition/diagnostics previously followed symlinks and read files without an enforced read bound (or used a size check followed by a separate open). Open the session directory and regular files without following symlinks, refuse FIFOs and traversal, and verify size on the opened descriptor. Bound each media object and each recognition batch to 64 MiB, playlists to 128 KiB, VTT drafts/objects to 256 KiB; reject invalid, repeated or excessive HLS references. This is defense in depth if the private media directory can be damaged or modified; no remote file-write or disclosure was demonstrated. |
+| Medium | **Excessive public cache lifetime:** media and VTT objects previously advertised one-year immutable reuse even when retention was measured in seconds. New local responses and S3 uploads advertise a freshness lifetime of the lesser of 60 seconds or configured retention, with mandatory revalidation; manifests/status remain no-store. Public CORS responses always vary by Origin, including requests without an Origin. |
+| Medium | **Decoder work and diagnostics:** limit individual FFmpeg allocations (64 MiB) for browser ingest and caption decoding/probing, use one caption decoder thread, discard unbounded decoder stderr, retain the caption input and decoded-audio limits, and allowlist numeric/STT-stage/error-class diagnostics. Unknown strings, transcript fields and non-finite values are not presented in the dashboard. |
+| Low | **Origin scheme ambiguity:** a configured HTTPS public host implicitly admitted its HTTP origin. Require the configured public origin and retain direct loopback HTTP and explicitly configured HTTP origins for local development. |
+
+### Validation
+
+- Ten new regression tests passed, including simulated queued credential
+  rotations, oversized control header/fragment rejection without reading the
+  body, malformed JSON, symlink/FIFO/oversize rejection, S3 publication order
+  and cache policy, and caption diagnostic filtering.
+- Targeted existing relay suite: 64 passed, including real FFmpeg mobile
+  ingest, caption timing, browser WebSocket and storage delivery cases.
+- Complete relay suite: 149 discovered; 127 passed, 21 optional skips,
+  one known pre-existing failure. The unchanged baseline also fails
+  `test_mobile_preempts_only_when_ready_and_desktop_resumes_at_current_time`
+  because FFprobe reports a resumed start time of 2.021029 s (asserted <2 s).
+  No unrelated timestamp behavior or test threshold was changed.
+- Final caption/storage/security recheck after refining descriptor reads: 26 passed.
+- Desktop mobile-recording security subset: 6 passed.
+- Offline repository policy scan: passed once the five omitted binary assets
+  were restored from the exact upstream revision, Git-blob hashes matched, and
+  reviewed SHA-256 manifest verification succeeded. These are not changed
+  assets. The initial checkout-only scan failed on their absence.
+- Full release gate: **not passed**. Desktop regressions are not certified
+  (PySide6 is absent), the relay timing test above remains failing, Bandit and
+  pip-audit are unavailable, and no fresh dependency advisory assessment was
+  completed. No native/JavaScript CVE, fuzzing, production proxy, or physical
+  device assurance is claimed.
+
+### Operational limits
+
+Public HLS and captions are intentionally public when enabled. Short cache
+freshness is not deletion or access control: old cached/bucket objects keep
+their prior metadata, and viewers can retain copies. Purge old CDN objects if
+necessary and respect origin Cache-Control; CDN overrides may defeat it.
+The decoder allocation cap is per allocation, not an OS process-memory limit;
+keep FFmpeg and native libraries patched and run the relay without root.
+The private relay root and its trusted ancestors must remain operator-owned.
+The documented upstream Video.js integrity/SRI and release dependency-lock
+work below is still open; authoritative upstream artifact hashes were not
+available for verification here. Run the full release gate on a properly
+provisioned Ubuntu host before declaring release readiness.
+
 ## December 22, 2026 — mobile recording security review (unreleased)
 
 Reviewed the desktop / Relay mobile-recording feature at

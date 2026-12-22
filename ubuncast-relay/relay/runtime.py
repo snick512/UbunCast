@@ -14,6 +14,7 @@ from urllib.parse import quote
 import uuid
 
 from .config import atomic_write
+from .media_files import MAX_PLAYLIST_BYTES, read_media_file
 from .audience_captions import AudienceCaptions
 from .delivery import active_provider, bucket_settings
 from .rtmp import Receiver
@@ -425,7 +426,7 @@ class Relay:
             text = None
             if latest:
                 try:
-                    text = (latest.directory / "stream.m3u8").read_text()
+                    text = read_media_file(latest.directory, "stream.m3u8", MAX_PLAYLIST_BYTES).decode("utf-8")
                     files = references(text)
                     if not all((latest.directory / name).is_file() for name in files):
                         text = None
@@ -434,11 +435,11 @@ class Relay:
                         language = settings["audience_captions"]["language"] if latest.captions else None
                         session_master = master_playlist(latest.id, bandwidth, language, relative=True)
                         session_path = latest.directory / "master.m3u8"
-                        if not session_path.exists() or session_path.read_text() != session_master:
+                        if not session_path.exists() or read_media_file(latest.directory, session_path.name, MAX_PLAYLIST_BYTES).decode("utf-8") != session_master:
                             atomic_write(session_path, session_master)
                         master = master_playlist(latest.id, bandwidth, language)
                         path = self.media / "live.m3u8"
-                        if not path.exists() or path.read_text() != master:
+                        if not path.exists() or read_media_file(self.media, path.name, MAX_PLAYLIST_BYTES).decode("utf-8") != master:
                             atomic_write(path, master)
                 except (OSError, ValueError):
                     text = None

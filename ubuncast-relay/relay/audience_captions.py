@@ -17,9 +17,10 @@ import tempfile
 import time
 
 from .config import atomic_write, validate
+from .media_files import MAX_MEDIA_BYTES, MAX_PLAYLIST_BYTES, MAX_SUBTITLE_BYTES, read_media_file
 
 SEGMENT = re.compile(r"segment_([0-9]+)\.m4s")
-MAX_INPUT = 64 * 1024 * 1024
+MAX_INPUT = MAX_MEDIA_BYTES
 MAX_CUES = 128
 EMPTY = "WEBVTT\nX-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:0\n\n"
 
@@ -102,13 +103,12 @@ def recognize(directory, group, model, language, vad_filter=False, details=None)
     details["stage"] = "decoding"
     if not group:
         raise ValueError("No complete media segment")
-    paths = [directory / "init.mp4", *(directory / s.file for s in group)]
-    if sum(path.stat().st_size for path in paths) > MAX_INPUT:
-        raise ValueError("Caption batch exceeds input limit")
-    data = b"".join(path.read_bytes() for path in paths)
-    probe = subprocess.run(["ffprobe", "-v", "error", "-protocol_whitelist", "pipe", "-f", "mp4", "-select_streams", "a:0",
+    data = bytearray()
+    for name in ("init.mp4", *(s.file for s in group)):
+        data.extend(read_media_file(directory, name, MAX_INPUT - len(data)))
+    probe = subprocess.run(["ffprobe", "-v", "quiet", "-max_alloc", str(MAX_INPUT), "-protocol_whitelist", "pipe", "-f", "mp4", "-select_streams", "a:0",
                             "-read_intervals", "%+#1", "-show_entries", "packet=pts_time",
-                            "-of", "csv=p=0", "pipe:0"], input=data, capture_output=True, timeout=8, check=True)
+                            "-of", "csv=p=0", "pipe:0"], input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=8, check=True)
     values = probe.stdout.decode().strip().splitlines()
     if not values:
         raise ValueError("No audio timestamp in this batch")
@@ -116,11 +116,13 @@ def recognize(directory, group, model, language, vad_filter=False, details=None)
     if not math.isfinite(pts) or abs(pts) > 1e9:
         raise ValueError("Invalid audio timing")
     limit = min(32, sum(s.duration for s in group) + 2)
-    audio = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "pipe", "-f", "mp4", "-i", "pipe:0",
+    audio = subprocess.run(["ffmpeg", "-nostdin", "-v", "quiet", "-max_alloc", str(MAX_INPUT), "-threads", "1", "-protocol_whitelist", "pipe", "-f", "mp4", "-i", "pipe:0",
                             "-map", "0:a:0", "-vn", "-ar", "16000", "-ac", "1", "-t", str(limit),
-                            "-f", "f32le", "pipe:1"], input=data, capture_output=True, timeout=12, check=True)
+                            "-f", "f32le", "pipe:1"], input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=12, check=True)
     import numpy as np
     samples = np.frombuffer(audio.stdout, dtype="<f4")
+    if len(samples) > 32 * 16000 + 1600:
+        raise ValueError("Decoded audio exceeds sample limit")
     if not len(samples):
         raise ValueError("No decoded audio samples")
     if not np.isfinite(samples).all():
@@ -187,7 +189,7 @@ def probe_capture(data_directory, model_factory=None):
     if not status.get("live") or not status.get("captions") or not re.fullmatch(r"[a-f0-9]{32}", session):
         raise ValueError("A caption-enabled broadcast must be live")
     directory = root / "media" / session
-    _, segments = parse_playlist((directory / "encoder.m3u8").read_text())
+    _, segments = parse_playlist(read_media_file(directory, "encoder.m3u8", MAX_PLAYLIST_BYTES).decode("utf-8"))
     group, duration = [], 0
     for segment in reversed(segments):
         group.insert(0, segment)
@@ -196,15 +198,16 @@ def probe_capture(data_directory, model_factory=None):
             break
     if not group:
         raise ValueError("No complete audio fragments are available")
-    paths = [directory / "init.mp4", *(directory / segment.file for segment in group)]
-    if sum(path.stat().st_size for path in paths) > MAX_INPUT:
-        raise ValueError("Caption diagnostic exceeds input limit")
+    names = ["init.mp4", *(segment.file for segment in group)]
     # Snapshot before loading a second model; the live relay may roll the
     # files out of its playlist while the diagnostic is running.
     with tempfile.TemporaryDirectory(prefix="ubuncast-caption-probe-") as temporary:
         snapshot = Path(temporary)
-        for path in paths:
-            (snapshot / path.name).write_bytes(path.read_bytes())
+        remaining = MAX_INPUT
+        for name in names:
+            body = read_media_file(directory, name, remaining)
+            remaining -= len(body)
+            (snapshot / name).write_bytes(body)
         if model_factory is None:
             os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
             os.environ["HF_HUB_OFFLINE"] = "1"
@@ -243,7 +246,7 @@ def worker(directory, options, models):
     last = -1
     while True:
         try:
-            _, segments = parse_playlist((directory / "encoder.m3u8").read_text())
+            _, segments = parse_playlist(read_media_file(directory, "encoder.m3u8", MAX_PLAYLIST_BYTES).decode("utf-8"))
             pending = pending_segments(directory, segments, last)
             if not pending:
                 time.sleep(.25)
@@ -321,12 +324,12 @@ class AudienceCaptions:
 
     def state(self):
         try:
-            state = (self.directory / "caption-status").read_text()
+            state = read_media_file(self.directory, "caption-status", 64).decode("utf-8")
             if state in {"loading", "listening", "unavailable", "degraded"}:
                 if self.process is not None and self.process.poll() is not None and state != "unavailable":
                     return "unavailable"
                 return state
-        except OSError:
+        except (OSError, ValueError):
             pass
         return "loading" if self.process is not None and self.process.poll() is None else "unavailable"
 
@@ -334,11 +337,25 @@ class AudienceCaptions:
         # Aggregate session counters only; never disclose transcribed text.
         result = {**self.published, "hold_seconds": self.hold_seconds}
         try:
-            path = self.directory / "caption-worker-metrics.json"
-            if path.stat().st_size <= 2048:
-                metrics = json.loads(path.read_text())
-                if isinstance(metrics, dict):
-                    result["worker"] = metrics
+            metrics = json.loads(read_media_file(self.directory, "caption-worker-metrics.json", 2048))
+            if isinstance(metrics, dict):
+                public_metrics = {}
+                for key in ("sequence", "audio_seconds", "audio_dbfs", "inference_seconds", "cues"):
+                    value = metrics.get(key)
+                    if type(value) in (int, float) and abs(value) <= 1e12 and math.isfinite(value):
+                        public_metrics[key] = value
+                stage = metrics.get("stage")
+                if isinstance(stage, str) and stage in {"decoding", "silent", "transcribing", "recognized", "no-speech", "decode-error", "inference-error", "model-error", "error"}:
+                    public_metrics["stage"] = stage
+                error_type = metrics.get("error_type")
+                if isinstance(error_type, str) and error_type in {
+                    "ValueError", "FileNotFoundError", "PermissionError", "OSError",
+                    "RuntimeError", "TimeoutExpired", "CalledProcessError", "ImportError",
+                    "ModuleNotFoundError", "MemoryError", "TypeError", "UnicodeDecodeError",
+                    "LocalEntryNotFoundError", "HTTPError", "ConnectionError",
+                }:
+                    public_metrics["error_type"] = error_type
+                result["worker"] = public_metrics
         except (OSError, ValueError):
             pass
         return result
@@ -346,7 +363,7 @@ class AudienceCaptions:
     def publish(self, now=None):
         now = time.monotonic() if now is None else now
         try:
-            raw = (self.directory / "encoder.m3u8").read_text()
+            raw = read_media_file(self.directory, "encoder.m3u8", MAX_PLAYLIST_BYTES).decode("utf-8")
             target, segments = parse_playlist(raw)
         except (OSError, ValueError):
             return False
@@ -363,9 +380,7 @@ class AudienceCaptions:
             draft = self.directory / (segment.subtitle + ".draft")
             if not final.exists():
                 try:
-                    if draft.stat().st_size > 256 * 1024:
-                        raise ValueError("Caption draft exceeds size limit")
-                    content = draft.read_text()
+                    content = read_media_file(self.directory, draft.name, MAX_SUBTITLE_BYTES).decode("utf-8")
                     if not content.startswith("WEBVTT"):
                         raise ValueError("Invalid caption draft")
                     outcome = "with_cues" if any(" --> " in line for line in content.splitlines()) else "empty"
@@ -378,7 +393,7 @@ class AudienceCaptions:
         for name, content in (("captions.m3u8", manifest(target, selected, True, ended)),
                               ("stream.m3u8", manifest(target, selected, False, ended))):
             path = self.directory / name
-            if not path.exists() or path.read_text() != content:
+            if not path.exists() or read_media_file(self.directory, path.name, MAX_PLAYLIST_BYTES).decode("utf-8") != content:
                 atomic_write(path, content)
         # FFmpeg removes old media; retain matching caption files only until the
         # same local retention boundary. Never grow a second unbounded cache.

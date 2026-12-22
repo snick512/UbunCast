@@ -24,6 +24,17 @@ def read_json(headers, stream, limit):
     if len(types) != 1 or types[0].split(";")[0].strip().lower() != "application/json":
         raise RequestError("Use application/json.", 415)
 
+    try:
+        raw = stream.read(size)
+        if len(raw) != size:
+            raise ValueError("Truncated body.")
+        return strict_object(raw.decode("utf-8"))
+    except (ValueError, UnicodeError, RecursionError, TimeoutError, OSError):
+        raise RequestError("Invalid JSON request.") from None
+
+
+def strict_object(text):
+    """Decode a JSON object with identical rules for HTTP and WebSocket controls."""
     def unique_object(pairs):
         result = {}
         for key, value in pairs:
@@ -42,10 +53,7 @@ def read_json(headers, stream, limit):
         return number
 
     try:
-        raw = stream.read(size)
-        if len(raw) != size:
-            raise ValueError("Truncated body.")
-        data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
+        data = json.loads(text, object_pairs_hook=unique_object,
                           parse_constant=invalid_constant, parse_float=finite_float)
         if not isinstance(data, dict):
             raise ValueError("Expected an object.")

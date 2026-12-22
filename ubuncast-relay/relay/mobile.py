@@ -37,7 +37,7 @@ def command(settings, mime, audio_only, orientation="auto", video_height=None):
         raise ValueError("Use MP4 / WebM browser capture with an audio-only or camera mode.")
     framing = video_filter(settings, orientation, video_height)
     result = ["ffmpeg", "-hide_banner", "-loglevel", "warning", "-nostdin", "-fflags", "+genpts",
-              "-analyzeduration", "1000000", "-probesize", "2097152", "-protocol_whitelist", "pipe",
+              "-analyzeduration", "1000000", "-probesize", "2097152", "-max_alloc", "67108864", "-protocol_whitelist", "pipe",
               "-threads", "2", "-max_pixels", "8388608", "-f", FORMATS[base], "-i", "pipe:0", "-map", "0:a:0"]
     if audio_only:
         result += ["-vn"]

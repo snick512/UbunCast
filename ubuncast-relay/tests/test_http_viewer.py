@@ -137,7 +137,8 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(headers["Content-Type"], "video/mp4")
         self.assertEqual(headers["Content-Range"], "bytes 2-5/10")
         self.assertEqual(headers["Access-Control-Allow-Origin"], "https://watch.example.com")
-        self.assertIn("immutable", headers["Cache-Control"])
+        self.assertEqual(headers["Cache-Control"], "public, max-age=60, must-revalidate")
+        self.assertEqual(self.call("GET", path, origin=None)[1]["Vary"], "Origin")
         self.assertNotIn("Access-Control-Allow-Origin", self.call("GET", path, origin="https://evil.example")[1])
         self.assertEqual(self.call("GET", path, headers={"Range": "bytes=100-"})[0], 416)
         for private in ("/media/../settings.json", "/media/%2e%2e/settings.json", "/settings.json", path + ".tmp"):

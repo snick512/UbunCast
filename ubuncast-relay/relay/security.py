@@ -40,7 +40,10 @@ class Sessions:
             if count >= 5 or len(self.attempts) >= 512:
                 raise PermissionError("Too many attempts. Try again in a minute.")
             self.attempts[address] = (count + 1, now)
-            if not verify_password(password, password_hash):
+            # Callers supply a live credential reader, so queued logins cannot
+            # recreate sessions from a hash captured before password revocation.
+            current_hash = password_hash() if callable(password_hash) else password_hash
+            if not verify_password(password, current_hash):
                 raise PermissionError("Incorrect administrator password.")
             self.attempts.pop(address, None)
             self.items = {k: v for k, v in self.items.items() if v[1] > now}

@@ -1,11 +1,11 @@
 """Publisher-only HTTP capability, isolated from administrator sessions / APIs."""
 
 from http.cookies import SimpleCookie
-import json
 import secrets
 import socket
 from urllib.parse import urlsplit
 
+from .http_security import strict_object
 from .mobile import Bridge
 from .desktop_recording import state as desktop_recording_state
 from .mobile_access import client_address
@@ -71,10 +71,15 @@ def post(handler, path, data):
     if path == "/api/mobile/login":
         if not handler.origin_ok():
             raise PermissionError("Sign in from this relay's mobile broadcasting page.")
-        settings = handler.relay.config.values["mobile"]
         address = request_address(handler)
+        def current_hash():
+            # Read policy and credentials under the same lock used by revocation,
+            # not from a settings snapshot taken before waiting for that lock.
+            if request_address(handler) != address:
+                raise PermissionError("Mobile publishing policy changed. Sign in again.")
+            return handler.relay.config.values["mobile"]["password_hash"]
         try:
-            session, csrf = handler.server.mobile_sessions.login(data.get("password"), settings["password_hash"], address)
+            session, csrf = handler.server.mobile_sessions.login(data.get("password"), current_hash, address)
         except PermissionError as exc:
             raise PermissionError(str(exc).replace("administrator", "mobile publishing")) from None
         secure = "; Secure" if handler.relay.config.values["server"]["public_url"].startswith("https:") else ""
@@ -94,13 +99,12 @@ def post(handler, path, data):
 def control(value):
     if not isinstance(value, str):
         raise ValueError("Send the mobile setup message before media.")
+    if len(value.encode("utf-8")) > 4096:
+        raise ValueError("Mobile control message exceeds 4 KiB.")
     try:
-        result = json.loads(value)
-    except (ValueError, RecursionError):
+        return strict_object(value)
+    except ValueError:
         raise ValueError("Invalid mobile control message.") from None
-    if not isinstance(result, dict):
-        raise ValueError("Use a mobile control object.")
-    return result
 
 
 def upgrade(handler):
