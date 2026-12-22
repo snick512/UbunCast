@@ -12,10 +12,30 @@ MIB = 1024 * 1024
 FORMATS = {"video/mp4": "mov", "audio/mp4": "mov", "video/webm": "matroska", "audio/webm": "matroska"}
 
 
-def command(settings, mime, audio_only):
+def video_filter(settings, orientation, video_height=None):
+    """Return a validated, bounded camera canvas; older publishers keep auto mode."""
+    if not isinstance(orientation, str) or orientation not in ("auto", "landscape", "portrait"):
+        raise ValueError("Mobile video orientation must be auto, landscape, or portrait.")
+    if video_height is not None and (type(video_height) is not int or not 240 <= video_height <= 1080):
+        raise ValueError("Mobile video height must be between 240 and 1080 pixels.")
+    if orientation == "auto":
+        return f"scale=-2:trunc(min(ih\\,{settings['height']})/2)*2"
+    height_limit = min(settings["height"], video_height if video_height is not None else settings["height"])
+    aspect_w, aspect_h = (16, 9) if orientation == "landscape" else (9, 16)
+    multiple = height_limit // (2 * aspect_h) * 2
+    width, height = aspect_w * multiple, aspect_h * multiple
+    # Fit the whole camera image (never stretch/crop or assume device rotation).
+    # Even dimensions keep H.264 compatible; constant framing survives a rotation.
+    return (f"scale={width}:{height}:"
+            "force_original_aspect_ratio=decrease:force_divisible_by=2,"
+            f"setsar=1,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black")
+
+
+def command(settings, mime, audio_only, orientation="auto", video_height=None):
     base = mime.split(";")[0].strip().lower() if isinstance(mime, str) else ""
     if base not in FORMATS or type(audio_only) is not bool:
         raise ValueError("Use MP4 / WebM browser capture with an audio-only or camera mode.")
+    framing = video_filter(settings, orientation, video_height)
     result = ["ffmpeg", "-hide_banner", "-loglevel", "warning", "-nostdin", "-fflags", "+genpts",
               "-analyzeduration", "1000000", "-probesize", "2097152", "-protocol_whitelist", "pipe",
               "-threads", "2", "-max_pixels", "8388608", "-f", FORMATS[base], "-i", "pipe:0", "-map", "0:a:0"]
@@ -24,7 +44,7 @@ def command(settings, mime, audio_only):
     else:
         result += ["-map", "0:v:0", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency",
                    "-threads", "2", "-filter_threads", "1", "-pix_fmt", "yuv420p", "-profile:v", "baseline",
-                   "-vf", f"scale=-2:trunc(min(ih\\,{settings['height']})/2)*2", "-r", str(settings["fps"]),
+                   "-vf", framing, "-r", str(settings["fps"]),
                    "-g", str(settings["fps"] * 2), "-b:v", f"{settings['video_kbps']}k",
                    "-maxrate", f"{settings['video_kbps']}k", "-bufsize", f"{settings['video_kbps'] * 2}k"]
     return result + ["-c:a", "aac", "-b:a", f"{settings['audio_kbps']}k", "-ar", "48000", "-ac", "2",
@@ -32,8 +52,8 @@ def command(settings, mime, audio_only):
 
 
 class Bridge:
-    def __init__(self, relay, mime, audio_only, disconnect, owner=None):
-        args = command(relay.config.snapshot()["mobile"], mime, audio_only)
+    def __init__(self, relay, mime, audio_only, disconnect, owner=None, orientation="auto", video_height=None):
+        args = command(relay.config.snapshot()["mobile"], mime, audio_only, orientation, video_height)
         self.relay, self.disconnect_socket = relay, disconnect
         self.closing, self.aborting, self.done = threading.Event(), threading.Event(), threading.Event()
         self.queue, self.lock = queue.Queue(maxsize=128), threading.Lock()

@@ -4,6 +4,9 @@ let csrf = '', limits = {height:720,fps:24,video_kbps:1400,audio_kbps:96,max_min
 let stream = null, session = null, facing = 'environment', muted = false, busy = false, generation = 0;
 let wake = null, audioContext = null, meterTimer = null, pollTimer = null;
 let requestId = 0;
+let expandedViewfinder = false;
+const viewfinderInert = new Set();
+const orientations = {auto:[4,3],landscape:[16,9],portrait:[9,16]};
 let recordingAvailable=false, recordingRequested=null, recordingPending=false;
 function recordingControls(){
   const unavailable=!recordingAvailable||!session?.ready||session.stopping||recordingPending;
@@ -21,6 +24,7 @@ function note(text, error=false) {
 function status(text, live=false) {
   if ($('status').textContent !== text) $('status').textContent = text;
   $('status').classList.toggle('live', live);
+  $('viewfinder-state').textContent=text;
 }
 async function api(path, body) {
   const options = {credentials:'same-origin',cache:'no-store'};
@@ -62,12 +66,97 @@ let savedTheme='dark'; try { savedTheme=localStorage.getItem('ubuncast-mobile-th
 theme(savedTheme);
 $('theme').onclick=()=>theme(document.body.classList.contains('light')?'dark':'light');
 
+function orientation() {
+  const value=$('orientation').value;
+  return Object.prototype.hasOwnProperty.call(orientations,value)?value:'auto';
+}
+try {
+  const saved=localStorage.getItem('ubuncast-mobile-orientation');
+  if(Object.prototype.hasOwnProperty.call(orientations,saved))$('orientation').value=saved;
+} catch {}
+function cameraFrame(p) {
+  const [w,h]=orientations[orientation()];
+  // Keep both dimensions even. Explicit formats use an exact 16:9 or 9:16
+  // canvas within the administrator's maximum video height.
+  if(orientation()==='auto')return {width:Math.round(p.height*4/3),height:p.height};
+  const multiple=Math.max(2,Math.floor(p.height/(2*h))*2);
+  return {width:w*multiple,height:h*multiple};
+}
+function nativeViewfinder() {return document.fullscreenElement===$('viewfinder');}
+function viewfinderOpen() {return expandedViewfinder||nativeViewfinder();}
+function setExpandedViewfinder(open) {
+  expandedViewfinder=open;
+  $('viewfinder').classList.toggle('expanded',open);
+  if(open){
+    // The immersive fallback must not leave keyboard/screen-reader navigation
+    // free to move behind the overlay. Native fullscreen handles this itself.
+    for(const node of document.querySelectorAll?.('header, footer, .skip, #studio > :not(#viewfinder), #notice, #error')||[]){
+      if(!node.inert){node.inert=true;viewfinderInert.add(node);}
+    }
+  }else{
+    for(const node of viewfinderInert)node.inert=false;
+    viewfinderInert.clear();
+  }
+  syncViewfinder();
+}
+function syncViewfinder(){
+  const area=$('viewfinder'),button=$('viewfinder-fullscreen'),action=$('viewfinder-action');
+  const active=viewfinderOpen(),native=nativeViewfinder(),hasVideo=Boolean(stream?.getVideoTracks().length);
+  area.classList.toggle('native-fullscreen',native);
+  document.body.classList.toggle('viewfinder-open',active);
+  area.classList.toggle('landscape',orientation()==='landscape');
+  const video=$('preview');
+  area.classList.toggle('portrait',orientation()==='portrait'||(orientation()==='auto'&&hasVideo&&video.videoHeight>video.videoWidth));
+  button.disabled=!hasVideo&&!active;
+  button.textContent=active?(native?'Exit fullscreen':'Exit expanded view'):document.fullscreenEnabled?'Fullscreen viewfinder':'Expand viewfinder';
+  button.setAttribute('aria-pressed',String(active));
+  action.hidden=!active;
+  action.textContent=session||busy?'Stop broadcast':'Go live';
+  action.classList.toggle('stop',Boolean(session||busy));
+  action.classList.toggle('primary',!session&&!busy);
+  action.disabled=!session&&!busy&&(!csrf||!hasVideo);
+}
+async function exitViewfinder(){
+  if(expandedViewfinder)setExpandedViewfinder(false);
+  if(nativeViewfinder()&&document.exitFullscreen){try{await document.exitFullscreen();}catch{}}
+  syncViewfinder();
+}
+async function toggleViewfinder(){
+  if(viewfinderOpen()){await exitViewfinder();return;}
+  if(!stream?.getVideoTracks().length)return;
+  const area=$('viewfinder');
+  if(document.fullscreenEnabled&&typeof area.requestFullscreen==='function'){
+    try {
+      await area.requestFullscreen();
+      // The camera could have been stopped while the fullscreen request was pending.
+      if(!stream?.getVideoTracks().length)await exitViewfinder();
+      else syncViewfinder();
+      return;
+    } catch {}
+  }
+  // iPhones and embedded browsers may not support element fullscreen.
+  // Keep the same video element and media stream in a page-filling overlay.
+  if(stream?.getVideoTracks().length)setExpandedViewfinder(true);
+}
+$('viewfinder-fullscreen').onclick=toggleViewfinder;
+$('viewfinder-action').onclick=()=>session||busy?stopLive():goLive();
+document.addEventListener('fullscreenchange',syncViewfinder);
+for(const event of ['loadedmetadata','resize'])$('preview').addEventListener?.(event,syncViewfinder);
+document.addEventListener('keydown',event=>{
+  if(expandedViewfinder&&event.key==='Escape'){event.preventDefault();exitViewfinder();$('viewfinder-fullscreen').focus();}
+  if(expandedViewfinder&&event.key==='Tab'){
+    const buttons=[$('viewfinder-fullscreen'),$('viewfinder-action')].filter(button=>!button.disabled&&!button.hidden);
+    if(buttons.length){event.preventDefault();const index=buttons.indexOf(document.activeElement);buttons[(index+(event.shiftKey?-1:1)+buttons.length)%buttons.length].focus();}
+  }
+});
+
 function controls() {
   const live=Boolean(session);
   recordingControls();
   $('go-live').disabled=busy||live||!csrf;
   $('stop').disabled=!live&&!busy;
   $('mode').disabled=live||busy; $('quality').disabled=live||busy;
+  $('orientation').disabled=live||busy||$('mode').value==='audio';
   $('flip').disabled=busy||$('mode').value==='audio';
   $('preview-toggle').disabled=live||busy;
   $('mute').disabled=!stream;
@@ -77,6 +166,7 @@ function controls() {
   $('camera-label').textContent=$('mode').value==='audio'?'Microphone only':facing==='environment'?'Rear camera':'Front camera';
   $('preview').classList.toggle('front',facing==='user');
   $('preview-toggle').textContent=stream?'Close preview':$('mode').value==='audio'?'Preview microphone':'Preview camera';
+  syncViewfinder();
 }
 function profile() {
   const quality=$('quality').value;
@@ -99,7 +189,7 @@ function mime(audioOnly) {
 }
 function closePreview() {
   if (stream) stream.getTracks().forEach(track=>track.stop());
-  stream=null; $('preview').srcObject=null; $('preview-empty').hidden=false;
+  stream=null; exitViewfinder(); $('preview').srcObject=null; $('preview-empty').hidden=false;
   $('preview-empty').querySelector('p').textContent='Your preview appears here.';
   if (meterTimer) clearInterval(meterTimer); meterTimer=null;
   if (audioContext) audioContext.close().catch(()=>{}); audioContext=null;
@@ -119,9 +209,10 @@ function meter(media) {
   } catch {}
 }
 async function preview() {
-  supported(); const current=++generation; const p=profile(); closePreview();
+  supported(); const current=++generation; const p=profile(), frame=cameraFrame(p); closePreview();
   const media=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
-    video:$('mode').value==='audio'?false:{facingMode:{ideal:facing},height:{ideal:p.height},width:{ideal:Math.round(p.height*4/3)},frameRate:{ideal:p.fps,max:p.fps}}});
+    video:$('mode').value==='audio'?false:{facingMode:{ideal:facing},height:{ideal:frame.height},width:{ideal:frame.width},
+      ...(orientation()==='auto'?{}:{aspectRatio:{ideal:frame.width/frame.height}}),frameRate:{ideal:p.fps,max:p.fps}}});
   if(current!==generation){media.getTracks().forEach(track=>track.stop());throw new Error('Camera request cancelled.');}
   stream=media; media.getAudioTracks().forEach(track=>track.enabled=!muted); $('preview').srcObject=media;
   $('preview-empty').hidden=$('mode').value!=='audio';
@@ -163,6 +254,7 @@ async function goLive() {
     supported(); const media=stream||await preview();
     if(request!==requestId)return;
     const audioOnly=$('mode').value==='audio', type=mime(audioOnly), p=profile();
+    const format=audioOnly?'auto':orientation();
     const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/mobile/socket','ubuncast.broadcast.v1');
     const current={ws,recorder:null,stopping:false,ready:false,bytes:0,lastBytes:0,started:Date.now(),timer:null};
     session=current;
@@ -170,7 +262,7 @@ async function goLive() {
       let settled=false;
       const finish=error=>{if(settled)return;settled=true;clearTimeout(deadline);if(error)reject(error);else resolve();};
       const deadline=setTimeout(()=>finish(connectionFailure()),10000);
-      ws.onopen=()=>ws.send(JSON.stringify({event:'start',csrf,mime:type,audio_only:audioOnly}));
+      ws.onopen=()=>ws.send(JSON.stringify({event:'start',csrf,mime:type,audio_only:audioOnly,orientation:format,video_height:p.height}));
       ws.onmessage=event=>{try{const data=JSON.parse(event.data);if(data.error){finish(new Error(data.error));if(current.ready&&!current.stopping){note(data.error,true);stopLive();}}
         else if(data.event==='ready'&&!settled){current.ready=true;finish();}else if(data.event==='desktop_recording'&&session===current){recordingPending=false;recordingAvailable=data.available;recordingRequested=data.requested??null;recordingControls();}}catch(error){finish(error);}};
       ws.onerror=()=>{if(!current.ready)finish(connectionFailure());};
@@ -231,7 +323,17 @@ $('desktop-record-stop').onclick=()=>requestDesktopRecording(false);
 $('go-live').onclick=goLive;$('stop').onclick=stopLive;
 $('mute').onclick=()=>{if(stream){muted=!muted;stream.getAudioTracks().forEach(track=>track.enabled=!muted);controls();}};
 $('flip').onclick=async()=>{const wasLive=Boolean(session),hadPreview=Boolean(stream);if(wasLive)await stopLive();else{generation++;closePreview();}facing=facing==='environment'?'user':'environment';controls();if(wasLive)await goLive();else if(hadPreview){busy=true;controls();try{await preview();}catch(error){note(error.message,true);}finally{busy=false;controls();}}};
-for(const name of ['mode','quality'])$(name).onchange=()=>{generation++;closePreview();controls();};
+for(const name of ['mode','quality','orientation'])$(name).onchange=async()=>{
+  if(session||busy)return;
+  if(name==='orientation'){try{localStorage.setItem('ubuncast-mobile-orientation',orientation());}catch{}}
+  const reopen=Boolean(stream)&&name==='orientation';
+  generation++;closePreview();controls();
+  if(reopen){
+    busy=true;controls();
+    try{await preview();status('Preview only');}catch(error){note(error.message,true);}
+    finally{busy=false;controls();}
+  }
+};
 document.addEventListener('visibilitychange',()=>{if(session){if(document.hidden)note('Keep this page visible and the phone unlocked. Capture may pause in the background; the desktop resumes if your mobile feed stops.');else wakeScreen();}});
 window.addEventListener('pagehide',()=>{generation++;if(session){session.stopping=true;try{session.recorder?.stop();session.ws.close();}catch{}}closePreview();releaseWake();});
 window.addEventListener('beforeunload',event=>{if(session){event.preventDefault();event.returnValue='';}});

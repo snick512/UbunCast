@@ -134,7 +134,8 @@ def upgrade(handler):
             raise PermissionError("The mobile setup security token is invalid.")
         if auth(handler) != csrf:
             raise PermissionError("The mobile publishing session expired. Sign in again.")
-        bridge = Bridge(handler.relay, data.get("mime"), data.get("audio_only"), disconnect, owner=owner)
+        bridge = Bridge(handler.relay, data.get("mime"), data.get("audio_only"), disconnect, owner=owner,
+                        orientation=data.get("orientation", "auto"), video_height=data.get("video_height"))
         # Logout/settings revocation can race with startup; never accept media in that case.
         if not handler.server.mobile_sessions.get(owner):
             raise PermissionError("The mobile publishing session expired. Sign in again.")

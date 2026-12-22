@@ -16,10 +16,10 @@ from tests.test_rtmp_media import FFMPEG, decode_playlist, memory_relay, memory_
 PASSWORD = "mobile-publish-password"
 
 
-def browser_fixture(container="mp4", audio=False):
+def browser_fixture(container="mp4", audio=False, size="320x180"):
     args = ["ffmpeg", "-v", "error", "-nostdin"]
     if not audio:
-        args += ["-f", "lavfi", "-i", "testsrc2=size=320x180:rate=15"]
+        args += ["-f", "lavfi", "-i", f"testsrc2=size={size}:rate=15"]
     args += ["-f", "lavfi", "-i", "sine=frequency=820:sample_rate=48000", "-t", "6"]
     if container == "mp4":
         if not audio:
@@ -59,6 +59,58 @@ class BrowserMediaTests(unittest.TestCase):
                 self.assertFalse(relay.input_state()["mobile"])
                 ready(relay, identity)
                 self.assertEqual(decode_playlist(relay.recordings.download(identity)), expected)
+
+    def test_camera_orientation_is_bounded_and_preserves_display_aspect(self):
+        with memory_relay() as relay:
+            settings = relay.config.snapshot()["mobile"]
+            settings["height"] = 480
+            for orientation, source, expected in (
+                ("landscape", self.mp4, (832, 468, "16:9")),
+                ("portrait", self.mp4, (270, 480, "9:16")),
+                ("landscape", browser_fixture(size="180x320"), (832, 468, "16:9")),
+                ("portrait", self.webm, (270, 480, "9:16")),
+            ):
+                with self.subTest(orientation=orientation, expected=expected):
+                    mime = "video/webm" if source is self.webm else "video/mp4"
+                    encoded = subprocess.run(command(settings, mime, False, orientation, 1080),
+                                             input=source, capture_output=True, check=True, timeout=15).stdout
+                    probe = subprocess.run(
+                        ["ffprobe", "-v", "error", "-show_streams", "-of", "json", "-f", "flv", "pipe:0"],
+                        input=encoded, capture_output=True, check=True, timeout=10)
+                    video = next(stream for stream in json.loads(probe.stdout)["streams"] if stream["codec_type"] == "video")
+                    self.assertEqual((video["width"], video["height"], video["display_aspect_ratio"]), expected)
+            for orientation, height in (("invalid", 480), ([], 480), ("portrait", True),
+                                        ("portrait", 100000), ("portrait", "480")):
+                with self.subTest(orientation=orientation, height=height), self.assertRaises(ValueError):
+                    command(settings, "video/mp4", False, orientation, height)
+
+    def test_portrait_bridge_reaches_hls_and_relay_recording(self):
+        with memory_relay() as relay:
+            enable(relay)
+            settings = relay.config.snapshot()
+            settings["recording"].update(mode="auto", min_free_mb=0)
+            relay.config.save(settings)
+            bridge = Bridge(relay, "video/mp4", False, lambda: None, orientation="portrait", video_height=480)
+            try:
+                for start in range(0, len(self.mp4), 32768):
+                    bridge.offer(self.mp4[start:start + 32768])
+                until(lambda: relay.job and (relay.job.directory / "stream.m3u8").exists())
+                job, identity = relay.job, relay.recordings.current.row["id"]
+                self.assertEqual(decode_playlist(job.directory / "stream.m3u8"), {"h264", "aac"})
+                result = subprocess.run(
+                    ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams", "-of", "json",
+                     str(job.directory / "stream.m3u8")], capture_output=True, check=True, timeout=10)
+                video = json.loads(result.stdout)["streams"][0]
+                self.assertLess(video["width"], video["height"])
+                self.assertEqual(video["display_aspect_ratio"], "9:16")
+            finally:
+                bridge.close()
+            ready(relay, identity)
+            result = subprocess.run(
+                ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams", "-of", "json",
+                 str(relay.recordings.download(identity))], capture_output=True, check=True, timeout=10)
+            video = json.loads(result.stdout)["streams"][0]
+            self.assertEqual((video["width"], video["height"], video["display_aspect_ratio"]), (126, 224, "9:16"))
 
     def test_browser_format_and_upload_rate_are_bounded(self):
         with memory_relay() as relay:
@@ -127,6 +179,15 @@ class MobileHTTPTests(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/mobile/logout", {})[0], 200)
         self.assertIs(self.relay.inputs["mobile"], native)
         self.relay.end(native)
+
+    def test_invalid_orientation_is_rejected_before_claiming_mobile_slot(self):
+        self.mobile_login()
+        self.relay.receiver = object()
+        setup = frame(json.dumps({"event": "start", "csrf": self.csrf, "mime": "video/mp4",
+                                  "audio_only": False, "orientation": "invalid"}).encode(), opcode=1)
+        response = self.websocket(setup)
+        self.assertIn(b"orientation must be", response)
+        self.assertNotIn("mobile", self.relay.inputs)
 
     def test_revoked_session_cannot_start_bridge_after_upgrade(self):
         from unittest.mock import patch

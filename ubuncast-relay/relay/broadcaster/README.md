@@ -25,9 +25,29 @@ does not provide remote control of the desktop application.
    even during a desktop broadcast. It revokes mobile logins and disconnects an
    active mobile publisher; the desktop RTMP connection stays open.
 5. Open `/broadcast/` on the phone, sign in, choose camera / microphone or audio
-   only, preview, and select **Go live**. Grant camera / microphone permission.
+   only, choose **Video orientation**, preview, and select **Go live**. Grant camera / microphone permission.
    MP4 capture is preferred when supported; WebM is selected automatically when
    needed. No stream key is sent to the phone or stored in browser storage.
+
+## Camera framing and viewfinder
+
+- **Auto (camera)** keeps the original camera-driven framing. **Landscape
+  (16:9)** or **Portrait (9:16)** requests the corresponding camera dimensions
+  and produces that fixed display aspect in the relay, including recordings
+  and the public feed. Choose before going live; the choice is remembered on
+  the device. The relay's configured maximum video height still applies.
+- Hold your phone in the selected orientation for the best result. If a
+  browser cannot provide the requested camera aspect, the relay fits the
+  entire picture inside the selected frame with black bars rather than
+  cropping or stretching it. The selection does not force a physical screen
+  rotation or rotate the camera image. Stop and start again to change format.
+- The larger viewfinder shows the whole camera image. Once camera preview is
+  open, **Fullscreen viewfinder** uses the browser's element fullscreen when
+  available; **Expand viewfinder** fills the web page on other browsers.
+  Entering or leaving the viewfinder does not reconnect or restart capture.
+  The expanded view includes Go live / Stop broadcast and an exit button.
+  Audio-only mode does not need a video viewfinder. Some mobile browsers keep
+  their address bar visible even when the page is expanded.
 
 ## Desktop recording request
 
