@@ -211,6 +211,8 @@ class Config:
         return result
 
     def patched(self, changes):
+        if not isinstance(changes, dict):
+            raise ValueError("Use a settings object.")
         result = self.snapshot()
         for section, fields in changes.items():
             if section == "security" or section not in result or not isinstance(fields, dict):
@@ -218,6 +220,8 @@ class Config:
             for key, value in fields.items():
                 if key.endswith("_configured"):
                     continue
+                if (section, key) == ("mobile", "desktop_recording_key") and value != "":
+                    raise ValueError("Use the dedicated desktop recording key rotation action.")
                 if (section, key) in SECRETS and value == "":
                     continue  # Blank password fields preserve the saved secret.
                 if key not in result[section]:

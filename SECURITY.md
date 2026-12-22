@@ -1,5 +1,79 @@
 # Security policy and audit
 
+## December 22, 2026 — mobile recording security review (unreleased)
+
+Reviewed the desktop / Relay mobile-recording feature at
+`97cdb9830d818cc356d910d92995c7a14f47c8f7`, including the separate mobile
+publisher password, session/CSRF boundary, scoped bearer key, source tap,
+desktop supervisor, FFmpeg, caption exports and recording files. This addendum
+describes the fixes on the mobile-recording development branch; it does not
+assert that they are deployed. The December 16 policy review and later
+historical addenda below remain applicable to their respective revisions.
+
+| Finding (assessment) | Fix |
+| --- | --- |
+| High — one authenticated mobile session could log out and disconnect another browser or native RTMP publisher | Bind browser input to its owning session; logout revokes and disconnects only that session. Admin disconnect remains a separate privileged action. Verify the publishing session again after WebSocket setup and before media/control. |
+| Medium — recording credential revocation and stale phone requests | Rotate/disable through the dedicated administrator action; reject replacement keys in generic settings. Clear the active source's request and discard queued taps. Recheck bearer authorization after each blocking tap read, before writing media. Previously transmitted or in-flight network bytes cannot be recalled. |
+| Medium — recording continued after failed state authentication or unavailable mobile source | Fail closed on state errors or loss of readiness, stop the attempt and reconnect only after a valid ready state. Validate origin, endpoint, bearer syntax, response content type, state length (8 KiB) and duplicate/inconsistent JSON at the desktop request boundary. Direct HTTPS only remotely; no redirect or environment proxy. |
+| Medium — disk and caption export exhaustion / subtitle injection | Cap stored cues (20,000, 512 characters each; warn on overflow), normalize text, isolate FFmpeg pipe inputs and local caption demuxers, bound decoder allocations/threads, and monitor free space during remux/burn. Use private unique temporary outputs, reject symbolic-link export targets, preserve raw files on failure, and index raw steps even if caption finalization fails. |
+| Medium — subscriber count and slow/failed sockets affected routing | Check the exact 4,096-packet / 8-MiB per-tap limit before enqueueing, avoid socket replies under the publisher route lock, and recheck credentials before attaching. Limit remains two subscribers per mobile source. |
+| Low — malformed settings / invalid recording directory and shutdown handling | Validate settings object types; failed directory setup marks the capture complete with a sanitized error; cap wait time at close and cancel pending caption exports rather than blocking shutdown indefinitely. |
+
+The recording key is a live mobile-feed read capability, not a publisher,
+administrator or local-desktop recording credential. Phone recording controls
+are available only to the authenticated publisher's active WebSocket and only
+affect the desktop if that desktop opts in. Relay's own recording lifecycle and
+the studio six-track output remain independent. No historical recordings are
+accessible through the feed API. The recording key is still stored in private
+configuration files; anyone with access to those files or the local application
+account is within the trust boundary.
+
+### Validation and residual release checks
+
+- Targeted regression tests cover unauthorized/rotated keys, duplicate/oversized
+  state, logout isolation, revocation during WebSocket startup, bounded taps,
+  request reset, fail-closed capture, directory failure, subtitle injection,
+  disk reserve and symlink targets. The integration also captures a distinct
+  mobile test tone over real local RTMP/HTTP/FFmpeg, without recording the
+  desktop test tone, and verifies phone stop and restart. MKV and MP4 subtitle
+  mux and MP4 burn-in are exercised with synthetic media.
+- Run `python -m unittest tests.test_remote_recording tests.test_remote_recording_security -v`
+  and, in `ubuncast-relay`, `python -m unittest tests.test_mobile_browser_ingest -v`.
+  All 10 focused desktop tests and 17 focused Relay tests passed (the final
+  WebSocket revocation regression was executed separately).
+- Full desktop discovery: 201 tests (68 skipped, 3 failures and
+  9 errors). Missing starter audio/model assets and Qt explain the asset,
+  metadata, pad, playlist and related voice-isolation errors; the
+  voice-isolation noise-reduction threshold also failed. Full Relay discovery:
+  115 tests (93 passed, 21 skipped, one failure in the already-reproduced
+  desktop resume timestamp threshold: 2.021 seconds vs less than 2 seconds).
+  These broader failures are not cleared by the targeted security tests.
+- Re-run the full release gate on a complete checkout using
+  `python tools/security_audit.py --tests --external`. In this environment the
+  available-text policy scan found no source-policy violations, but the five
+  binary asset checks failed because those assets were absent in the connector
+  checkout. Runtime release prerequisites, Bandit and pip-audit were also
+  unavailable. No dependency-advisory, packaged asset, native codec CVE or
+  Git-history secret clearance is claimed.
+- Keep HTTPS certificate verification, explicit trusted proxy IPs, separate
+  passwords, short edge request/header timeouts and protected profile/recording
+  folders. Do not log the Authorization header. RTMP itself is not encrypted;
+  use a private network/VPN or a secure ingest proxy when publishing remotely.
+- Disk monitoring is a best-effort reserve, not a hard quota; another process or
+  a filesystem error can still exhaust space. Local media decoders and model
+  weights remain privileged native dependencies; keep them patched and use
+  only trusted models. A hostile or stalled upstream may delay response-header
+  parsing; the desktop caps shutdown waiting rather than guaranteeing that a
+  blocked daemon has already finalized its last step.
+- Verify a physical phone, Whisper inference/model download, GPU, Qt desktop,
+  production TLS/proxy buffering and actual deployment configuration on the
+  target machines before release. No production endpoint or user credentials
+  were used for this review. This is a scoped implementation audit, not a
+  penetration test, compliance certification, or production deployment approval.
+
+---
+
+
 Review date: **December 16, 2026 (America/New_York)**. Scope: desktop
 **0.0.1.9-alpha**, relay **0.3.0**, and the security changes in this checkout,
 based on revision `7066a0f`. Fixes below are **unreleased working-tree changes**;

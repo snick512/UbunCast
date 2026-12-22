@@ -16,7 +16,9 @@ does not provide remote control of the desktop application.
    camera access; an ordinary HTTP LAN address is insufficient. Localhost is
    permitted for development.
 3. In **Mobile input**, enter a separate publishing password of at least 12
-   characters and enable mobile publishing. Configure source networks below.
+   characters and enable mobile publishing. Use a unique password, separate
+   from the administrator password, desktop recording key or RTMP keys.
+   Configure source networks below.
    For a local Caddy proxy, set **Trusted reverse proxy IPs** to the loopback
    address it actually uses, usually `127.0.0.1/32`.
 4. Select **Save mobile settings**. This action applies only to mobile access,
@@ -26,6 +28,16 @@ does not provide remote control of the desktop application.
    only, preview, and select **Go live**. Grant camera / microphone permission.
    MP4 capture is preferred when supported; WebM is selected automatically when
    needed. No stream key is sent to the phone or stored in browser storage.
+
+## Desktop recording request
+
+On the mobile-recording development branch, a signed-in active browser can
+request or stop desktop recording only when the Relay administrator has enabled
+the dedicated recording capability and the paired desktop opts in. The request
+does not control Relay's own recorder. Signing out stops only the publisher
+owned by that browser session; it does not disconnect a different browser or a
+native RTMP publisher. See the [mobile recording guide](../../../docs/mobile-recording.md)
+and [security audit](../../../SECURITY.md).
 
 ## If the secure media connection fails
 

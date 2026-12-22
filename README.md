@@ -220,4 +220,4 @@ UbunCast is [MIT licensed](LICENSE.txt), © 2026 Tyeme Clifford. Dependencies re
 
 ### Record a mobile broadcast on your desktop
 
-See the [mobile recording guide](docs/mobile-recording.md) for pairing, automatic mobile-only capture, phone controls, dual recording and live caption options. Relay recording remains independent.
+See the [mobile recording guide](docs/mobile-recording.md) for pairing, automatic mobile-only capture, phone controls, dual recording and live caption options. Relay recording remains independent. Mobile publishing and desktop-recording credentials are separate; revoked/unavailable mobile feeds stop desktop capture. See the [security policy and audit](SECURITY.md).

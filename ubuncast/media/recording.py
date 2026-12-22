@@ -5,6 +5,7 @@ import copy
 import csv
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -14,7 +15,8 @@ import subprocess
 import threading
 import time
 import uuid
-from urllib.request import Request, HTTPRedirectHandler, build_opener
+from urllib.parse import urlsplit
+from urllib.request import Request, HTTPRedirectHandler, ProxyHandler, build_opener
 
 from .output import Output
 
@@ -29,14 +31,47 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def relay_request(settings, path):
-    request = Request(settings["relay_url"].rstrip("/") + "/api/desktop-recording/" + path,
-                      headers={"Authorization": "Bearer " + settings["key"], "Accept-Encoding": "identity"})
-    return build_opener(NoRedirect()).open(request, timeout=5)
+    origin, key = settings["relay_url"], settings["key"]
+    parsed = urlsplit(origin)
+    if (parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username is not None
+            or parsed.password is not None or parsed.query or parsed.fragment or parsed.path not in {"", "/"}
+            or any(ord(ch) <= 32 or ord(ch) == 127 for ch in origin)
+            or (parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"})
+            or not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", key)
+            or not re.fullmatch(r"state|stream/[a-f0-9]{32}", path)):
+        raise ValueError("Invalid Relay recorder origin, key or endpoint.")
+    request = Request(origin.rstrip("/") + "/api/desktop-recording/" + path,
+                      headers={"Authorization": "Bearer " + key, "Accept-Encoding": "identity"})
+    # Only the configured origin receives the bearer, never a redirect or environment proxy.
+    return build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=5)
+
+
+def unique_fields(pairs):
+    result = {}
+    for name, value in pairs:
+        if name in result:
+            raise ValueError("Duplicate recorder state field.")
+        result[name] = value
+    return result
 
 
 def relay_state(settings):
+    deadline = time.monotonic() + 7
     with relay_request(settings, "state") as response:
-        data = json.loads(response.read(8192))
+        if (response.headers.get_content_type() != "application/json"
+                or response.headers.get("Content-Encoding", "identity").lower() != "identity"):
+            raise ValueError("Invalid recorder state content type.")
+        body = bytearray()
+        while True:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Recorder state timed out.")
+            part = response.read1(8193 - len(body))
+            if not part:
+                break
+            body.extend(part)
+            if len(body) > 8192:
+                raise ValueError("Recorder state exceeds 8 KiB.")
+        data = json.loads(body, object_pairs_hook=unique_fields)
     if not isinstance(data, dict) or type(data.get("ready")) is not bool or type(data.get("enabled")) is not bool:
         raise ValueError("Invalid recorder state.")
     session = data.get("session")
@@ -44,16 +79,18 @@ def relay_state(settings):
         raise ValueError("Invalid mobile session.")
     if data.get("requested") is not None and type(data["requested"]) is not bool:
         raise ValueError("Invalid recording request.")
+    if not session and (data["ready"] or data.get("requested") is not None):
+        raise ValueError("Invalid mobile session state.")
     return data
 
 
 def capture_command(config, directory):
     r = config["remote_recording"]
     return [config["encoder"]["ffmpeg"], "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
-            "-analyzeduration", "1000000", "-probesize", "2097152", "-f", "flv", "-i", "pipe:0", "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy",
+            "-analyzeduration", "1000000", "-probesize", "2097152", "-protocol_whitelist", "pipe", "-max_alloc", "67108864", "-f", "flv", "-i", "pipe:0", "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy",
             "-f", "segment", "-segment_time", str(r["segment_minutes"] * 60),
             "-reset_timestamps", "1", "-segment_list_type", "csv",
-            "-segment_list", str(directory / "index.csv"), str(directory / ("Mobile-%06d." + r["format"]))]
+            "-segment_list", "index.csv", "Mobile-%06d." + r["format"]]
 
 
 def write_pipe(process, data, stopping):
@@ -95,6 +132,7 @@ class MobileCapture:
         self.config, self.session, self.completions = copy.deepcopy(config), session, completions
         self.data_dir = Path(data_dir)
         self.stop_event, self.finished_media = threading.Event(), threading.Event()
+        self.cancel_exports = threading.Event()
         self.started = timestamp()
         self.clock = time.monotonic()
         self.state, self.error = "starting", ""
@@ -111,27 +149,29 @@ class MobileCapture:
 
     def run(self):
         settings = self.config["remote_recording"]
-        path = Path(settings["directory"] or self.config["recording"]["directory"]).expanduser().resolve()
-        folder = path / ("Mobile-" + datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:10])
+        folder = None
         process = captions = None
         result = -1
         try:
+            path = Path(settings["directory"] or self.config["recording"]["directory"]).expanduser().resolve()
             path.mkdir(parents=True, exist_ok=True)
             if shutil.disk_usage(path).free < settings["min_free_mb"] * 1024**2:
                 raise RuntimeError("Not enough free disk space for mobile recording.")
+            folder = path / ("Mobile-" + datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:10])
             folder.mkdir(mode=0o700)
             with relay_request(settings, "stream/" + self.session) as response:
-                if response.headers.get_content_type() != "video/x-flv":
+                if (response.headers.get_content_type() != "video/x-flv"
+                        or response.headers.get("Content-Encoding", "identity").lower() != "identity"):
                     raise ValueError("Relay did not return the mobile media stream.")
                 if self.stop_event.is_set():
                     return
                 process = subprocess.Popen(capture_command(self.config, folder), stdin=subprocess.PIPE,
-                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, bufsize=0)
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, bufsize=0, cwd=folder)
                 os.set_blocking(process.stdin.fileno(), False)
                 if settings["captions"] != "off":
                     try:
                         from .recording_captions import RecordingCaptions
-                        captions = RecordingCaptions(self.config, self.data_dir, folder)
+                        captions = RecordingCaptions(self.config, self.data_dir, folder, cancel=self.cancel_exports)
                     except Exception:
                         self.completions.put(("error", "mobile captions", "Could not start live captions; raw recording will continue.", False))
                 next_disk = 0
@@ -159,14 +199,18 @@ class MobileCapture:
                 self.error = "Mobile recorder did not finalize cleanly; check saved steps."
             self.finished_media.set()
             self.state = "stopping"
-            try:
-                if captions:
+            if captions:
+                try:
                     captions.finish()
                     if captions.warning:
                         self.completions.put(("error", "mobile captions", captions.warning, False))
+                except Exception:
+                    self.completions.put(("error", "mobile captions", "Caption finalization failed; raw recording preserved.", False))
+                    captions = None
+            try:
                 complete = set()
-                index = folder / "index.csv"
-                if index.is_file():
+                index = folder / "index.csv" if folder else None
+                if index and index.is_file() and not index.is_symlink() and index.stat().st_size <= 8 * 1024**2:
                     with index.open(newline="") as handle:
                         for row in csv.reader(handle):
                             if len(row) != 3:
@@ -175,17 +219,19 @@ class MobileCapture:
                             if not re.fullmatch(r"Mobile-\d+\.(mkv|mp4)", name):
                                 continue
                             file = folder / name
-                            if file.is_file() and file.stat().st_size:
+                            if file.is_file() and not file.is_symlink() and file.stat().st_size and name not in complete:
                                 complete.add(name)
-                                if captions:
+                                if captions and not self.cancel_exports.is_set():
                                     try:
-                                        captions.embed(file, float(row[1]), float(row[2]))
+                                        start, end = float(row[1]), float(row[2])
+                                        if math.isfinite(start) and math.isfinite(end) and end > start >= 0:
+                                            captions.embed(file, start, end)
                                     except Exception:
                                         self.completions.put(("error", "mobile captions", "Caption embedding failed; original recording preserved.", False))
-                for file in sorted(folder.glob("Mobile-*." + settings["format"])):
-                    if file.is_file() and file.stat().st_size:
+                for file in sorted(folder.glob("Mobile-*." + settings["format"])) if folder else ():
+                    if file.is_file() and not file.is_symlink() and file.stat().st_size:
                         self.completions.put(("mobile", str(file), self.started, file.name in complete or result == 0))
-                if folder.exists() and not any(folder.iterdir()):
+                if folder and folder.exists() and not any(folder.iterdir()):
                     folder.rmdir()
             except Exception:
                 self.completions.put(("error", "mobile recording", "Could not index all recording steps; check the recording directory.", False))
@@ -301,6 +347,8 @@ class RecordingSessions:
                     self.error = ""
             except Exception:
                 with self.lock:
+                    if settings != self.config["remote_recording"]:
+                        continue
                     self.ready = False
                     self.error = "Cannot reach or authenticate with the configured Relay."
             with self.lock:
@@ -308,7 +356,7 @@ class RecordingSessions:
                     continue
                 self.retired = [capture for capture in self.retired if capture.thread.is_alive()]
                 if self.capture:
-                    if not enabled or not self.desired() or self.capture.session != self.session:
+                    if not enabled or not self.ready or not self.desired() or self.capture.session != self.session:
                         self.capture.stop()
                     if self.capture.finished_media.is_set():
                         delay = 0 if self.capture.session != self.session else 10 if self.capture.error else 2
@@ -324,11 +372,13 @@ class RecordingSessions:
     def close(self):
         self.halt.set()
         self.wake.set()
-        if self.thread:
-            self.thread.join()
         with self.lock:
             captures = [*self.retired] + ([self.capture] if self.capture else [])
         for capture in captures:
             capture.stop()
+            capture.cancel_exports.set()
+        if self.thread:
+            self.thread.join(8)
+        deadline = time.monotonic() + 25
         for capture in captures:
-            capture.thread.join()
+            capture.thread.join(max(0, deadline - time.monotonic()))

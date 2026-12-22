@@ -190,4 +190,4 @@ FFmpeg and optional PyMySQL remain separately installed dependencies with their 
 
 ### Desktop mobile recording
 
-In **Mobile input → Desktop mobile recordings**, generate a dedicated key and configure the Desktop app’s Mobile recording settings. The authenticated desktop receives original mobile H.264/AAC packets independently of the public HLS player or the Relay MP4 recorder. See the [setup guide](../docs/mobile-recording.md).
+In **Mobile input → Desktop mobile recordings**, generate a dedicated key and configure the Desktop app’s Mobile recording settings. The authenticated desktop receives original mobile H.264/AAC packets independently of the public HLS player or the Relay MP4 recorder. Rotation or disabling desktop access discards queued media and clears the phone's recording request without stopping Relay's independent recorder. Phone logout affects only that browser's publisher. See the [setup guide](../docs/mobile-recording.md) and [security audit](../SECURITY.md).

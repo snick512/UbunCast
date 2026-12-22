@@ -177,7 +177,7 @@ class Relay:
                     source.disconnect()
         self.changed_at = int(time.time())
 
-    def begin(self, role="desktop", disconnect=None):
+    def begin(self, role="desktop", disconnect=None, owner=None):
         with self.route_lock:
             with self.lock:
                 if role not in {"desktop", "mobile"} or not self.receiver or role in self.inputs:
@@ -185,7 +185,7 @@ class Relay:
                 if role == "mobile" and (not self.config.values["mobile"]["enabled"] or
                         "desktop" in self.inputs and not self.config.values["mobile"]["priority"]):
                     raise RuntimeError("Mobile takeover is disabled for the current desktop broadcast.")
-                source = Input(self, role, disconnect)
+                source = Input(self, role, disconnect, owner)
                 self.inputs[role] = source
             if role == "desktop" and not self.active_input:
                 try:
@@ -242,9 +242,11 @@ class Relay:
                 if self.receiver and "desktop" in self.inputs:
                     self.activate_input(self.inputs["desktop"])
 
-    def drop_input(self, role):
+    def drop_input(self, role, owner=None):
         with self.lock:
             source = self.inputs.get(role)
+            if owner is not None and (source is None or source.owner != owner):
+                return
             job = self.job if self.active_input is source and source is not None else None
         if source:
             if job:

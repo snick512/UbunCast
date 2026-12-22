@@ -8,9 +8,10 @@ FLV_HEADER = b"FLV\x01\x05\0\0\0\x09\0\0\0\0"
 
 
 class Input:
-    def __init__(self, relay, role, disconnect=None):
+    def __init__(self, relay, role, disconnect=None, owner=None):
         self.relay, self.role, self.disconnect = relay, role, disconnect
         self.id = uuid.uuid4().hex
+        self.owner = owner  # Browser session only; native RTMP has no browser owner.
         self.started = self.last_media = time.monotonic()
         self.headers, self.origin, self.ended = {}, None, False
         self.expect_video = False

@@ -3,6 +3,7 @@
 This capability does not start or stop Relay's own recordings or public output.
 """
 from collections import deque
+import re
 import secrets
 import threading
 import time
@@ -35,7 +36,7 @@ class Subscription:
             relative = (timestamp - self.origin) & 0xffffffff
             packets.append(tag(kind, 0 if relative >= 0x80000000 else relative, body))
             size = sum(map(len, packets))
-            if self.size + size > self.LIMIT or len(self.items) > 4096:
+            if self.size + size > self.LIMIT or len(self.items) + len(packets) > 4096:
                 # Never stall a publisher or silently drop packets mid-GOP.
                 self.closed = True
                 self.condition.notify_all()
@@ -53,10 +54,23 @@ class Subscription:
                 return data
             return None if self.closed else b""
 
-    def close(self):
+    def close(self, discard=False):
         with self.condition:
             self.closed = True
+            if discard:
+                self.items.clear()
+                self.size = 0
             self.condition.notify_all()
+
+
+def revoke(relay):
+    """Invalidate the current phone request and discard queued mobile media."""
+    with relay.route_lock, relay.lock:
+        source = relay.inputs.get("mobile")
+        if source:
+            source.desktop_recording_requested = None
+            for tap in source.desktop_subscribers:
+                tap.close(discard=True)
 
 
 def state(relay):
@@ -86,14 +100,22 @@ def get(handler, path):
     if not path.startswith(prefix) or handler.command != "GET":
         return handler.reply(404, {"error": "Unknown desktop recording endpoint."})
     session = path[len(prefix):]
+    if not re.fullmatch(r"[a-f0-9]{32}", session):
+        return handler.reply(404, {"error": "Unknown mobile recording session."})
+    error = None
     with relay.route_lock:
         source = relay.inputs.get("mobile")
-        if not source or source.id != session or relay.active_input is not source or source.origin is None:
-            return handler.reply(409, {"error": "Mobile session is no longer ready."})
-        if len(source.desktop_subscribers) >= 2:
-            return handler.reply(429, {"error": "Too many desktop recordings."})
-        tap = Subscription()
-        source.desktop_subscribers.add(tap)
+        if not authorized(handler):
+            error = (401, {"error": "A valid desktop recording key is required."})
+        elif not source or source.id != session or relay.active_input is not source or source.origin is None or source.ended:
+            error = (409, {"error": "Mobile session is no longer ready."})
+        elif len(source.desktop_subscribers) >= 2:
+            error = (429, {"error": "Too many desktop recordings."})
+        else:
+            tap = Subscription()
+            source.desktop_subscribers.add(tap)
+    if error:
+        return handler.reply(*error)  # Never write to a socket while holding the routing lock.
     try:
         handler.close_connection = True
         handler.send_response(200)
@@ -106,7 +128,7 @@ def get(handler, path):
         deadline = time.monotonic() + 12
         while authorized(handler):
             data = tap.read()
-            if data is None:
+            if data is None or not authorized(handler):
                 break
             if data:
                 handler.wfile.write(data)
@@ -117,6 +139,6 @@ def get(handler, path):
     except OSError:
         pass
     finally:
-        tap.close()
+        tap.close(discard=True)
         with relay.route_lock:
             source.desktop_subscribers.discard(tap)

@@ -3,6 +3,8 @@
 ## Unreleased — Desktop mobile recording
 - Add a dedicated, revocable recording key, mobile-only session state and bounded original-stream subscription. No administrator or publishing privileges are granted to the recording key.
 - The mobile broadcaster can request or stop desktop capture for its own WebSocket session. Relay MP4 recording remains independent.
+- Security: bind mobile logout to its own publishing session, revalidate WebSocket startup, hide other sessions' recording requests, enforce exact tap bounds and discard queued bytes on recording-key rotation/disable. Restrict key replacement to the administrator rotation action. See [security review](../SECURITY.md#december-22-2026--mobile-recording-security-review-unreleased).
+
 
 ## 0.5.1 — 2026-12-19
 

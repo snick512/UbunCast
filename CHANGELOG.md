@@ -4,6 +4,8 @@
 - Shared recording-session manager retains the existing studio encoder and adds a source-bound mobile stream recorder. Start both independently for dual recordings.
 - Add mobile-only automatic capture, phone-scoped start / stop requests, keyframe-aligned MKV / MP4 steps, reconnect attempts, disk reserve, searchable saved files and optional live Whisper subtitle track, burn-in or SRT finalization.
 - Relay exposes a revocable, read-only capability for original mobile FLV; its own recording mode is unchanged. See [mobile recording setup](docs/mobile-recording.md).
+- Security review: enforce direct HTTPS and scoped recording credentials; stop mobile capture on invalid/unavailable state; isolate browser logout; discard revoked taps and reset phone requests. Bound captions and temporary exports, protect raw media on failure, and add regression tests. See [SECURITY.md](SECURITY.md#december-22-2026--mobile-recording-security-review-unreleased).
+
 
 ## Desktop 0.0.1.11-alpha — 2026-12-21
 

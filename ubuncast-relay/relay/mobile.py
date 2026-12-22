@@ -32,7 +32,7 @@ def command(settings, mime, audio_only):
 
 
 class Bridge:
-    def __init__(self, relay, mime, audio_only, disconnect):
+    def __init__(self, relay, mime, audio_only, disconnect, owner=None):
         args = command(relay.config.snapshot()["mobile"], mime, audio_only)
         self.relay, self.disconnect_socket = relay, disconnect
         self.closing, self.aborting, self.done = threading.Event(), threading.Event(), threading.Event()
@@ -43,7 +43,7 @@ class Bridge:
         self.settings = relay.config.snapshot()["mobile"]
         self.rate = self.settings["max_upload_mbps"] * 1000000 / 8
         self.credit, self.updated = max(2 * MIB, self.rate * 2), time.monotonic()
-        self.source = relay.begin("mobile", self.disconnect)
+        self.source = relay.begin("mobile", self.disconnect, owner=owner)
         self.source.expect_video = not audio_only
         try:
             self.process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,

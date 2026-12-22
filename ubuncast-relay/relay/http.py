@@ -339,6 +339,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True}, extra={"Set-Cookie": "relay_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"})
             if path == "/api/settings":
                 changes = data.get("settings", {})
+                if not isinstance(changes, dict) or not isinstance(changes.get("mobile", {}), dict):
+                    raise ValueError("Use a settings object with a mobile settings object.")
                 if data.get("mobile_password"):
                     changes.setdefault("mobile", {})["password_hash"] = hash_password(data["mobile_password"])
                 self.relay.update(self.relay.config.patched(changes))
@@ -368,6 +370,7 @@ class Handler(BaseHTTPRequestHandler):
                     key = secrets.token_urlsafe(32) if path.endswith("/enable") else ""
                     settings["mobile"]["desktop_recording_key"] = key
                     self.relay.config.save(settings)
+                    desktop_recording.revoke(self.relay)
                 return self.reply(200, {"key": key})
             elif path == "/api/mobile-admin/disconnect":
                 self.relay.drop_input("mobile")

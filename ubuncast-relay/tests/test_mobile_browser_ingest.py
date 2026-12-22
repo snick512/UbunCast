@@ -106,6 +106,72 @@ class MobileHTTPTests(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/mobile/logout", {})[0], 200)
         self.assertEqual(self.call("GET", "/api/mobile/state")[0], 401)
 
+    def test_logout_is_scoped_to_its_own_browser_publisher(self):
+        self.mobile_login()
+        first = self.cookie, self.csrf
+        self.relay.receiver = object()
+        owner = self.cookie.split("=", 1)[1]
+        source = self.relay.begin("mobile", owner=owner)
+        source.desktop_recording_requested = True
+        self.mobile_login()
+        state = json.loads(self.call("GET", "/api/mobile/state")[2])
+        self.assertIsNone(state["desktop_recording"]["requested"])
+        self.assertNotIn("session", state["desktop_recording"])
+        self.assertEqual(self.call("POST", "/api/mobile/logout", {})[0], 200)
+        self.assertIs(self.relay.inputs["mobile"], source)
+        self.cookie, self.csrf = first
+        self.assertEqual(self.call("POST", "/api/mobile/logout", {})[0], 200)
+        self.assertNotIn("mobile", self.relay.inputs)
+        self.mobile_login()
+        native = self.relay.begin("mobile")
+        self.assertEqual(self.call("POST", "/api/mobile/logout", {})[0], 200)
+        self.assertIs(self.relay.inputs["mobile"], native)
+        self.relay.end(native)
+
+    def test_revoked_session_cannot_start_bridge_after_upgrade(self):
+        from unittest.mock import patch
+        self.mobile_login()
+        startup = json.dumps({"event": "start", "csrf": self.csrf, "mime": "video/mp4", "audio_only": False})
+        def receive(_):
+            self.server.mobile_sessions.revoke()
+            return startup
+        with patch("relay.mobile_http.WebSocket.receive", receive), patch("relay.mobile_http.Bridge") as bridge:
+            response = self.websocket(b"")
+        bridge.assert_not_called()
+        self.assertIn(b"Sign in", response)
+        self.assertFalse(self.relay.inputs)
+
+    def test_rotation_discards_tap_and_resets_phone_request(self):
+        from relay.desktop_recording import Subscription
+        self.login()
+        self.relay.receiver = object()
+        source = self.relay.begin("mobile")
+        source.desktop_recording_requested = True
+        tap = Subscription()
+        tap.offer(source, 8, 0, b"audio", False, True)
+        source.desktop_subscribers.add(tap)
+        self.assertGreater(tap.size, 0)
+        self.assertEqual(self.call("POST", "/api/desktop-recording-admin/enable", {})[0], 200)
+        self.assertIsNone(source.desktop_recording_requested)
+        self.assertIsNone(tap.read(0))
+        self.assertEqual(tap.size, 0)
+        self.assertIs(self.relay.inputs["mobile"], source)
+        self.assertEqual(self.call("POST", "/api/mobile-admin/settings",
+                                  {"settings": {"desktop_recording_key": "x"*32}})[0], 400)
+        self.relay.end(source)
+
+    def test_tap_enforces_exact_packet_bound(self):
+        from relay.desktop_recording import Subscription
+        from types import SimpleNamespace
+        source = SimpleNamespace(headers={})
+        tap = Subscription()
+        for _ in range(4095):
+            tap.offer(source, 8, 0, b"audio", False, True)
+        self.assertEqual(len(tap.items), 4096)
+        tap.offer(source, 8, 0, b"audio", False, True)
+        self.assertTrue(tap.closed)
+        self.assertEqual(len(tap.items), 4096)
+
     def test_desktop_recording_key_is_scoped_and_revocable(self):
         self.login()
         code, _, body = self.call("POST", "/api/desktop-recording-admin/enable", {})
