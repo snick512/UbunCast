@@ -212,7 +212,8 @@ def main(argv=None):
     if args.external:
         checks.extend(external_checks())
     packages = {}
-    for name in ("PySide6", "shiboken6", "PySide6_Essentials", "PySide6_Addons", "numpy", "PyMySQL"):
+    for name in ("PySide6", "shiboken6", "PySide6_Essentials", "PySide6_Addons", "numpy", "PyMySQL",
+                 "faster-whisper", "ctranslate2", "av", "onnxruntime"):
         try:
             packages[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:

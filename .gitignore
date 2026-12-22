@@ -21,3 +21,7 @@ credentials*
 cookies*
 *.key
 *.pem
+.security-tools/
+.security-reports/
+.venv-semgrep/
+.hypothesis/

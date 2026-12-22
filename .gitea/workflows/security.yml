@@ -29,6 +29,8 @@ jobs:
       - name: Install both projects and audit tools
         run: |
           python3 -m venv .venv
-          .venv/bin/python -m pip install -e '.[mysql]' -e './ubuncast-relay[mysql]' -r requirements-security.txt
+          .venv/bin/python -m pip install -e '.[mysql,captions]' -e './ubuncast-relay[mysql,captions]' -r requirements-security.txt
       - name: Run policy, regression, and advisory gates
         run: make security-full
+      - name: Run generated protocol and session checks
+        run: make security-properties

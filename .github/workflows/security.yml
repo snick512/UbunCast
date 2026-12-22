@@ -1,0 +1,158 @@
+name: Security
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '19 8 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  secrets:
+    name: Secrets (full Git history)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install verified Gitleaks release
+        run: python3 tools/install_security_tools.py gitleaks
+      - name: Scan publishing keys and other credentials
+        run: make security-secrets
+      - name: Save redacted findings
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: security-secrets
+          path: .security-reports/gitleaks.json
+          retention-days: 7
+
+  static-analysis:
+    name: Python and JavaScript (Semgrep)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install isolated Semgrep
+        run: |
+          python -m venv .venv-semgrep
+          .venv-semgrep/bin/python -m pip install -r requirements-semgrep.txt
+      - name: Validate rules and their positive and negative fixtures
+        run: make security-sast-tests
+      - name: Scan application and tooling sources
+        run: make security-sast
+      - name: Save static analysis findings
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: security-semgrep
+          path: .security-reports/semgrep.json
+          retention-days: 7
+
+  shell:
+    name: Installers and launch scripts (ShellCheck)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install verified ShellCheck release
+        run: python3 tools/install_security_tools.py shellcheck
+      - run: make security-shell
+
+  properties:
+    name: Generated parser and session tests (Hypothesis)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install development checks
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements-security.txt
+      - run: make security-properties
+
+  regressions-and-advisories:
+    name: Regression and Python advisory gates (captions + MySQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install native media and Qt prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libegl1 libopengl0 libxcb-cursor0 libxkbcommon-x11-0
+      - name: Install both projects with all optional dependency trees
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -e '.[mysql,captions]' -e './ubuncast-relay[mysql,captions]' -r requirements-security.txt
+      - name: Run policy, both regression suites, Bandit, and pip-audit
+        run: make security-full
+      - name: Save gate results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: security-regressions-and-advisories
+          path: .security-reports/audit.json
+          retention-days: 7
+
+  dependency-inventory:
+    name: Resolved dependency vulnerabilities (Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install both runtime dependency trees including captions and MySQL
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -e '.[mysql,captions]' -e './ubuncast-relay[mysql,captions]'
+      - name: Install verified Trivy release
+        run: python3 tools/install_security_tools.py trivy
+      - name: Scan exact resolved package versions
+        run: make security-trivy
+      - name: Save vulnerability findings
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: security-trivy
+          path: .security-reports/trivy.json
+          retention-days: 7

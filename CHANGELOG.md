@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Security tooling
+
+- Add Gitleaks history / capability-key rules, local Python / JavaScript Semgrep rules and fixtures, ShellCheck targets, generated Hypothesis protocol / session tests, Trivy exact-dependency and deployment-host checks, and authenticated loopback ZAP passive scans.
+- Add push, pull-request, manual and weekly GitHub workflows with SHA-pinned actions, read-only permissions and short-lived report artifacts. Download binary scanners only after checking reviewed archive digests.
+- Include captions and MySQL dependency trees in GitHub advisory / inventory jobs and the existing Gitea gate. Document setup, failure policies and verification limits in [the security tools guide](security/README.md).
+
 ## Unreleased — Mobile recording
 - Shared recording-session manager retains the existing studio encoder and adds a source-bound mobile stream recorder. Start both independently for dual recordings.
 - Add mobile-only automatic capture, phone-scoped start / stop requests, keyframe-aligned MKV / MP4 steps, reconnect attempts, disk reserve, searchable saved files and optional live Whisper subtitle track, burn-in or SRT finalization.

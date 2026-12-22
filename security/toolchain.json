@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "platform": "linux-x86_64",
+  "reviewed": "2026-12-22",
+  "tools": {
+    "gitleaks": {
+      "version": "8.30.1",
+      "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+      "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+      "member": "gitleaks"
+    },
+    "shellcheck": {
+      "version": "0.12.0",
+      "url": "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz",
+      "sha256": "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754",
+      "member": "shellcheck-v0.12.0/shellcheck"
+    },
+    "trivy": {
+      "version": "0.77.0",
+      "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz",
+      "sha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6",
+      "member": "trivy"
+    },
+    "zap": {
+      "version": "2.17.1",
+      "url": "https://github.com/zaproxy/zaproxy/releases/download/v2.17.1/ZAP_2.17.1_Linux.tar.gz",
+      "sha256": "422ef5424c291a6ed7154894e83df3f4e6fbad511465c0ceaf0fc47b0eb24a58",
+      "directory": "ZAP_2.17.1"
+    }
+  }
+}
