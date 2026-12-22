@@ -55,7 +55,7 @@
 <div><label for="cache">Local cache limit · MB</label><input id="cache" type="number" min="32" max="65536" data-setting="transcode.max_cache_mb"><p class="help">Stops an oversized broadcast cache. Old sessions expire automatically; this is not a permanent recording archive.</p></div></div></article></section>
 <section id="audience-captions" role="tabpanel" aria-labelledby="tab-audience-captions" hidden>
 <h1>Live audience captions</h1><p class="muted">Publish optional automatically generated speech subtitles alongside the HLS media. Existing recordings are unaffected.</p>
-<article class="card"><h2>Recognition status</h2><p id="audience-caption-status" role="status" aria-live="polite">Off</p><p class="help">Install the optional relay dependency with ./install.sh --captions and cache the selected Whisper model, or allow model downloads. Captions are generated locally. Inference failure does not stop the broadcast.</p></article>
+<article class="card"><h2>Recognition status</h2><p id="audience-caption-status" role="status" aria-live="polite">Off</p><p id="caption-diagnostics" class="help" hidden></p><p class="help">Install the optional relay dependency with ./install.sh --captions and cache the selected Whisper model, or allow model downloads. Captions are generated locally. Inference failure does not stop the broadcast.</p></article>
 <article class="card fields"><h2>Recognition and timing</h2>
 <label class="check"><input type="checkbox" data-setting="audience_captions.enabled"> Enable public audience captions</label>
 <div class="form-grid">
@@ -65,7 +65,7 @@
 <div><label for="caption-device">Recognition device</label><select id="caption-device" data-setting="audience_captions.device"><option value="cpu">CPU (INT8)</option><option value="cuda">CUDA (FP16)</option></select></div>
 <div><label for="caption-threads">CPU threads</label><input id="caption-threads" type="number" min="1" max="8" data-setting="audience_captions.threads"></div>
 <div><label for="caption-window">Speech context window · seconds</label><input id="caption-window" type="number" min="2" max="12" data-setting="audience_captions.speech_window"><p class="help">Batch complete media segments for speech context. Actual window rounds up to the next completed segment.</p></div>
-<div><label for="caption-delay">Additional audience delay · seconds</label><input id="caption-delay" type="number" min="0" max="15" data-setting="audience_captions.delay_seconds"><p class="help">Hold media before publication for captions. If recognition misses this deadline, that segment plays without captions. Existing HLS latency is additional.</p></div>
+<div><label for="caption-delay">Additional audience delay · seconds</label><input id="caption-delay" type="number" min="0" max="15" data-setting="audience_captions.delay_seconds"><p class="help">Recognition allowance after collecting the speech context. Actual publication hold includes the rest of the context window; HLS buffering adds more latency. Late segments remain playable without captions.</p></div>
 <div><label class="check"><input type="checkbox" data-setting="audience_captions.download_model"> Allow model downloads if missing</label><p class="help">Off by default; no speech leaves the relay for recognition.</p></div>
 </div></article></section>
 <section id="recordings" role="tabpanel" aria-labelledby="tab-recordings" hidden>

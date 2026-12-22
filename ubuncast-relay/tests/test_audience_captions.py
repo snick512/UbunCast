@@ -47,7 +47,7 @@ class CaptionTests(unittest.TestCase):
             target, segments = parse_playlist(RAW)
             for s in segments:
                 (root / s.file).write_bytes(b"media")
-            cap = AudienceCaptions(root, {**DEFAULTS["audience_captions"], "delay_seconds": 5},
+            cap = AudienceCaptions(root, {**DEFAULTS["audience_captions"], "delay_seconds": 5, "speech_window": 2},
                                    DEFAULTS["transcode"], root, start_worker=False)
             self.assertFalse(cap.publish(10))
             self.assertFalse(cap.publish(14.99))
@@ -66,6 +66,28 @@ class CaptionTests(unittest.TestCase):
             self.assertIn("#EXT-X-MEDIA-SEQUENCE:7", (root / "captions.m3u8").read_text())
             self.assertIn("segment_000000008.vtt", (root / "captions.m3u8").read_text())
             self.assertIn("segment_000000008.m4s", (root / "stream.m3u8").read_text())
+            self.assertEqual(cap.diagnostics(), {"with_cues": 1, "empty": 0, "missed_deadline": 1, "hold_seconds": 5})
+
+    def test_delay_is_reserved_for_recognition_after_context(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "encoder.m3u8").write_text(RAW)
+            (root / "init.mp4").write_bytes(b"init")
+            _, segments = parse_playlist(RAW)
+            for segment in segments:
+                (root / segment.file).write_bytes(b"media")
+            cap = AudienceCaptions(root, {**DEFAULTS["audience_captions"], "delay_seconds": 5, "speech_window": 4},
+                                   DEFAULTS["transcode"], root, start_worker=False)
+            self.assertFalse(cap.publish(10))
+            self.assertFalse(cap.publish(15))  # old deadline missed this batch
+            draft = root / (segments[0].subtitle + ".draft")
+            draft.write_text(vtt(0, [(0.5, 1.5, "caption after context")], 0, 2))
+            (root / (segments[1].subtitle + ".draft")).write_text(EMPTY)
+            self.assertTrue(cap.publish(17))
+            self.assertIn("caption after context", (root / segments[0].subtitle).read_text())
+            self.assertEqual(cap.diagnostics(), {"with_cues": 1, "empty": 1, "missed_deadline": 0, "hold_seconds": 7})
+            cap.publish(18)
+            self.assertEqual(cap.diagnostics()["with_cues"], 1)
 
     def test_master_and_bad_paths(self):
         self.assertNotIn("SUBTITLES", master_playlist("a" * 32))
@@ -115,13 +137,13 @@ class CaptionTests(unittest.TestCase):
     def test_real_fragmented_audio_clock_and_live_publication(self):
         with memory_relay(audio=True) as relay:
             settings = relay.config.snapshot()
-            settings["audience_captions"].update(enabled=True, source="all", delay_seconds=0)
+            settings["audience_captions"].update(enabled=True, source="all", delay_seconds=0, speech_window=2)
             relay.config.save(settings)
             with memory_publisher(relay, flv_fixture(audio=True)):
                 until(lambda: relay.job and (relay.job.directory / "encoder.m3u8").exists())
                 job = relay.job
                 until(lambda: len(parse_playlist((job.directory / "encoder.m3u8").read_text())[1]) >= 2)
-                relay.maintain_once()
+                until(lambda: (relay.maintain_once() or relay.public_status()["live"]))
                 self.assertTrue(relay.public_status()["live"])
                 self.assertTrue(relay.public_status()["captions"])
                 self.assertIn("SUBTITLES", (relay.media / "live.m3u8").read_text())

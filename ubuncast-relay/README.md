@@ -207,12 +207,17 @@ download a model. Speech is processed locally, not sent to a transcription API.
 Set **Speech context window** (2–12 seconds, default 4) and **Additional audience
 delay** (0–15 seconds, default 5). The worker groups finished HLS fragments for
 recognition; the effective window rounds up to the next fragment. Publication
-holds media for the configured delay after segment completion, independently of
-the recognizer. Existing encoding, HLS and player buffering add their own latency.
+holds media for the configured recognition allowance plus time for the remaining
+segments of the speech context. This fixed, bounded hold prevents the first
+fragment in each batch from spending its recognition allowance waiting for audio.
+Existing encoding, HLS and player buffering add their own latency.
 If a model is unavailable, overloaded or late, the relay publishes an empty
 subtitle segment and continues playing. Increase the delay or use a smaller
 local model if cues arrive too late. The relay status shows model loading,
-recognition, degraded or unavailable.
+recognition, degraded or unavailable. The administrator also sees per-session
+counts of fragments with recognized text, fragments where no speech was recognized,
+and fragments that missed their publication deadline, plus the effective hold.
+This distinguishes an empty caption rendition from a subtitle display problem.
 
 An HLS subtitle rendition provides a selectable **Auto-generated captions**
 track in compatible players (the existing Video.js player / native controls).

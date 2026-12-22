@@ -297,7 +297,7 @@ class Relay:
             # Allow the delayed final HLS window to finish after a captioned
             # publisher disconnects. A new source immediately supersedes it.
             if not job and self.latest and self.latest.captions and not self.halt.is_set():
-                grace = self.latest.captions.options["delay_seconds"] + max(
+                grace = self.latest.captions.hold_seconds + max(
                     15, self.config.values["transcode"]["segment_seconds"] * self.config.values["transcode"]["window_segments"])
                 if time.time() - self.changed_at < grace:
                     job = self.latest
@@ -351,6 +351,7 @@ class Relay:
                                "disabled" if not self.config.values["audience_captions"]["enabled"] else
                                "source-excluded" if self.active_input and self.active_input.role != "mobile"
                                and self.config.values["audience_captions"]["source"] == "mobile" else "off"),
+                           "caption_diagnostics": self.job.captions.diagnostics() if self.job and self.job.captions else None,
                            "viewer": self.viewer_config(absolute=True)})
         return result
 

@@ -187,6 +187,13 @@ class AudienceCaptions:
     def __init__(self, directory, options, transcode, models, start_worker=True):
         self.directory, self.options, self.transcode = directory, options, transcode
         self.seen = {}
+        # Completion of the first fragment is not completion of the speech
+        # batch. Reserve the time needed for its remaining context, then give
+        # inference the configured processing allowance. Keep a fixed bounded
+        # latency even if the recognizer is unavailable.
+        segment = transcode["segment_seconds"]
+        self.hold_seconds = options["delay_seconds"] + max(0, math.ceil(options["speech_window"] / segment) * segment - segment)
+        self.published = {"with_cues": 0, "empty": 0, "missed_deadline": 0}
         self.process = None
         if start_worker:
             try:
@@ -223,6 +230,10 @@ class AudienceCaptions:
             pass
         return "loading" if self.process is not None and self.process.poll() is None else "unavailable"
 
+    def diagnostics(self):
+        # Aggregate session counters only; never disclose transcribed text.
+        return {**self.published, "hold_seconds": self.hold_seconds}
+
     def publish(self, now=None):
         now = time.monotonic() if now is None else now
         try:
@@ -231,7 +242,7 @@ class AudienceCaptions:
         except (OSError, ValueError):
             return False
         self.seen = {s.sequence: self.seen.get(s.sequence, now) for s in segments}
-        eligible = [s for s in segments if now - self.seen[s.sequence] >= self.options["delay_seconds"]]
+        eligible = [s for s in segments if now - self.seen[s.sequence] >= self.hold_seconds]
         if not eligible:
             return False
         selected = eligible[-self.transcode["window_segments"]:]
@@ -243,10 +254,16 @@ class AudienceCaptions:
             draft = self.directory / (segment.subtitle + ".draft")
             if not final.exists():
                 try:
-                    content = draft.read_text() if draft.stat().st_size <= 256 * 1024 else EMPTY
-                except OSError:
-                    content = EMPTY
+                    if draft.stat().st_size > 256 * 1024:
+                        raise ValueError("Caption draft exceeds size limit")
+                    content = draft.read_text()
+                    if not content.startswith("WEBVTT"):
+                        raise ValueError("Invalid caption draft")
+                    outcome = "with_cues" if any(" --> " in line for line in content.splitlines()) else "empty"
+                except (OSError, ValueError):
+                    content, outcome = EMPTY, "missed_deadline"
                 atomic_write(final, content)
+                self.published[outcome] += 1
             draft.unlink(missing_ok=True)
         ended = "#EXT-X-ENDLIST" in raw and selected[-1] == segments[-1]
         for name, content in (("captions.m3u8", manifest(target, selected, True, ended)),

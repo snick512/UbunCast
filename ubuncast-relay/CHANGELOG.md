@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — Desktop mobile recording
+- Give batched live caption recognition its full configured processing allowance after the speech context has accumulated, instead of consuming that allowance waiting for future media. Report captioned, empty and missed-deadline fragments and the effective publication hold in the administrator dashboard.
 - Fix portrait-to-landscape viewer handover with actual media dimensions, per-session HLS masters and preserved CC selection. Publish the exact session only after matching media and caption manifests are ready. Diagnose desktop exclusion versus disabled captions, and prefer browser-selected H.264 levels for mobile capture.
 - Enlarge the mobile camera viewfinder with native fullscreen and a page-filling fallback, including live/stop controls. Add remembered Auto, Landscape (16:9) and Portrait (9:16) capture modes, validated relay-side aspect framing, and quality-height limits.
 - Add a dedicated, revocable recording key, mobile-only session state and bounded original-stream subscription. No administrator or publishing privileges are granted to the recording key.
