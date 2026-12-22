@@ -66,6 +66,7 @@
 <div><label for="caption-threads">CPU threads</label><input id="caption-threads" type="number" min="1" max="8" data-setting="audience_captions.threads"></div>
 <div><label for="caption-window">Speech context window · seconds</label><input id="caption-window" type="number" min="2" max="12" data-setting="audience_captions.speech_window"><p class="help">Batch complete media segments for speech context. Actual window rounds up to the next completed segment.</p></div>
 <div><label for="caption-delay">Additional audience delay · seconds</label><input id="caption-delay" type="number" min="0" max="15" data-setting="audience_captions.delay_seconds"><p class="help">Recognition allowance after collecting the speech context. Actual publication hold includes the rest of the context window; HLS buffering adds more latency. Late segments remain playable without captions.</p></div>
+<div><label class="check"><input type="checkbox" data-setting="audience_captions.vad_filter"> Extra voice-activity filter</label><p class="help">Off by default for short mobile chunks. Enable only if background noise creates spurious captions; Whisper still rejects non-speech when this is off.</p></div>
 <div><label class="check"><input type="checkbox" data-setting="audience_captions.download_model"> Allow model downloads if missing</label><p class="help">Off by default; no speech leaves the relay for recognition.</p></div>
 </div></article></section>
 <section id="recordings" role="tabpanel" aria-labelledby="tab-recordings" hidden>

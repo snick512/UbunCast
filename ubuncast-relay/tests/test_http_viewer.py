@@ -114,6 +114,7 @@ class HTTPTests(unittest.TestCase):
         (directory / "master.m3u8").write_text("#EXTM3U\n")
         (directory / "encoder.m3u8").write_text("private")
         (directory / "caption-status").write_text("loading")
+        (directory / "caption-worker-metrics.json").write_text('{"stage":"recognized","cues":1}')
         (directory / "segment_000000001.vtt.draft").write_text("private")
         prefix = f"/media/{directory.name}/"
         code, headers, _ = self.call("GET", prefix + "segment_000000000.vtt")
@@ -123,7 +124,7 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("no-store", headers["Cache-Control"])
         self.assertEqual(self.call("GET",prefix+"master.m3u8")[0],200)
-        for name in ("encoder.m3u8", "caption-status", "segment_000000001.vtt.draft"):
+        for name in ("encoder.m3u8", "caption-status", "caption-worker-metrics.json", "segment_000000001.vtt.draft"):
             self.assertNotEqual(self.call("GET", prefix + name)[0], 200)
 
     def test_media_types_ranges_cors_and_private_path_rejection(self):

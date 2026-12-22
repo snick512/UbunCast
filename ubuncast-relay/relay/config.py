@@ -20,7 +20,7 @@ DEFAULTS = {
                   "retention_seconds": 120, "max_cache_mb": 512},
     "audience_captions": {"enabled": False, "source": "mobile", "model": "base.en", "language": "en",
                           "device": "cpu", "threads": 2, "speech_window": 4, "delay_seconds": 5,
-                          "download_model": False},
+                          "download_model": False, "vad_filter": False},
     "recording": {"mode": "manual", "tracks": "source", "segment_minutes": 15, "max_total_mb": 10240,
                   "min_free_mb": 256, "retention_days": 0, "delete_oldest": False},
     "mobile": {"enabled": False, "application": "mobile", "stream_key": "", "password_hash": "",

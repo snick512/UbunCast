@@ -13,9 +13,10 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
-from .config import atomic_write
+from .config import atomic_write, validate
 
 SEGMENT = re.compile(r"segment_([0-9]+)\.m4s")
 MAX_INPUT = 64 * 1024 * 1024
@@ -94,8 +95,11 @@ def vtt(pts, cues, lower, upper):
     return "\n".join(lines) + "\n"
 
 
-def recognize(directory, group, model, language):
+def recognize(directory, group, model, language, vad_filter=False, details=None):
     """Decode a small contiguous fMP4 batch; map recognizer time to audio PTS."""
+    if details is None:
+        details = {}
+    details["stage"] = "decoding"
     if not group:
         raise ValueError("No complete media segment")
     paths = [directory / "init.mp4", *(directory / s.file for s in group)]
@@ -118,38 +122,129 @@ def recognize(directory, group, model, language):
     import numpy as np
     samples = np.frombuffer(audio.stdout, dtype="<f4")
     if not len(samples):
+        raise ValueError("No decoded audio samples")
+    if not np.isfinite(samples).all():
+        raise ValueError("Invalid decoded audio samples")
+    duration = len(samples) / 16000
+    rms = float(np.sqrt(np.mean(samples.astype(np.float64) ** 2)))
+    peak = float(np.max(np.abs(samples)))
+    details.update(audio_seconds=round(duration, 2), audio_dbfs=round(20 * math.log10(max(rms, 1e-6)), 1))
+    if rms < .0001 and peak < .001:
+        details.update(stage="silent", inference_seconds=0, cues=0)
         return pts, []
+    # Amplify quiet phone speech for recognition ONLY: no audio sent to the
+    # audience changes. Cap gain and peak to avoid clipping or amplifying silence.
+    gain = min(8.0, max(1.0, .08 / max(rms, 1e-6)), .98 / max(peak, 1e-6))
+    if gain != 1:
+        samples = np.ascontiguousarray(samples * gain, dtype=np.float32)
+    # Short, pre-cut live windows do not need a second voice-activity gate.
+    # The model's own no-speech rejection remains active; optional VAD is
+    # retained for particularly noisy sources.
+    details["stage"] = "transcribing"
+    started = time.monotonic()
     segments, _ = model.transcribe(samples, language=None if language == "auto" else language,
-                                   vad_filter=True, beam_size=1, condition_on_previous_text=False)
+                                   vad_filter=vad_filter, beam_size=1, condition_on_previous_text=False,
+                                   temperature=0.0, no_speech_threshold=0.6, log_prob_threshold=-1.0,
+                                   **({"vad_parameters": {"min_silence_duration_ms": 300}} if vad_filter else {}))
     cues = []
     for item in segments:
         a, b = float(item.start), float(item.end)
-        if math.isfinite(a) and math.isfinite(b) and 0 <= a < b <= limit:
-            cues.append((a, b, str(item.text)[:512]))
+        # Whisper can return an end timestamp past the end of a short padded
+        # chunk. Keep the real, overlapping portion rather than dropping the
+        # entire spoken cue. Never render a cue beyond decoded audio.
+        if math.isfinite(a) and math.isfinite(b) and b > 0 and a < duration:
+            a, b = max(0, a), min(duration, b)
+            text = str(item.text).strip()[:512]
+            if b > a and text:
+                cues.append((a, b, text))
         if len(cues) >= MAX_CUES:
             break
+    details.update(stage="recognized" if cues else "no-speech",
+                   inference_seconds=round(time.monotonic() - started, 2), cues=len(cues))
     return pts, cues
+
+
+def pending_segments(directory, segments, last):
+    """Never queue immutable, already-published VTT fragments for inference."""
+    pending = [segment for segment in segments if segment.sequence > last]
+    # Start after the newest finalized fragment (publication is sequential).
+    for index in range(len(pending) - 1, -1, -1):
+        if (directory / pending[index].subtitle).exists():
+            return pending[index + 1:]
+    return pending
+
+
+def probe_capture(data_directory, model_factory=None):
+    """One bounded, read-only diagnostic against recent complete live media.
+
+    Only aggregate levels/timing/counts are returned. Model downloads are
+    prohibited and temporary fragments are erased on exit.
+    """
+    root = Path(data_directory)
+    options = validate(json.loads((root / "settings.json").read_text()))["audience_captions"]
+    status = json.loads((root / "media" / "live.json").read_text())
+    session = status.get("session", "")
+    if not status.get("live") or not status.get("captions") or not re.fullmatch(r"[a-f0-9]{32}", session):
+        raise ValueError("A caption-enabled broadcast must be live")
+    directory = root / "media" / session
+    _, segments = parse_playlist((directory / "encoder.m3u8").read_text())
+    group, duration = [], 0
+    for segment in reversed(segments):
+        group.insert(0, segment)
+        duration += segment.duration
+        if duration >= options["speech_window"]:
+            break
+    if not group:
+        raise ValueError("No complete audio fragments are available")
+    paths = [directory / "init.mp4", *(directory / segment.file for segment in group)]
+    if sum(path.stat().st_size for path in paths) > MAX_INPUT:
+        raise ValueError("Caption diagnostic exceeds input limit")
+    # Snapshot before loading a second model; the live relay may roll the
+    # files out of its playlist while the diagnostic is running.
+    with tempfile.TemporaryDirectory(prefix="ubuncast-caption-probe-") as temporary:
+        snapshot = Path(temporary)
+        for path in paths:
+            (snapshot / path.name).write_bytes(path.read_bytes())
+        if model_factory is None:
+            os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+            os.environ["HF_HUB_OFFLINE"] = "1"
+            from faster_whisper import WhisperModel
+            model_factory = WhisperModel
+        model = model_factory(options["model"], device=options["device"],
+                              compute_type="int8" if options["device"] == "cpu" else "float16",
+                              cpu_threads=options["threads"], num_workers=1,
+                              download_root=str(root / "whisper-models"), local_files_only=True)
+        details = {"model": options["model"], "vad_filter": options["vad_filter"]}
+        recognize(snapshot, group, model, options["language"], options["vad_filter"], details)
+        return details
 
 
 def worker(directory, options, models):
     def status(value):
         atomic_write(directory / "caption-status", value)
+
+    def report(metrics):
+        atomic_write(directory / "caption-worker-metrics.json", json.dumps(metrics, separators=(",", ":")))
     try:
         status("loading")
+        os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+        if not options["download_model"]:
+            os.environ["HF_HUB_OFFLINE"] = "1"
         from faster_whisper import WhisperModel
         model = WhisperModel(options["model"], device=options["device"],
                              compute_type="int8" if options["device"] == "cpu" else "float16",
                              cpu_threads=options["threads"], download_root=str(models),
-                             local_files_only=not options["download_model"])
+                             local_files_only=not options["download_model"], num_workers=1)
         status("listening")
-    except Exception:
+    except Exception as exc:
+        report({"stage": "model-error", "error_type": type(exc).__name__})
         status("unavailable")
         return
     last = -1
     while True:
         try:
             _, segments = parse_playlist((directory / "encoder.m3u8").read_text())
-            pending = [s for s in segments if s.sequence > last]
+            pending = pending_segments(directory, segments, last)
             if not pending:
                 time.sleep(.25)
                 continue
@@ -166,8 +261,10 @@ def worker(directory, options, models):
                 time.sleep(.25)
                 continue
             last = group[-1].sequence
+            details = {"sequence": last}
             try:
-                pts, cues = recognize(directory, group, model, options["language"])
+                pts, cues = recognize(directory, group, model, options["language"],
+                                      vad_filter=options.get("vad_filter", False), details=details)
                 lower = 0
                 for segment in group:
                     upper = lower + segment.duration
@@ -175,8 +272,11 @@ def worker(directory, options, models):
                     if not (directory / segment.subtitle).exists():
                         atomic_write(directory / (segment.subtitle + ".draft"), vtt(pts, cues, lower, upper))
                     lower = upper
+                report(details)
                 status("listening")
-            except Exception:
+            except Exception as exc:
+                details.update(error_type=type(exc).__name__)
+                report(details)
                 status("degraded")
         except (OSError, ValueError):
             time.sleep(.25)
@@ -232,7 +332,16 @@ class AudienceCaptions:
 
     def diagnostics(self):
         # Aggregate session counters only; never disclose transcribed text.
-        return {**self.published, "hold_seconds": self.hold_seconds}
+        result = {**self.published, "hold_seconds": self.hold_seconds}
+        try:
+            path = self.directory / "caption-worker-metrics.json"
+            if path.stat().st_size <= 2048:
+                metrics = json.loads(path.read_text())
+                if isinstance(metrics, dict):
+                    result["worker"] = metrics
+        except (OSError, ValueError):
+            pass
+        return result
 
     def publish(self, now=None):
         now = time.monotonic() if now is None else now

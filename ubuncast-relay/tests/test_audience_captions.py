@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from relay.audience_captions import AudienceCaptions, EMPTY, manifest, parse_playlist, recognize, vtt
+from relay.audience_captions import AudienceCaptions, EMPTY, manifest, parse_playlist, pending_segments, probe_capture, recognize, vtt
 from relay.config import Config, DEFAULTS, validate
 from relay.s3 import Publisher, master_playlist
 from relay.store import Store
@@ -32,6 +32,9 @@ class CaptionTests(unittest.TestCase):
             settings = Config(d).snapshot()
             self.assertFalse(settings["audience_captions"]["enabled"])
             self.assertEqual(settings["audience_captions"]["source"], "mobile")
+            self.assertFalse(settings["audience_captions"]["vad_filter"])
+            settings["audience_captions"].pop("vad_filter")
+            self.assertFalse(validate(settings)["audience_captions"]["vad_filter"])
             for key, value in [("delay_seconds", 16), ("speech_window", 0), ("device", "remote"),
                                ("model", "../bad"), ("language", "fr"), ("threads", True)]:
                 settings = Config(d).snapshot()
@@ -88,6 +91,85 @@ class CaptionTests(unittest.TestCase):
             self.assertEqual(cap.diagnostics(), {"with_cues": 1, "empty": 1, "missed_deadline": 0, "hold_seconds": 7})
             cap.publish(18)
             self.assertEqual(cap.diagnostics()["with_cues"], 1)
+
+    def test_worker_ignores_finalized_fragments_after_slow_recognition(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _, segments = parse_playlist(RAW)
+            self.assertEqual(pending_segments(root, segments, -1), segments)
+            (root / segments[0].subtitle).write_text(EMPTY)
+            self.assertEqual(pending_segments(root, segments, -1), segments[1:])
+            (root / segments[1].subtitle).write_text(EMPTY)
+            self.assertEqual(pending_segments(root, segments, -1), [])
+
+    @unittest.skipUnless(FFMPEG, "FFmpeg required")
+    def test_quiet_pcm_is_conditioned_and_padded_whisper_cue_is_clipped(self):
+        import subprocess
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("NumPy is optional")
+        for silent in (False, True):
+            with self.subTest(silent=silent), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                audio = "anullsrc=r=48000:cl=mono" if silent else "sine=frequency=440:sample_rate=48000,volume=0.1"
+                subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", audio,
+                                "-t", "4", "-c:a", "aac", "-f", "hls", "-hls_segment_type", "fmp4",
+                                "-hls_time", "2", "-hls_list_size", "0", "-hls_segment_filename",
+                                str(root / "segment_%09d.m4s"), str(root / "encoder.m3u8")],
+                               capture_output=True, check=True, timeout=15)
+                _, group = parse_playlist((root / "encoder.m3u8").read_text())
+                class Model:
+                    called = False
+                    def transcribe(self, samples, **kwargs):
+                        self.called = True
+                        assert not kwargs["vad_filter"]
+                        assert np.sqrt(np.mean(samples**2)) > .04
+                        assert np.max(np.abs(samples)) <= .98
+                        return iter([SimpleNamespace(start=.25, end=30., text="padded fixture"),
+                                     SimpleNamespace(start=25., end=29., text="not in audio")]), None
+                model, details = Model(), {}
+                pts, cues = recognize(root, group, model, "en", details=details)
+                if silent:
+                    self.assertFalse(model.called)
+                    self.assertEqual(cues, [])
+                    self.assertEqual(details["stage"], "silent")
+                else:
+                    self.assertTrue(model.called)
+                    self.assertEqual(len(cues), 1)
+                    self.assertEqual(cues[0][2], "padded fixture")
+                    self.assertGreater(cues[0][1], 3)
+                    self.assertLess(cues[0][1], 4.2)
+                    self.assertEqual(details["stage"], "recognized")
+                    self.assertEqual(details["cues"], 1)
+                    self.assertLess(details["audio_dbfs"], -35)
+                    self.assertIn("padded fixture", vtt(pts, cues, 0, 2))
+
+    @unittest.skipUnless(FFMPEG, "FFmpeg required")
+    def test_caption_probe_does_not_return_transcripts_or_download_models(self):
+        import json
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("NumPy is optional")
+        with memory_relay(audio=True) as relay:
+            settings = relay.config.snapshot()
+            settings["audience_captions"].update(enabled=True, source="all", speech_window=2, delay_seconds=0)
+            relay.config.save(settings)
+            with memory_publisher(relay, flv_fixture(audio=True)):
+                until(lambda: relay.job and (relay.job.directory / "encoder.m3u8").exists())
+                until(lambda: (relay.maintain_once() or relay.public_status()["live"]))
+                class Model:
+                    def __init__(self, *args, **kwargs):
+                        assert kwargs["local_files_only"] is True
+                    def transcribe(self, audio, **kwargs):
+                        return iter([SimpleNamespace(start=.1,end=.5,text="private fixture text")]), None
+                before = relay.config.path.read_bytes()
+                result = probe_capture(relay.config.directory, model_factory=Model)
+                self.assertEqual(result["cues"], 1)
+                self.assertGreater(result["audio_seconds"], 0)
+                self.assertNotIn("private fixture text", json.dumps(result))
+                self.assertEqual(relay.config.path.read_bytes(), before)
 
     def test_master_and_bad_paths(self):
         self.assertNotIn("SUBTITLES", master_playlist("a" * 32))
@@ -203,6 +285,9 @@ class CaptionTests(unittest.TestCase):
                     self.assertEqual(status["session"],job.id)
                     self.assertEqual(status["video_orientation"],"landscape")
                     self.assertTrue(status["captions"])
+                    worker = job.captions.diagnostics()["worker"]
+                    self.assertGreater(worker["audio_seconds"], 0)
+                    self.assertGreater(worker["cues"], 0)
                     self.assertEqual(status["manifest"],job.id+"/master.m3u8")
                     master=(job.directory/"master.m3u8").read_text()
                     self.assertIn('URI="captions.m3u8"',master)

@@ -217,7 +217,21 @@ local model if cues arrive too late. The relay status shows model loading,
 recognition, degraded or unavailable. The administrator also sees per-session
 counts of fragments with recognized text, fragments where no speech was recognized,
 and fragments that missed their publication deadline, plus the effective hold.
-This distinguishes an empty caption rendition from a subtitle display problem.
+This distinguishes an empty caption rendition from a subtitle display problem. The latest worker batch
+also reports decoded audio duration, input level (dBFS), inference time, cue
+count and an error type, without exposing speech or credentials. Short live
+audio batches use Whisper's own silence rejection by default, with optional
+extra voice-activity filtering in the dashboard. Quiet microphone input is
+gain-adjusted only for recognition; broadcast audio is unchanged. The worker
+skips finalized fragments so it can catch up instead of wasting inference time.
+
+For an end-to-end recognition diagnostic, speak while the mobile broadcast is
+live, then run `./run.sh caption-probe --data-dir ./data` (use the running relay's
+actual data directory). This reads a recent complete live audio window and
+uses the installed cached model without downloading anything or modifying the
+relay's settings. It prints only audio levels, timing and cue counts, never the
+transcript. Run it once for diagnosis only: a second model may briefly use
+additional CPU/GPU and memory.
 
 An HLS subtitle rendition provides a selectable **Auto-generated captions**
 track in compatible players (the existing Video.js player / native controls).

@@ -60,6 +60,7 @@ def main(argv=None):
     serve.add_argument("--port", type=int, help="HTTP port, default 8788")
     serve.add_argument("--public-url", help="Public dashboard origin, such as https://relay.example.com")
     commands.add_parser("diagnose", parents=[common], help="Check local media prerequisites")
+    commands.add_parser("caption-probe", parents=[common], help="Test recent live audio locally with a cached Whisper model; report counts only")
     commands.add_parser("vendor-player", parents=[common], help="Download the pinned Video.js player and license")
     export = commands.add_parser("export-viewer", parents=[common], help="Export the standalone static viewer")
     export.add_argument("--output", type=Path, required=True)
@@ -68,6 +69,15 @@ def main(argv=None):
         result = diagnostics()
         print(json.dumps(result, indent=2))
         return 0 if result["ffmpeg"] and result["h264_encoder"] and result["aac_encoder"] else 1
+    if args.command == "caption-probe":
+        from .audience_captions import probe_capture
+        try:
+            print(json.dumps(probe_capture(args.data_dir), indent=2))
+            return 0
+        except Exception as exc:
+            print(json.dumps({"stage": "probe-error", "error_type": type(exc).__name__,
+                              "help": "Check that captions are enabled, mobile is live, and the selected model is installed and cached."}, indent=2))
+            return 1
     if args.command == "vendor-player":
         try:
             vendor_player()
