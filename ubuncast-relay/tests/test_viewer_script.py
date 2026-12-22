@@ -72,3 +72,117 @@ class ViewerScriptTests(unittest.TestCase):
         context = self.context("config.source_url='http://media.example.com/live.m3u8';")
         self.assertIn("HTTPS playback URL", self.evaluate(context, "nodes.error.textContent").to_string())
         self.assertEqual(self.evaluate(context, "player.sources.length").to_int32(), 0)
+
+
+# Node also exercises the toolbar in environments without GTK/JavaScriptCore.
+import shutil
+import subprocess
+
+
+CONTROL_FIXTURE = r"""
+class Events {
+  constructor(){this.events=new Map();}
+  addEventListener(name,fn){if(!this.events.has(name))this.events.set(name,new Set());this.events.get(name).add(fn);}
+  removeEventListener(name,fn){this.events.get(name)?.delete(fn);}
+  emit(name){for(const fn of this.events.get(name)||[])fn();}
+}
+for(const id of ['cc-toggle','cc-status','pip-toggle','pip-status','viewer-control-message','caption-note'])nodes[id]=new Element();
+const media=Object.assign(new Events(),{readyState:0,videoWidth:0});
+const tracks=Object.assign(new Events(),{length:0});
+const track=(kind,mode='disabled')=>({kind,mode});
+const cc=track('captions'),sub=track('subtitles'),metadata=track('metadata','hidden');
+player.textTracks=()=>tracks;
+player.el=()=>({querySelector:()=>media});
+const events=new Events();
+player.on=(event,fn)=>events.addEventListener(event,fn);
+document.pictureInPictureEnabled=true;
+media.requestPictureInPicture=async()=>{document.pictureInPictureElement=media;media.emit('enterpictureinpicture');};
+document.exitPictureInPicture=async()=>{document.pictureInPictureElement=null;media.emit('leavepictureinpicture');};
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const assert=require('node:assert/strict');
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "Node is optional for JavaScript behavior tests")
+class ViewerControlTests(unittest.TestCase):
+    def run_viewer(self, checks):
+        script = (
+            FIXTURE + CONTROL_FIXTURE +
+            (ROOT / "viewer" / "viewer.js").read_text() +
+            "\n(async()=>{await tick();" + checks +
+            "})().catch(error=>{console.error(error);process.exitCode=1;});"
+        )
+        result = subprocess.run(
+            ["node"], input=script, text=True, capture_output=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_caption_toggle_syncs_with_track_list_and_native_menu(self):
+        self.run_viewer(r"""
+assert.equal(nodes.state.textContent,'Live');
+assert.equal(nodes['cc-toggle'].disabled,true);
+Object.assign(tracks,{0:cc,1:sub,2:metadata,length:3});
+tracks.emit('addtrack');
+assert.equal(nodes['cc-toggle'].disabled,false);
+nodes['cc-toggle'].onclick();
+assert.equal(cc.mode,'showing');
+assert.equal(nodes['cc-toggle']['aria-pressed'],'true');
+assert.equal(metadata.mode,'hidden');
+nodes['cc-toggle'].onclick();
+assert.equal(cc.mode,'disabled');
+assert.equal(nodes['cc-status'].textContent,'Off');
+// Change language using Video.js, then toggle off/on through our button.
+sub.mode='showing';tracks.emit('change');
+assert.equal(nodes['cc-toggle']['aria-pressed'],'true');
+nodes['cc-toggle'].onclick();
+nodes['cc-toggle'].onclick();
+assert.equal(sub.mode,'showing');assert.equal(cc.mode,'disabled');
+tracks.length=0;tracks.emit('removetrack');
+assert.equal(nodes['cc-toggle'].disabled,true);
+broadcast.live=false;await timers[0]();
+assert.equal(nodes['cc-toggle']['aria-pressed'],'false');
+broadcast.live=true;broadcast.session='next';await timers[0]();
+assert.equal(nodes['cc-toggle'].disabled,true);
+Object.assign(tracks,{0:cc,length:1});tracks.emit('addtrack');
+assert.equal(nodes['cc-toggle'].disabled,false);
+""")
+
+    def test_picture_in_picture_native_events_error_and_offline(self):
+        self.run_viewer(r"""
+assert.equal(nodes['pip-toggle'].disabled,true);
+media.readyState=2;media.videoWidth=1920;media.emit('loadeddata');
+assert.equal(nodes['pip-toggle'].disabled,false);
+await nodes['pip-toggle'].onclick();
+assert.equal(document.pictureInPictureElement,media);
+assert.equal(nodes['pip-toggle']['aria-pressed'],'true');
+await document.exitPictureInPicture();
+assert.equal(nodes['pip-toggle']['aria-pressed'],'false');
+media.requestPictureInPicture=async()=>{throw Error('Denied');};
+await nodes['pip-toggle'].onclick();
+assert.equal(nodes['viewer-control-message'].hidden,false);
+assert.equal(nodes['pip-toggle']['aria-pressed'],'false');
+document.pictureInPictureElement=media;media.emit('enterpictureinpicture');
+broadcast.live=false;await timers[0]();
+assert.equal(nodes['pip-toggle'].disabled,false);
+await nodes['pip-toggle'].onclick();
+assert.equal(nodes['pip-toggle'].disabled,true);
+""")
+
+    def test_webkit_fallback_unsupported_and_audio_only(self):
+        self.run_viewer(r"""
+document.pictureInPictureEnabled=false;
+media.readyState=2;media.videoWidth=1920;media.emit('resize');
+assert.equal(nodes['pip-toggle'].disabled,true);
+media.webkitSupportsPresentationMode=mode=>mode==='picture-in-picture';
+media.webkitPresentationMode='inline';
+media.webkitSetPresentationMode=mode=>{media.webkitPresentationMode=mode;media.emit('webkitpresentationmodechanged');};
+media.emit('resize');
+assert.equal(nodes['pip-toggle'].disabled,false);
+await nodes['pip-toggle'].onclick();
+assert.equal(media.webkitPresentationMode,'picture-in-picture');
+assert.equal(nodes['pip-toggle']['aria-pressed'],'true');
+await nodes['pip-toggle'].onclick();
+assert.equal(media.webkitPresentationMode,'inline');
+config.audio_only=true;media.emit('resize');
+assert.equal(nodes['pip-toggle'].disabled,true);
+""")
