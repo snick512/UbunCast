@@ -230,6 +230,8 @@ class Relay:
                 return
             with self.lock:
                 source.ended = True
+                for subscriber in source.desktop_subscribers:
+                    subscriber.close()
                 if self.inputs.get(source.role) is source:
                     self.inputs.pop(source.role)
             if self.active_input is source:

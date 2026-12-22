@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Mobile recording
+- Shared recording-session manager retains the existing studio encoder and adds a source-bound mobile stream recorder. Start both independently for dual recordings.
+- Add mobile-only automatic capture, phone-scoped start / stop requests, keyframe-aligned MKV / MP4 steps, reconnect attempts, disk reserve, searchable saved files and optional live Whisper subtitle track, burn-in or SRT finalization.
+- Relay exposes a revocable, read-only capability for original mobile FLV; its own recording mode is unchanged. See [mobile recording setup](docs/mobile-recording.md).
+
 ## Desktop 0.0.1.11-alpha — 2026-12-21
 
 - Added **Now playing (Playlist)** as an addable visual source. Artist and title follow the actual Playlist player automatically, including natural track changes, Next / Previous, shuffle and secondary rotation. Lookahead tracks are not shown early, and Stop clears the overlay by default.

@@ -143,7 +143,10 @@ class Controller:
             kind, verb = action.split(".", 1)
         else:
             kind, verb = action, ""
-        if kind in {"record", "rtmp", "icecast", "replay"} and verb in {"start", "stop"}:
+        if kind == "remote_record" and verb in {"start", "stop"}:
+            self.engine.recordings.command(verb == "start")
+            self.store.event(action, "Mobile recording " + verb + " requested")
+        elif kind in {"record", "rtmp", "icecast", "replay"} and verb in {"start", "stop"}:
             if kind in {"rtmp", "icecast"}:
                 identifier = args.get("destination")
                 if identifier is not None and (not isinstance(identifier, str) or NETWORK_OUTPUTS.get(identifier) != kind):
@@ -320,6 +323,7 @@ class Controller:
                          "selected": self.config.values[key]["selected"], "configured": destination_ready(self.config.values, key),
                          **actual[key]} for key, kind in NETWORK_OUTPUTS.items()]
         output_states = {key: actual[key] for key in ("record", "replay")}
+        output_states["remote_record"] = self.engine.recordings.status()
         for kind in ("rtmp", "icecast"):
             members = [d for d in destinations if d["kind"] == kind and (d["selected"] or d["state"] in {"starting", "active", "stopping"})]
             phases = {d["state"] for d in members}
@@ -346,7 +350,7 @@ class Controller:
                  "sources": sources, "master": master,
                  "recording_tracks": [{"number": number, **level} for number, level in track_levels.items()],
                  "replay": self.engine.replay.status() if self.engine.replay else {"seconds": 0, "megabytes": 0, "segments": 0},
-                 "exporting": self.engine.exporting, "modules": dict(self.config.values["modules"]),
+                 "exporting": self.engine.exporting, "modules": {**self.config.values["modules"], "remote_record": self.config.values["modules"]["record"] and self.config.values["remote_recording"]["enabled"]},
                  "appearance": dict(self.config.values["appearance"]), "frames": self.engine.frames,
                  "late_frames": self.engine.late_frames, "underruns": self.engine.audio_underruns}
         with self.cache_lock:
@@ -359,7 +363,7 @@ class Controller:
     def apply_settings(self, values):
         candidate = validate(values)
         old = self.config.snapshot()
-        capture_keys = ("video", "encoder", "recording", "replay", "modules", "database")
+        capture_keys = ("video", "encoder", "recording", "remote_recording", "replay", "modules", "database")
         changed_capture = any(old[k] != candidate[k] for k in capture_keys) or any(
             {key: value for key, value in old[section].items() if key != "selected"} !=
             {key: value for key, value in candidate[section].items() if key != "selected"} for section in NETWORK_OUTPUTS)
@@ -411,6 +415,7 @@ class Controller:
         self.engine.playlist_importer.config = copy.deepcopy(candidate)
         with self.engine.lock:
             self.engine.config = copy.deepcopy(candidate)
+        self.engine.recordings.configure(candidate)
         self.engine.set_monitor(candidate["audio"]["monitor"])
         if changed_capture:
             self.refresh_sources()

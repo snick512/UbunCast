@@ -64,3 +64,7 @@ $('event-search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(
 $('recording-search').oninput=()=>{clearTimeout(recordingSearchTimer);recordingSearchTimer=setTimeout(refresh,250);};
 setInterval(refresh,3000);
 (async()=>{try{const session=await api('/api/session');if(session.authenticated){csrf=session.csrf;await enter();}}catch(error){message(error.message,true);}})();
+
+
+$('desktop-record-enable').onclick=async()=>{if(!confirm('Generate a new desktop recording key and revoke any previous key?'))return;try{const data=await api('/api/desktop-recording-admin/enable',{});$('desktop-record-key').value=data.key;$('desktop-record-key').type='text';message('Copy this key to the desktop recording settings.');}catch(error){message(error.message,true);}};
+$('desktop-record-disable').onclick=async()=>{if(!confirm('Disable access for desktop mobile recorders?'))return;try{await api('/api/desktop-recording-admin/disable',{});$('desktop-record-key').value='';$('desktop-record-key').type='password';message('Desktop recording access disabled.');}catch(error){message(error.message,true);}};

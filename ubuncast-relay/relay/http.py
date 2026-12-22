@@ -21,7 +21,7 @@ from .delivery import bucket_settings, viewer_cors
 from .s3 import S3
 from .security import Sessions, hash_password, verify_password
 from .http_security import RequestError, read_json
-from . import mobile_http
+from . import mobile_http, desktop_recording
 
 
 ROOT = Path(__file__).parent
@@ -249,6 +249,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.file(ROOT / "broadcaster" / ("index.html" if path.endswith("/") else path.rsplit("/", 1)[1]))
             if path.startswith("/api/mobile/"):
                 return mobile_http.get(self, path)
+            if path.startswith("/api/desktop-recording/"):
+                return desktop_recording.get(self, path)
             if path in {"/assets/dashboard.css", "/assets/dashboard.js"}:
                 return self.file(ROOT / "web" / path.rsplit("/", 1)[1])
             if path in {"/watch", "/watch/"}:
@@ -360,6 +362,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.server.mobile_sessions.revoke()
                     self.relay.drop_input("mobile")
                 self.relay.event("Mobile publishing settings saved; existing mobile sessions revoked.")
+            elif path in {"/api/desktop-recording-admin/enable", "/api/desktop-recording-admin/disable"}:
+                with self.relay.sync_lock:
+                    settings = self.relay.config.snapshot()
+                    key = secrets.token_urlsafe(32) if path.endswith("/enable") else ""
+                    settings["mobile"]["desktop_recording_key"] = key
+                    self.relay.config.save(settings)
+                return self.reply(200, {"key": key})
             elif path == "/api/mobile-admin/disconnect":
                 self.relay.drop_input("mobile")
             elif path in {"/api/mobile-admin/reveal", "/api/mobile-admin/rotate"}:

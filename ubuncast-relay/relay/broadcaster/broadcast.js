@@ -4,6 +4,15 @@ let csrf = '', limits = {height:720,fps:24,video_kbps:1400,audio_kbps:96,max_min
 let stream = null, session = null, facing = 'environment', muted = false, busy = false, generation = 0;
 let wake = null, audioContext = null, meterTimer = null, pollTimer = null;
 let requestId = 0;
+let recordingAvailable=false, recordingRequested=null, recordingPending=false;
+function recordingControls(){
+  const unavailable=!recordingAvailable||!session?.ready||session.stopping||recordingPending;
+  $('desktop-record').disabled=unavailable||recordingRequested===true;
+  $('desktop-record-stop').disabled=unavailable||recordingRequested===false;
+  $('desktop-record').setAttribute('aria-pressed',String(recordingRequested===true));
+  $('desktop-record-detail').textContent=!recordingAvailable?'Desktop recording access is not enabled on Relay.':recordingRequested===true?'Recording requested; the paired desktop must be online and allow mobile control.':recordingRequested===false?'Stop requested for this mobile session.':'Automatic recording follows desktop settings. Relay recordings are separate.';
+}
+
 
 function note(text, error=false) {
   const node = $(error?'error':'notice');
@@ -55,6 +64,7 @@ $('theme').onclick=()=>theme(document.body.classList.contains('light')?'dark':'l
 
 function controls() {
   const live=Boolean(session);
+  recordingControls();
   $('go-live').disabled=busy||live||!csrf;
   $('stop').disabled=!live&&!busy;
   $('mode').disabled=live||busy; $('quality').disabled=live||busy;
@@ -162,7 +172,7 @@ async function goLive() {
       const deadline=setTimeout(()=>finish(connectionFailure()),10000);
       ws.onopen=()=>ws.send(JSON.stringify({event:'start',csrf,mime:type,audio_only:audioOnly}));
       ws.onmessage=event=>{try{const data=JSON.parse(event.data);if(data.error){finish(new Error(data.error));if(current.ready&&!current.stopping){note(data.error,true);stopLive();}}
-        else if(data.event==='ready'&&!settled){current.ready=true;finish();}}catch(error){finish(error);}};
+        else if(data.event==='ready'&&!settled){current.ready=true;finish();}else if(data.event==='desktop_recording'&&session===current){recordingPending=false;recordingAvailable=data.available;recordingRequested=data.requested??null;recordingControls();}}catch(error){finish(error);}};
       ws.onerror=()=>{if(!current.ready)finish(connectionFailure());};
       ws.onclose=()=>{finish(connectionFailure());if(current.ready&&session===current&&!current.stopping){note('Your mobile connection ended. The desktop resumes if connected. Tap Go live to reconnect.',true);stopLive();}};
     });
@@ -189,6 +199,7 @@ function render(data) {
   if(data.limits)limits=data.limits;
   if(data.title)$('show-title').textContent=data.title;
   const inputs=data.inputs||{};
+  recordingAvailable=Boolean(data.desktop_recording?.enabled);recordingRequested=data.desktop_recording?.requested??null;recordingPending=false;recordingControls();
   $('desktop-state').textContent=inputs.desktop?(inputs.active==='mobile'?'Desktop in standby':'Desktop connected'):'Desktop not connected';
   $('limit-hint').textContent='Relay limit: '+limits.height+'p / '+limits.fps+' FPS · up to '+limits.max_minutes+' minutes per mobile connection.';
   if(session&&!session.stopping&&!busy){
@@ -209,6 +220,14 @@ async function enter(data) {
 $('login-form').onsubmit=async event=>{event.preventDefault();try{const data=await api('login',{password:$('password').value});csrf=data.csrf;$('password').value='';note('',true);await enter(data);}catch(error){note(error.message,true);}};
 $('logout').onclick=async()=>{await stopLive();try{await api('logout',{});}catch{}csrf='';if(pollTimer)clearInterval(pollTimer);$('login').hidden=false;$('studio').hidden=true;$('password').focus();};
 $('preview-toggle').onclick=async()=>{if(stream){generation++;closePreview();return;}busy=true;controls();try{await preview();status('Preview only');}catch(error){note(error.message,true);}finally{busy=false;controls();}};
+function requestDesktopRecording(enabled){
+  if(!session?.ready||session.ws.readyState!==WebSocket.OPEN||!recordingAvailable)return;
+  recordingPending=true;recordingControls();
+  try{session.ws.send(JSON.stringify({event:'desktop_recording',enabled}));}
+  catch(error){recordingPending=false;recordingControls();note('Could not send recording request.',true);}
+}
+$('desktop-record').onclick=()=>requestDesktopRecording(true);
+$('desktop-record-stop').onclick=()=>requestDesktopRecording(false);
 $('go-live').onclick=goLive;$('stop').onclick=stopLive;
 $('mute').onclick=()=>{if(stream){muted=!muted;stream.getAudioTracks().forEach(track=>track.enabled=!muted);controls();}};
 $('flip').onclick=async()=>{const wasLive=Boolean(session),hadPreview=Boolean(stream);if(wasLive)await stopLive();else{generation++;closePreview();}facing=facing==='environment'?'user':'environment';controls();if(wasLive)await goLive();else if(hadPreview){busy=true;controls();try{await preview();}catch(error){note(error.message,true);}finally{busy=false;controls();}}};

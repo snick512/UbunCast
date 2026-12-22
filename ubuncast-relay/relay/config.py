@@ -22,7 +22,7 @@ DEFAULTS = {
                   "min_free_mb": 256, "retention_days": 0, "delete_oldest": False},
     "mobile": {"enabled": False, "application": "mobile", "stream_key": "", "password_hash": "",
                "network_mode": "private", "allowed_networks": "", "trusted_proxies": "",
-               "priority": True, "idle_seconds": 15, "max_minutes": 120, "max_upload_mbps": 8,
+               "desktop_recording_key": "", "priority": True, "idle_seconds": 15, "max_minutes": 120, "max_upload_mbps": 8,
                "height": 720, "fps": 24, "video_kbps": 1400, "audio_kbps": 96},
     "s3": {"enabled": False, "endpoint": "", "region": "us-east-1", "bucket": "", "prefix": "ubuncast-live",
            "access_key": "", "secret_key": "", "session_token": "", "public_base_url": "",
@@ -35,7 +35,7 @@ DEFAULTS = {
 }
 SECRETS = {("ingest", "stream_key"), ("s3", "access_key"), ("s3", "secret_key"),
            ("s3", "session_token"), ("database", "password"), ("security", "password_hash"),
-           ("mobile", "stream_key"), ("mobile", "password_hash")}
+           ("mobile", "stream_key"), ("mobile", "password_hash"), ("mobile", "desktop_recording_key")}
 
 
 def atomic_write(path, content, private=True):
@@ -133,6 +133,9 @@ def validate(values):
     for (section, key), pattern in patterns.items():
         if not re.fullmatch(pattern, result[section][key]):
             raise ValueError(f"Invalid {section}.{key}.")
+    key = result["mobile"]["desktop_recording_key"]
+    if key and not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", key):
+        raise ValueError("Desktop recording key must contain 32–128 URL-safe characters.")
     from .mobile_access import networks
     for key in ("allowed_networks", "trusted_proxies"):
         networks(result["mobile"][key])

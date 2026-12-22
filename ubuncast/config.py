@@ -73,6 +73,11 @@ DEFAULTS = {
                 "connect_timeout": 15, "buffer_seconds": 3.0},
     "recording": {"directory": "", "audio_only": False, "format": "mkv",
                   "audio_format": "flac", "multitrack": False},
+    "remote_recording": {"enabled": False, "relay_url": "", "key": "", "directory": "",
+                         "auto_start": False, "allow_mobile_control": False, "format": "mkv",
+                         "segment_minutes": 15, "min_free_mb": 512, "captions": "off",
+                         "caption_model": "base.en", "caption_language": "en", "caption_download": False,
+                         "caption_device": "cpu", "caption_position": "bottom", "caption_size": 24},
     "production": {"apply_voice_chain": False, "normalize": True, "target_lufs": -16.0,
                    "true_peak_db": -1.5, "loudness_range_lu": 11.0, "audio_kbps": 192},
     "replay": {"mode": "both", "seconds": 120, "megabytes": 256,
@@ -285,6 +290,26 @@ def validate(config: dict) -> dict:
             parsed = urlsplit(c[section]["url"])
             if parsed.scheme not in {"rtmp", "rtmps"} or not parsed.hostname or parsed.username or parsed.query or parsed.fragment:
                 raise ValueError(f"{c[section]['label']}: RTMP server must be an rtmp:// or rtmps:// URL without credentials or query parameters; put the key below.")
+    r = c["remote_recording"]
+    url = urlsplit(r["relay_url"])
+    if r["relay_url"] and (url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password
+            or url.query or url.fragment or url.path not in {"", "/"} or any(ch.isspace() for ch in r["relay_url"])
+            or (url.scheme != "https" and url.hostname not in {"localhost", "127.0.0.1", "::1"})):
+        raise ValueError("Use an HTTPS Relay origin (HTTP is allowed only for localhost).")
+    if r["key"] and not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", r["key"]):
+        raise ValueError("Use the dedicated desktop recording key from Relay.")
+    if r["enabled"] and not (r["relay_url"] and r["key"]):
+        raise ValueError("Set the Relay origin and desktop recording key before enabling remote recording.")
+    choice("remote_recording", "format", {"mkv", "mp4"})
+    choice("remote_recording", "captions", {"off", "track", "burn", "sidecar"})
+    choice("remote_recording", "caption_model", CAPTION_MODELS)
+    choice("remote_recording", "caption_device", {"cpu", "cuda"})
+    choice("remote_recording", "caption_position", {"top", "center", "bottom"})
+    if not re.fullmatch(r"auto|[a-z]{2,3}", r["caption_language"]):
+        raise ValueError("Use an ISO language code or auto for mobile captions.")
+    number(r["caption_size"], 12, 72, "Mobile caption size", True)
+    number(r["segment_minutes"], 1, 120, "Mobile recording step length", True)
+    number(r["min_free_mb"], 128, 1048576, "Mobile recording reserve", True)
     choice("recording", "format", {"mkv", "mp4"})
     choice("recording", "audio_format", {"flac", "wav", "mp3"})
     choice("replay", "mode", {"seconds", "megabytes", "both"})

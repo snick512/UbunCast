@@ -296,7 +296,7 @@ class Window(W.QMainWindow):
         scroll.setWidget(content)
         outer.addWidget(scroll, 1)
         definitions = [("rtmp", "RTMP streams", "Start selected RTMP"), ("icecast", "Icecast streams", "Start selected Icecast"),
-                       ("record", "Local recording", "Start recording"), ("replay", "Replay buffer", "Start buffer")]
+                       ("record", "Local recording", "Start recording"), ("remote_record", "Mobile recording", "Record mobile broadcast"), ("replay", "Replay buffer", "Start buffer")]
         for key, title, initial in definitions:
             group = W.QWidget()
             identify(group, title + " output")
@@ -667,6 +667,8 @@ class Window(W.QMainWindow):
                 active = phase in {"active", "starting"}
                 title = group.accessibleName().removesuffix(" output")
                 status.setText(elapsed(output["elapsed"]) if phase == "active" else {"starting": "Connecting…", "stopping": "Finalizing…", "failed": "Failed", "stopped": "Ready"}.get(phase, phase))
+                if key == "remote_record" and phase == "stopped":
+                    status.setText("Armed" if output.get("armed") else "Mobile ready" if output.get("ready") else "Waiting for mobile")
                 if key == "record" and output.get("audio_tracks", 1) == 6 and phase == "active":
                     status.setText("6 tracks · " + elapsed(output["elapsed"]))
                 if key in {"rtmp", "icecast"} and phase == "active":
@@ -682,7 +684,7 @@ class Window(W.QMainWindow):
                 self.last_output_phases[key] = phase
                 if key in {"rtmp", "icecast"} and phase == "active":
                     live.append(key)
-            self.badge.setText("ON AIR" if live else "RECORDING" if state["outputs"]["record"]["state"] == "active" else "STANDBY")
+            self.badge.setText("ON AIR" if live else "RECORDING" if any(state["outputs"][key]["state"] == "active" for key in ("record", "remote_record")) else "STANDBY")
             identify(self.badge, "Broadcast status: " + self.badge.text().capitalize())
             self.save_replay.setEnabled(state["modules"]["replay"] and state["replay"]["segments"] > 0 and not state["exporting"] and state["outputs"]["replay"]["state"] in {"active", "starting"})
             self.replay_size.setText("Saving replay…" if state["exporting"] else f"{state['replay']['seconds']:.1f} s  ·  {state['replay']['megabytes']:.1f} MB")

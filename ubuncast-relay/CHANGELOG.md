@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Desktop mobile recording
+- Add a dedicated, revocable recording key, mobile-only session state and bounded original-stream subscription. No administrator or publishing privileges are granted to the recording key.
+- The mobile broadcaster can request or stop desktop capture for its own WebSocket session. Relay MP4 recording remains independent.
+
 ## 0.5.1 — 2026-12-19
 
 - Accept one explicit `Content-Length: 0` during a mobile WebSocket upgrade for compatibility with HTTP proxies. Continue rejecting request bodies, transfer encoding and conflicting lengths.

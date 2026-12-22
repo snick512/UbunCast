@@ -25,6 +25,7 @@ from .text_overlay import draw_overlay
 from .now_playing import now_playing_text
 from .isolation import isolation_plan
 from .output import Output
+from .recording import RecordingSessions
 from .replay import ReplayRing
 from .sample_pad import SamplePad
 from .metadata import IcecastMetadata
@@ -50,6 +51,7 @@ class Engine:
         self.sources, self.decoders, self.images, self.portal_frames = [], {}, {}, {}
         self.outputs, self.finalizing = {}, set()
         self.completions = queue.Queue()
+        self.recordings = RecordingSessions(self.config, self.directory, self.completions)
         self.source_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="source-config")
         self.jobs = ThreadPoolExecutor(max_workers=4, thread_name_prefix="output-task")
         self.stop_event = threading.Event()
@@ -76,6 +78,7 @@ class Engine:
                     shutil.rmtree(path, ignore_errors=True)
 
     def start(self):
+        self.recordings.start()
         for target, name in ((self._mix, "audio-mixer"), (self._compose, "video-compositor")):
             thread = threading.Thread(target=target, name=name, daemon=True)
             self.threads.append(thread)
@@ -402,7 +405,7 @@ class Engine:
             if kind == "replay":
                 destination = self.directory / "replay-cache" / f"session-{uuid.uuid4().hex}"
                 self.replay = ReplayRing(destination, config["replay"])
-            output = Output(kind, config, destination)
+            output = self.recordings.local_output(config, destination) if kind == "record" else Output(kind, config, destination)
             output.identifier = identifier
             self.outputs[identifier] = output
             output.record_started = now()
@@ -425,7 +428,7 @@ class Engine:
     def _finish(self, output):
         output.stop()
         if output.kind == "record" and output.destination:
-            self.completions.put(("record", str(output.destination), output.record_started, output.state == "stopped"))
+            self.recordings.local_completed(output)
         if output.kind == "replay" and self.replay:
             # A Save followed immediately by Stop must retain the requested clip.
             if self.export_future:
@@ -531,7 +534,7 @@ class Engine:
 
     def is_busy(self):
         with self.lock:
-            return bool(self.finalizing or self.exporting or any(o.state in {"starting", "active", "stopping"} for o in self.outputs.values()))
+            return bool(self.recordings.busy() or self.finalizing or self.exporting or any(o.state in {"starting", "active", "stopping"} for o in self.outputs.values()))
 
     def source_status(self):
         with self.lock:
@@ -559,6 +562,7 @@ class Engine:
             return result
 
     def shutdown(self):
+        self.recordings.close()
         self.metadata.close()
         if self.playlist_importer:
             self.playlist_importer.close()

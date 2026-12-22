@@ -1,4 +1,4 @@
-from ..config import ACCENTS, NETWORK_OUTPUTS, SAMPLE_PAD_COUNT
+from ..config import ACCENTS, NETWORK_OUTPUTS, SAMPLE_PAD_COUNT, CAPTION_MODELS
 from ..qt import QtGui, QtWidgets as W, Signal
 from ..security import hash_password, redact
 from .forms import CenteredDialog, Form
@@ -110,6 +110,26 @@ class SettingsDialog(CenteredDialog):
         f.add(form, "replay.seconds", "Replay duration", "int", 5, 7200, suffix=" s")
         f.add(form, "replay.megabytes", "Replay disk limit", "int", 8, 8192, suffix=" MB")
         f.add(form, "replay.segment_seconds", "Replay segment duration", "int", 1, 4, suffix=" s")
+
+        form = f.page(tabs, "Mobile recording", "Capture only the mobile broadcast through the Relay. Studio and Relay server recording remain independent. Enable both outputs for dual recording.")
+        for key, label, kind, hint in (
+            ("enabled", "Enable mobile recording", "bool", "Pairs this desktop with one Relay using the dedicated recording capability."),
+            ("relay_url", "Relay HTTPS URL", "text", "Enter the Relay origin, not the public player or RTMP URL."),
+            ("key", "Desktop recording key", "password", "Generate this in Relay → Mobile input → Desktop mobile recordings."),
+            ("directory", "Mobile recordings folder", "directory", "Leave blank to use the main recording folder. Each reconnection creates a new folder."),
+            ("auto_start", "Automatically record mobile broadcasts", "bool", "Only a ready mobile source triggers recording; desktop broadcasts never do."),
+            ("allow_mobile_control", "Allow phone to start / stop desktop capture", "bool", "The signed-in mobile broadcaster can override automatic recording for its own session."),
+            ("caption_download", "Allow Whisper model download", "bool", "Off uses cached models only. Install the captions extra first.")):
+            f.add(form, "remote_recording." + key, label, kind, hint=hint)
+        f.add(form, "remote_recording.format", "Mobile recording container", "combo", choices=[("Matroska / MKV", "mkv"), ("MP4", "mp4")])
+        f.add(form, "remote_recording.segment_minutes", "Recording step length", "int", 1, 120, suffix=" min")
+        f.add(form, "remote_recording.min_free_mb", "Minimum free disk space", "int", 128, 1048576, suffix=" MB")
+        f.add(form, "remote_recording.captions", "Live caption output", "combo", choices=[("Off", "off"), ("Selectable track", "track"), ("Burn into video", "burn"), ("SRT file", "sidecar")], hint="Transcribes mobile audio live; subtitles are embedded when each recording attempt finishes. Raw recording is retained on caption failure.")
+        f.add(form, "remote_recording.caption_model", "Whisper model", "combo", choices=list(CAPTION_MODELS))
+        f.add(form, "remote_recording.caption_language", "Speech language", "text", hint="ISO code such as en, or auto with a multilingual model.")
+        f.add(form, "remote_recording.caption_device", "Caption processor", "combo", choices=[("CPU", "cpu"), ("CUDA", "cuda")])
+        f.add(form, "remote_recording.caption_position", "Burned caption position", "combo", choices=[("Bottom", "bottom"), ("Center", "center"), ("Top", "top")])
+        f.add(form, "remote_recording.caption_size", "Burned caption size", "int", 12, 72)
 
         form = f.page(tabs, "Mobile console", "Use one port for all controls. Choose LAN access to connect from a phone on the same network; a password is required. Keep HTTP access on a trusted network or behind your own HTTPS proxy.")
         f.add(form, "console.enabled", "Enable web console", "bool")

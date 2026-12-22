@@ -5,3 +5,7 @@
 ProxyRequests Off
 ProxyPreserveHost On
 ProxyPass "/api/mobile/socket" "http://127.0.0.1:8788/api/mobile/socket" upgrade=websocket timeout=75
+
+
+# Put this before the catch-all route as well; retain Authorization.
+ProxyPass "/api/desktop-recording/" "http://127.0.0.1:8788/api/desktop-recording/" timeout=20

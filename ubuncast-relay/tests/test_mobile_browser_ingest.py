@@ -106,6 +106,37 @@ class MobileHTTPTests(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/mobile/logout", {})[0], 200)
         self.assertEqual(self.call("GET", "/api/mobile/state")[0], 401)
 
+    def test_desktop_recording_key_is_scoped_and_revocable(self):
+        self.login()
+        code, _, body = self.call("POST", "/api/desktop-recording-admin/enable", {})
+        self.assertEqual(code, 200)
+        key = json.loads(body)["key"]
+        self.assertNotIn(key.encode(), self.call("GET", "/api/settings")[2])
+        self.cookie = self.csrf = ""
+        auth = {"Authorization": "Bearer " + key}
+        self.assertEqual(self.call("GET", "/api/desktop-recording/state", headers=auth)[0], 200)
+        self.assertEqual(self.call("GET", "/api/settings", headers=auth)[0], 401)
+        self.assertEqual(self.call("GET", "/api/desktop-recording/state")[0], 401)
+        self.assertEqual(self.call("GET", "/api/desktop-recording/stream/" + "0"*32, headers=auth)[0], 409)
+        self.login()
+        self.assertEqual(self.call("POST", "/api/desktop-recording-admin/disable", {})[0], 200)
+        self.assertEqual(self.call("GET", "/api/desktop-recording/state", headers=auth)[0], 401)
+
+    @unittest.skipUnless(FFMPEG, "FFmpeg required")
+    def test_phone_recording_requests_are_acknowledged_on_publisher_socket(self):
+        self.mobile_login()
+        settings = self.config.snapshot()
+        settings["mobile"]["desktop_recording_key"] = "r"*32
+        self.config.save(settings)
+        self.relay.receiver = object()
+        setup = frame(json.dumps({"event": "start", "csrf": self.csrf, "mime": "video/webm", "audio_only": False}).encode(), opcode=1)
+        wire = setup + frame(b'{"event":"desktop_recording","enabled":true}', opcode=1)
+        wire += frame(b'{"event":"desktop_recording","enabled":false}', opcode=1)
+        response = self.websocket(wire)
+        self.assertIn(b'"requested":true', response)
+        self.assertIn(b'"requested":false', response)
+        self.assertFalse(self.relay.inputs)
+
     def test_mobile_password_throttle_and_network_spoofing(self):
         for _ in range(5):
             self.assertEqual(self.call("POST", "/api/mobile/login", {"password": "wrong"})[0], 403)

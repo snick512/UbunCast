@@ -14,6 +14,8 @@ class Input:
         self.started = self.last_media = time.monotonic()
         self.headers, self.origin, self.ended = {}, None, False
         self.expect_video = False
+        self.desktop_subscribers = set()
+        self.desktop_recording_requested = None
 
     def write(self, data):
         if self.ended:
@@ -59,6 +61,9 @@ class Input:
             relative = (timestamp - self.origin) & 0xffffffff
             relative = relative if relative < 0x80000000 else 0
             job.write(tag(kind, relative, body))
+            if self.role == "mobile" and (config or payload):
+                for subscriber in tuple(self.desktop_subscribers):
+                    subscriber.offer(self, kind, timestamp, body, config, ready)
 
 
 def tag(kind, timestamp, body):

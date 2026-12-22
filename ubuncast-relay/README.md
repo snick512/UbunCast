@@ -186,3 +186,8 @@ Tests exercise RTMP publishing, rejected keys, publisher isolation, real FFmpeg 
 - [Amazon S3 Signature V4](https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-authenticating-requests.html), [S3 CORS configuration](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ManageCorsUsing.html), and [Akamai Object Storage CORS](https://techdocs.akamai.com/cloud-computing/docs/cors-policies-and-object-storage).
 
 FFmpeg and optional PyMySQL remain separately installed dependencies with their own licenses. The RTMP receiver and S3 signing code here are independent implementations; no FFmpeg source is copied into this package.
+
+
+### Desktop mobile recording
+
+In **Mobile input → Desktop mobile recordings**, generate a dedicated key and configure the Desktop app’s Mobile recording settings. The authenticated desktop receives original mobile H.264/AAC packets independently of the public HLS player or the Relay MP4 recorder. See the [setup guide](../docs/mobile-recording.md).

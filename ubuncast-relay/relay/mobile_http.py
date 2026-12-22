@@ -7,6 +7,7 @@ import socket
 from urllib.parse import urlsplit
 
 from .mobile import Bridge
+from .desktop_recording import state as desktop_recording_state
 from .mobile_access import client_address
 from .websocket import WebSocket, WebSocketError, handshake, PROTOCOL
 
@@ -41,6 +42,7 @@ def state(handler):
     settings = handler.relay.config.values["mobile"]
     return {"inputs": handler.relay.input_state(), "receiver_running": handler.relay.receiver is not None,
             "live": handler.relay.public_status()["live"], "title": handler.relay.config.values["viewer"]["title"],
+            "desktop_recording": desktop_recording_state(handler.relay),
             "limits": {key: settings[key] for key in ("height", "fps", "video_kbps", "audio_kbps", "max_minutes")}}
 
 
@@ -135,7 +137,18 @@ def upgrade(handler):
                 if value:
                     bridge.offer(value)
             else:
-                message = control(value).get("event")
+                command = control(value)
+                message = command.get("event")
+                if message == "desktop_recording":
+                    requested = command.get("enabled")
+                    if type(requested) is not bool:
+                        raise ValueError("Recording request must be true or false.")
+                    with handler.relay.lock:
+                        available = not bridge.source.ended and bool(handler.relay.config.values["mobile"]["desktop_recording_key"])
+                        if available:
+                            bridge.source.desktop_recording_requested = requested
+                    ws.json({"event": "desktop_recording", "available": available, "requested": requested if available else None})
+                    continue
                 if message == "stop":
                     error = bridge.close()
                     bridge = None

@@ -216,3 +216,8 @@ The [complete desktop guide](docs/desktop-guide.md) retains the detailed setup a
 UbunCast is **alpha software**. Audio production is its focus; video composition and H.264 encoding use the CPU. GPU encoding, OBS plugins, browser sources, transitions, automatic network reconnect, and per-source A/V delay correction are not implemented. The relay currently produces one HLS quality rendition with ordinary HLS latency. Check physical devices and live services on your target setup before a show.
 
 UbunCast is [MIT licensed](LICENSE.txt), © 2026 Tyeme Clifford. Dependencies retain their own licenses.
+
+
+### Record a mobile broadcast on your desktop
+
+See the [mobile recording guide](docs/mobile-recording.md) for pairing, automatic mobile-only capture, phone controls, dual recording and live caption options. Relay recording remains independent.

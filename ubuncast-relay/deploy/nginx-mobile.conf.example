@@ -15,3 +15,15 @@ location = /api/mobile/socket {
     proxy_read_timeout 75s;
     proxy_send_timeout 75s;
 }
+
+
+# Original mobile feed pulled by an authorized desktop. Disable response buffering.
+location ^~ /api/desktop-recording/ {
+    proxy_pass http://127.0.0.1:8788;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Authorization $http_authorization;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 20s;
+}

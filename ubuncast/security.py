@@ -32,7 +32,7 @@ def verify_password(password, encoded):
 def redact(message, config):
     text = str(message)
     sensitive = [config.get(section, {}).get(field, "") for section, field in
-                 (("rtmp", "key"), ("rtmp_2", "key"), ("icecast", "password"), ("icecast_2", "password"), ("database", "password"))]
+                 (("rtmp", "key"), ("rtmp_2", "key"), ("icecast", "password"), ("icecast_2", "password"), ("database", "password"), ("remote_recording", "key"))]
     for secret in sorted(filter(None, sensitive), key=len, reverse=True):
         text = text.replace(secret, "[private]").replace(quote(secret, safe=""), "[private]")
     text = re.sub(r"(?i)(rtmps?://|icecast://|https?://)[^\s'\"]+", r"\1[private destination]", text)
