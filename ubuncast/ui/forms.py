@@ -179,7 +179,7 @@ class Form:
                             edit.setText(selected)
                 button.clicked.connect(choose)
                 layout.addWidget(button)
-        help_text = FIELD_HELP.get(path, hint)
+        help_text = hint or FIELD_HELP.get(path, "")
         if help_text:
             widget.setToolTip(help_text)
             widget.setAccessibleDescription(help_text)

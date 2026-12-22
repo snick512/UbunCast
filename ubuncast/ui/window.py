@@ -233,8 +233,11 @@ class Window(W.QMainWindow):
         mixer_scroll.setWidget(self.mixer_page)
         self.tabs.addTab(mixer_scroll, "Audio mixer")
         self.build_recordings()
+        from .captions import CaptionsPage
+        self.captions_page = CaptionsPage(self.controller, self.edit_pad)
         self.metadata_page = MetadataPage(self.command, self.controller.config.values["metadata"])
         self.tabs.addTab(self.metadata_page, "Metadata")
+        self.tabs.addTab(self.captions_page, "Captions")
         self.activity = W.QTreeWidget()
         identify(self.activity, "Studio activity", "Recent notices and errors. Select a row to read its time and full detail.")
         self.activity.setHeaderLabels(["Time", "Activity"])
@@ -491,10 +494,11 @@ class Window(W.QMainWindow):
         self.preview.update()
 
     def add_source(self):
-        dialog = SourceDialog(self.controller.scene_id, self.controller.config.values["video"], parent=self)
+        dialog = SourceDialog(self.controller.scene_id, self.controller.config.values["video"], parent=self,
+                              audio_sources=self.controller.mix_sources(), playlist_status=lambda: self.controller.engine.playlist.status())
         if dialog.exec():
             try:
-                if dialog.result_source["kind"] == "video_pad":
+                if dialog.result_source["kind"] in {"video_pad", "captions", "now_playing"}:
                     sources = self.controller.store.sources(self.controller.scene_id)
                     dialog.result_source["sort_order"] = min((source["sort_order"] for source in sources), default=0) - 1
                 self.controller.store.save_source(dialog.result_source)
@@ -507,7 +511,8 @@ class Window(W.QMainWindow):
         identifier = self.current_source_id()
         if not identifier:
             return
-        dialog = SourceDialog(self.controller.scene_id, self.controller.config.values["video"], self.controller.store.source(identifier), self)
+        dialog = SourceDialog(self.controller.scene_id, self.controller.config.values["video"], self.controller.store.source(identifier), self,
+                              audio_sources=self.controller.mix_sources(), playlist_status=lambda: self.controller.engine.playlist.status())
         if dialog.exec():
             try:
                 self.controller.store.save_source(dialog.result_source)
@@ -651,6 +656,7 @@ class Window(W.QMainWindow):
             self.video_pad.update_runtime(state["sample_pads"])
             self.pad_transport.update_runtime(state["sample_pads"])
             self.metadata_page.update_state(self.controller.config.values, state)
+            self.captions_page.update_state(state)
             self.playlist_page.update_state(state)
             self.preview.update()
             live = []

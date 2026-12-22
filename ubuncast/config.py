@@ -25,6 +25,23 @@ PAD_KINDS = {"sample_pad", "video_pad"}  # Retain the saved Audio Pad kind for c
 RECORDING_TRACKS = {1: "Main", **{number: f"Track {number}" for number in range(2, 7)}}
 PLAYLIST_SOURCE_ID = "__playlist__"
 PLAYLIST_FORMATS = SAMPLE_FORMATS | VIDEO_PAD_FORMATS | {".ogg", ".opus", ".m4a", ".aac", ".aiff", ".aif", ".wma"}
+CAPTION_MODELS = ("tiny.en", "base.en", "small.en", "tiny", "base", "small", "medium", "large-v3", "turbo")
+CAPTION_DEFAULTS = {
+    "input": "microphones", "model": "base.en", "model_path": "", "language": "en",
+    "device": "cpu", "translate": False, "allow_download": True, "cpu_threads": 2,
+    "chunk_seconds": 4.0, "silence_ms": 600, "threshold_db": -45.0,
+    "position": "bottom", "alignment": "center", "bold": True, "italic": False,
+    "background": "#000000", "background_opacity": 0.75, "margin_percent": 5.0,
+    "max_chars": 42, "max_lines": 2, "hold_seconds": 6.0,
+}
+NOW_PLAYING_DEFAULTS = {
+    "prefix": "Now playing:", "show_artist": True, "show_when_paused": True,
+    "show_secondary": True, "idle_text": "",
+    "position": "top", "alignment": "left", "bold": True, "italic": False,
+    "background": "#000000", "background_opacity": 0.75, "margin_percent": 5.0,
+    "max_chars": 64, "max_lines": 2,
+}
+ANCHORED_KINDS = {"captions", "now_playing"}
 
 DEFAULTS = {
     "version": 1,
@@ -40,7 +57,7 @@ DEFAULTS = {
                 "preset": "veryfast", "video_kbps": 4500, "audio_kbps": 192,
                 "crf": 20, "keyframe_seconds": 2},
     "modules": {"rtmp": True, "icecast": True, "record": True, "replay": True,
-                "console": True, "stats": True, "playlists": True},
+                "console": True, "stats": True, "playlists": True, "captions": True},
     "playlists": {"primary": "", "secondary": "", "repeat": True,
                   "rotation": False, "interval_min": 30.0, "interval_max": 45.0,
                   "break_min": 1, "break_max": 3, "local_output": True,
@@ -123,7 +140,7 @@ RADIO_READY = {**RADIO_VOICE, "preset": "Radio Ready Production", "input_gain_db
 PRESETS = {"Radio Ready Production": RADIO_READY, "Radio voice": RADIO_VOICE,
            "Gentle voice": GENTLE_VOICE, "Clean": CLEAN_AUDIO}
 AUDIO_KINDS = {"microphone", "desktop_audio", "audio_file", "tone", "sample_pad"}
-VIDEO_KINDS = {"camera", "screen", "video_file", "video_pad", "image", "text", "color", "test_pattern"}
+VIDEO_KINDS = {"camera", "screen", "video_file", "video_pad", "image", "text", "color", "test_pattern", "captions", "now_playing"}
 
 
 def has_audio(source):
@@ -292,6 +309,10 @@ def source_defaults(kind: str) -> dict:
         # Legacy banks retain silent local playback until explicitly enabled.
         settings["local_output"] = False
         settings["pads"] = {str(i): {"path": "", "label": "", "loop": False} for i in range(1, SAMPLE_PAD_COUNT + 1)}
+    if kind == "captions":
+        settings.update(caption=copy.deepcopy(CAPTION_DEFAULTS), font_size=36, color="#ffffff")
+    if kind == "now_playing":
+        settings.update(now_playing=copy.deepcopy(NOW_PLAYING_DEFAULTS), font_size=32, color="#ffffff")
     return settings
 
 
@@ -308,6 +329,10 @@ def validate_source(kind, settings):
     if not isinstance(settings, dict):
         raise ValueError("Source settings must be an object.")
     c = merged(source_defaults(kind), settings)
+    if kind == "captions":
+        validate_caption(c["caption"])
+    if kind == "now_playing":
+        validate_now_playing(c["now_playing"])
     tracks = settings.get("recording_tracks", {})
     if not isinstance(tracks, dict) or any(key not in c["recording_tracks"] for key in tracks):
         raise ValueError("Recording track assignments must contain tracks 2 through 6.")
@@ -380,6 +405,61 @@ def validate_source(kind, settings):
         number(p[key], low, high, key)
     number(p["noise_smoothing"], 0, 50, "Noise smoothing", True)
     return c
+
+
+def validate_caption(c):
+    if not isinstance(c, dict):
+        raise ValueError("Caption settings must be an object.")
+    for key, default in CAPTION_DEFAULTS.items():
+        value = c[key]
+        if isinstance(default, bool):
+            if type(value) is not bool:
+                raise ValueError(f"Caption {key} must be true or false.")
+        elif isinstance(default, str):
+            single_line(value, "Caption " + key)
+        else:
+            number(value, -10000, 10000, "Caption " + key, isinstance(default, int))
+    for key, choices in (("model", CAPTION_MODELS), ("device", {"cpu", "cuda"}),
+                         ("position", {"top", "center", "bottom"}),
+                         ("alignment", {"left", "center", "right"})):
+        if c[key] not in choices:
+            raise ValueError(f"Invalid caption {key}.")
+    if c["input"] not in {"microphones", "program", "radio"} and not re.fullmatch(r"source:[a-zA-Z0-9_-]{1,64}", c["input"]):
+        raise ValueError("Choose microphones, a mix, or an existing audio source for captions.")
+    if c["language"] != "auto" and not re.fullmatch(r"[a-z]{2,3}", c["language"]):
+        raise ValueError("Caption language must be auto or a language code such as en, fr or ja.")
+    if not c["model_path"] and c["model"].endswith(".en") and (c["language"] not in {"en", "auto"} or c["translate"]):
+        raise ValueError("Choose a multilingual Whisper model for other languages or English translation.")
+    if not c["model_path"] and c["model"] == "turbo" and c["translate"]:
+        raise ValueError("Choose a multilingual model other than turbo for English translation.")
+    if not re.fullmatch(r"#[a-fA-F0-9]{6}", c["background"]):
+        raise ValueError("Caption background must be #RRGGBB.")
+    for key, low, high in (("cpu_threads", 1, 16), ("chunk_seconds", 2, 10),
+                           ("silence_ms", 300, 2000), ("threshold_db", -70, -10),
+                           ("background_opacity", 0, 1), ("margin_percent", 0, 20),
+                           ("max_chars", 16, 100), ("max_lines", 1, 3), ("hold_seconds", 1, 20)):
+        number(c[key], low, high, "Caption " + key, isinstance(CAPTION_DEFAULTS[key], int))
+
+
+def validate_now_playing(c):
+    if not isinstance(c, dict):
+        raise ValueError("Now playing settings must be an object.")
+    for key, default in NOW_PLAYING_DEFAULTS.items():
+        value = c[key]
+        if isinstance(default, bool):
+            if type(value) is not bool:
+                raise ValueError(f"Now playing {key} must be true or false.")
+        elif isinstance(default, str):
+            single_line(value, "Now playing " + key, 512)
+        else:
+            number(value, 0, 10000, "Now playing " + key, isinstance(default, int))
+    if c["position"] not in {"top", "center", "bottom"} or c["alignment"] not in {"left", "center", "right"}:
+        raise ValueError("Choose a top, center or bottom position and left, centered or right alignment.")
+    if not re.fullmatch(r"#[a-fA-F0-9]{6}", c["background"]):
+        raise ValueError("Now playing background must be #RRGGBB.")
+    for key, low, high in (("background_opacity", 0, 1), ("margin_percent", 0, 20),
+                           ("max_chars", 16, 100), ("max_lines", 1, 3)):
+        number(c[key], low, high, "Now playing " + key, isinstance(NOW_PLAYING_DEFAULTS[key], int))
 
 
 class Config:

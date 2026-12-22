@@ -127,10 +127,10 @@ class SettingsDialog(CenteredDialog):
         form.addRow("Protection", self.password_status)
 
         form = f.page(tabs, "Modules", "Enable only the features you use. Usage statistics count local launches, console visits, and control actions; no IP addresses or audience tracking are stored.")
-        for field, label in (("rtmp", "Video / RTMP streaming"), ("icecast", "Icecast radio output"), ("record", "Local recording"), ("replay", "Replay buffer"), ("console", "Mobile console"), ("stats", "Usage statistics")):
+        for field, label in (("rtmp", "Video / RTMP streaming"), ("icecast", "Icecast radio output"), ("record", "Local recording"), ("replay", "Replay buffer"), ("console", "Mobile console"), ("captions", "Live caption sources"), ("stats", "Usage statistics")):
             f.add(form, "modules." + field, label, "bool")
 
-        form = f.page(tabs, "Database", "SQLite is ready out of the box. Changing to MySQL / MariaDB imports both studio and usage databases into empty ubuncast tables in the database you supply. Returning to SQLite copies current data back and backs up previous SQLite files. Stop all outputs before migrating.")
+        form = f.page(tabs, "Database", "SQLite is ready out of the box. Changing to MySQL / MariaDB imports studio, usage and caption databases into empty application tables in the database you supply. Returning to SQLite copies current data back and backs up previous SQLite files. Stop outputs and hide caption sources before migrating.")
         f.add(form, "database.backend", "Database engine", "combo", choices=[("SQLite (default)", "sqlite"), ("MySQL / MariaDB", "mysql")])
         f.add(form, "database.host", "MySQL host")
         f.add(form, "database.port", "MySQL port", "int", 1, 65535)

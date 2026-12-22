@@ -10,7 +10,9 @@ UbunCast is a Linux desktop studio focused on producing **audio casts**: interne
 
 Add the optional **UbunCast Relay** when you want an audio-only broadcast or a cast with a visual presentation to play on your own website.
 
-**UbunCast Desktop 0.0.1.9-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+**UbunCast Desktop 0.0.1.11-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+
+**New: [Live caption sources](captions.md)** — local Whisper recognition, nine anchored placements, font styling and searchable SRT / WebVTT transcripts.
 
 The **Playlists workspace** offers **Real Shuffle** and configurable **secondary-playlist rotation** for commercials or station IDs. The latest update fixes file / folder imports on first use, shows import errors and progress, and preserves playback and settings during library updates. Switch back to Studio while the music keeps playing. Icecast Metadata can follow playlist titles, and the existing pad jingles, looping and preview playback controls remain available. See the [changelog](../CHANGELOG.md) and [version history](../VERSIONING.md).
 
@@ -84,6 +86,10 @@ Rotation counts primary audio actually consumed by the mixer. Pauses, commercial
 **Playlist player** appears as an input in Studio's Audio mixer and **Mixing selections**. It feeds Main and Icecast radio by default; assign it to any combination of recording tracks 2–6 as well. Configure its gain, mute, Program / Radio / Monitor routes and **Play through regular output** in the workspace or Studio settings. Regular output uses the default audio device without enabling Monitor and does not duplicate monitored playback. Two bounded decoders prepare current / upcoming tracks; files are not cached or loaded entirely into memory. Playlist playback starts stopped after app launch; streams and recordings still use their own Start controls.
 
 Playlists, searchable track metadata and shuffle state are stored in the studio SQL database and included in optional SQLite ↔ MySQL / MariaDB migration. Rotation and routing preferences live in JSON. Stop playlist playback and finish or cancel imports before migrating databases. The Playlists module can be hidden in Studio settings.
+
+### Show the current song on your picture
+
+Select **Add source → Now playing (Playlist)**. It automatically follows the current artist / title, including shuffle, Next / Previous and secondary rotation. **Position** offers nine one-click screen presets and safe margins; **Font & background** controls font, size, style, colors and transparency. The live preview shows your layout while editing. It starts at the top left, clears when stopped by default and appears in video recordings, RTMP and replay. See the [now-playing guide](now-playing.md) for pause / idle options and setup.
 
 ### Set the song title your Icecast listeners see
 
@@ -565,6 +571,8 @@ The default private data directory is `$XDG_CONFIG_HOME/ubuncast` or `~/.config/
 | `config.json` | Appearance, workspaces, modules, encoder / output settings, playlist rotation / routing, metadata titles, shortcuts, console password hash and service credentials |
 | `studio.sqlite3` | Scenes, sources and per-slot loop settings, playlists / searchable media entries / shuffle state, recording catalog and bounded activity history |
 | `usage.sqlite3` | Daily launch / console visit / control action / playlist track and rotation counters |
+| `captions.sqlite3` | Live caption sessions and searchable timestamped transcript cues |
+| `whisper-models/` | Downloaded optional faster-whisper model weights |
 | `replay-cache/session-*` | Disposable rolling replay segments |
 
 Configuration is validated and saved atomically. JSON, SQLite files and database backups are private to the current user. RTMP, Icecast and database passwords must be available to their clients; service credentials are stored in the private JSON file, while the console password is hashed. FFmpeg destinations can also be visible in the local process list. Keep credentials out of source control.
@@ -575,7 +583,7 @@ To migrate:
 .venv/bin/python -m pip install -e '.[mysql]'
 ```
 
-Create an empty MySQL / MariaDB database and a user permitted to create and modify its tables. In **Studio settings → Database**, choose MySQL / MariaDB and provide the connection settings. **Apply** imports and verifies both SQLite databases, using `studio_` and `usage_` table prefixes, then switches the application to the new backend. Nonempty application tables in the destination are rejected. Existing SQLite files are retained. No running broadcast is migrated.
+Create an empty MySQL / MariaDB database and a user permitted to create and modify its tables. In **Studio settings → Database**, choose MySQL / MariaDB and provide the connection settings. **Apply** imports and verifies the three SQLite databases, using `studio_`, `usage_` and `captions_` table prefixes, then switches the application to the new backend. Nonempty application tables in the destination are rejected. Existing SQLite files are retained. Stop outputs and hide caption sources, then wait for transcription to finish before migration.
 
 Switching back to SQLite copies the current data back and makes dated private backups of the previous SQLite databases. Do not edit the retained SQLite files while using MySQL; the active backend is authoritative. To move between two MySQL destinations, return to SQLite first, then migrate to the empty new destination.
 
@@ -585,6 +593,8 @@ Switching back to SQLite copies the current data back and makes dated private ba
 ./run.sh --diagnose
 QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v
 ```
+
+Current **0.0.1.11-alpha** validation: 203 desktop tests completed (202 passed; one optional JavaScriptCore check skipped in the virtual environment), with both console JavaScript checks passing separately on the system runtime. Now-playing / caption / migration checks, placement / accessibility checks, offline repository policy, CLI diagnostics / audio benchmark and wheel source / asset / version verification passed. The new overlay follows actual Playlist PCM transitions and reaches a real FFmpeg recording without GUI polling. See the [now-playing guide](now-playing.md) for placement and setup; previous Whisper accuracy / CUDA limitations are documented in the [caption guide](captions.md).
 
 Recorded validation for **0.0.1.9-alpha**: **150 automated tests passed**, including actual Add files / Add folder dialogs from empty and existing libraries, editing, import failure / retry / cancellation, playback during refresh, live settings preservation, Real Shuffle and secondary rotation. The playlist workspace also passed its 900×600 / larger-font checks. CLI version / diagnostics, the audio benchmark and the wheel build passed; current Python sources, bundled assets / notices, the MIT license and normalized package version `0.0.1.9a0` were verified.
 

@@ -13,6 +13,7 @@ from .config import AUDIO_KINDS, PAD_KINDS, PLAYLIST_SOURCE_ID, has_audio, sourc
 from .security import redact
 from .playlists import PlaylistLibrary
 from .media.playlist import PlaylistPlayer, PlaylistImporter, playlist_source
+from .captions import CaptionHistory
 
 
 @dataclass
@@ -35,6 +36,8 @@ class Controller:
         self.console = None
         self._last_poll = 0.0
         self.playlist_revision = 0
+        self.caption_revision = 0
+        self.caption_history = CaptionHistory(store)
         self._setup_playlists()
         scenes = self.store.scenes()
         if not scenes:
@@ -52,7 +55,7 @@ class Controller:
             self.store.count(name)
 
     def refresh_sources(self):
-        self.engine.set_sources(self.store.sources(self.scene_id))
+        return self.engine.set_sources(self.store.sources(self.scene_id))
 
     def _setup_playlists(self):
         self.library = PlaylistLibrary(self.store)
@@ -287,6 +290,8 @@ class Controller:
         return {"ok": True}
 
     def collect_completions(self):
+        if self.caption_history.collect(self.engine.captions.events):
+            self.caption_revision += 1
         while True:
             try:
                 kind, value, started, success = self.engine.completions.get_nowait()
@@ -337,6 +342,7 @@ class Controller:
         metadata = self.engine.metadata.reconcile(self.config.values, definitions, pads, sessions, playlist)
         state = {"outputs": output_states, "destinations": destinations, "scene_id": self.scene_id, "scenes": self.store.scenes(),
                  "sample_pads": pads, "metadata": metadata, "playlist": playlist,
+                 "captions": self.engine.captions.status(),
                  "sources": sources, "master": master,
                  "recording_tracks": [{"number": number, **level} for number, level in track_levels.items()],
                  "replay": self.engine.replay.status() if self.engine.replay else {"seconds": 0, "megabytes": 0, "segments": 0},
@@ -363,6 +369,11 @@ class Controller:
         new_store = None
         migrating = old["database"]["backend"] != candidate["database"]["backend"]
         if migrating:
+            if (self.engine.captions.snapshot() or any(runtime.thread.is_alive() for runtime in self.engine.captions.retired)
+                    or (old["modules"]["captions"] and any(source["kind"] == "captions" and source["visible"]
+                                                           for source in self.engine.sources))):
+                raise ValueError("Hide live caption sources and wait for transcription to finish before migrating databases.")
+            self.collect_completions()
             if self.engine.playlist_importer.status()["active"] or self.engine.playlist.status()["state"] not in {"stopped", "finished", "failed"}:
                 raise ValueError("Stop playlist playback and finish or cancel the import before migrating databases.")
             self.engine.playlist_importer.close()
@@ -391,6 +402,7 @@ class Controller:
             raise
         if new_store:
             self.store = new_store
+            self.caption_history = CaptionHistory(new_store)
             old_store.close()
             self._setup_playlists()
             self.playlist_revision += 1

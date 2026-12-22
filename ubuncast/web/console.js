@@ -93,6 +93,10 @@ function render(state){
   const signature=JSON.stringify(state.scenes);
   if($("scenes").dataset.signature!==signature){$("scenes").replaceChildren(...state.scenes.map(scene=>new Option(scene.name,scene.id)));$("scenes").dataset.signature=signature;}
   if($("scenes").value!==state.scene_id)$("scenes").value=state.scene_id;
+  const captions=Object.entries(state.captions || {});
+  $("captions-card").hidden=!captions.length;
+  setText($("captions-status"),captions.map(([id,c])=>(state.sources.find(s=>s.id===id)?.name || "Captions")+": "+c.state+(c.error?" · "+c.error:"")+(c.dropped_seconds?" · Dropped "+c.dropped_seconds.toFixed(1)+" s":"")).join("; "));
+  setText($("captions-text"),captions.map(([,c])=>c.text).filter(Boolean).join("\n"));
   const ids=new Set(state.sources.map(s=>s.id));
   for(const child of [...$("sources").children]) if(!ids.has(child.dataset.id)) child.remove();
   for(const [index,source] of state.sources.entries()){

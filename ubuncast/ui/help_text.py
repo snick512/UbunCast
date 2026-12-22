@@ -174,3 +174,20 @@ for kind in ("rtmp", "icecast"):
     for path, text in list(FIELD_HELP.items()):
         if path.startswith(kind + "."):
             FIELD_HELP[path.replace(kind + ".", kind + "_2.", 1)] = text
+
+
+FIELD_HELP.update({
+    "modules.captions": "Allow Live captions sources to run local Whisper speech recognition. Add and configure each overlay in Sources; hide it to stop recognition and finish its transcript.",
+    "settings.caption.position": "Anchor the caption box to the top, vertical center, or bottom of the canvas. The safe margin keeps it away from the edges.",
+    "settings.caption.alignment": "Anchor the caption box and align its text at the left, horizontal center, or right of the canvas. Combines with Vertical position for nine placements.",
+    "settings.caption.bold": "Use the bold weight of the selected caption font to improve readability.",
+    "settings.caption.italic": "Use the italic style of the selected caption font.",
+    "settings.caption.background": "Color behind the caption text. Background opacity controls its transparency; the color stays the same in dark and light studio modes.",
+    "settings.caption.margin_percent": "Inset the caption box from the canvas edges by this percentage of the shorter canvas dimension. Helps keep text in the visible safe area.",
+    "settings.caption.max_chars": "Target character count per line. Text also wraps to the available canvas width. Smaller values produce shorter caption blocks.",
+    "settings.caption.max_lines": "Maximum visible lines in one caption box. Extra-long text at large font sizes is shortened in the picture; the complete recognized text stays in transcript history.",
+    "settings.caption.hold_seconds": "Longest time to retain a caption after recognition. Multiple blocks are shown in order, with reading time based on their length. Silent inputs clear the last text after this interval.",
+    "settings.caption.chunk_seconds": "Longest speech window sent to Whisper before decoding begins. Silence can finish a phrase earlier. Smaller windows reduce waiting but give the model less context.",
+    "settings.caption.silence_ms": "Finish a speech phrase after this much audio falls below the speech gate. The next phrase begins a new recognition window.",
+    "settings.caption.cpu_threads": "CPU threads available to each caption source's Whisper model. Two is the default to leave room for audio mixing and video encoding. Recognition runs in a separate process.",
+})

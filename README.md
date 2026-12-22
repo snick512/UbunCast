@@ -6,9 +6,9 @@
 
 UbunCast is a Linux desktop studio for internet radio, live talk shows, interviews, and recorded audio casts. Shape your microphone sound, cue music and jingles, stream to several destinations, and keep recordings of the same show. Add artwork, titles, a camera, or screen sharing when your audio needs a visual presentation.
 
-**Desktop 0.0.1.9-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+**Desktop 0.0.1.11-alpha** · Linux · MIT · © 2026 Tyeme Clifford
 
-[Studio](#studio) · [Playlists](#playlists-and-real-shuffle) · [Pads](#audio-pad-and-video-pad) · [Voice](#radio-ready-production) · [Mixing](#six-track-mixing) · [Recording](#recording-and-replay) · [Broadcasting](#broadcast-destinations) · [Technical guide](docs/desktop-guide.md)
+[Studio](#studio) · [Now playing](#now-playing-overlay) · [Captions](#live-captions) · [Playlists](#playlists-and-real-shuffle) · [Pads](#audio-pad-and-video-pad) · [Voice](#radio-ready-production) · [Mixing](#six-track-mixing) · [Recording](#recording-and-replay) · [Broadcasting](#broadcast-destinations) · [Technical guide](docs/desktop-guide.md)
 
 ## Studio
 
@@ -50,6 +50,28 @@ This basic demo starts with all outputs stopped. See the [desktop setup guide](d
 6. **Keep your show.** Start local recording, the replay buffer, or both. **Save replay / F9** exports the recent completed buffer segments. Find finished files under **Recordings**.
 
 For an audio-only show, enable **Record audio only** and **Audio-only replay** in **Studio settings → Recording & replay**, and **Send audio only** in each RTMP profile you use. Icecast uses the independent radio mix.
+
+## Now playing overlay
+
+Tell viewers what they are hearing with **Add source → Now playing (Playlist)**. The artist and song title update automatically as the Playlist player changes tracks, including shuffle, Next / Previous and rotation breaks.
+
+Click a position in the **nine-button placement grid**: top, center or bottom with left, centered or right alignment. Adjust the font, size, bold / italic, text color, background, transparency and safe margin, with a live layout preview. The source starts at the top left and appears in the program preview, video streams, recordings and replay. It uses the existing Playlist player and needs no extra dependency.
+
+Customize the label, show or hide the artist, keep or hide the title while paused, include or hide rotation tracks, and set an optional idle message. By default it clears when playback stops. [Placement and setup guide](docs/now-playing.md)
+
+## Live captions
+
+Put your words on the picture with **Add source → Live captions (Whisper)**. Choose **top, center, or bottom**, then **left, centered, or right** alignment. Adjust the font, size, bold / italic styling, text color, background, transparency, safe margins and line limits in the source editor, with a sample preview.
+
+Install the optional recognition engine once:
+
+```bash
+./install.sh --captions
+```
+
+Show the source to start local Whisper recognition; hide it to stop and finish its transcript. By default it listens to unmuted microphones routed to Main, using the English `base.en` model on CPU. Choose a specific audio source, the Main mix, or Radio instead. First use downloads model weights unless you turn off downloads or supply a local converted model folder. Speech stays on your computer.
+
+Captions appear in the program preview and video outputs, including RTMP, local recordings and replay. The **Captions** tab provides recognition status, searchable saved transcripts and **SRT / WebVTT export**. Speech is decoded in short windows, so text follows the audio with a delay that depends on the model and hardware. These are burned-in captions; viewers cannot switch them off. [Caption setup, languages, subtitle timing and troubleshooting](docs/captions.md)
 
 ## Playlists and Real Shuffle
 

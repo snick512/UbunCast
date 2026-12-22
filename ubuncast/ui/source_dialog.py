@@ -1,23 +1,27 @@
 import copy
 
-from ..config import AUDIO_KINDS, PAD_KINDS, PRESETS, SAMPLE_PAD_COUNT, VIDEO_PAD_FORMATS, source_defaults, validate_source
+from ..config import AUDIO_KINDS, ANCHORED_KINDS, PAD_KINDS, PRESETS, SAMPLE_PAD_COUNT, VIDEO_PAD_FORMATS, source_defaults, validate_source
 from ..devices import audio_devices, camera_devices
 from ..qt import QtWidgets as W
 from ..media.starter_sounds import add_starter_sounds, pad_media_path
 from .forms import CenteredDialog, Form
 from .accessibility import identify, label_tabs, Message
+from .captions import caption_source_settings
+from .now_playing import now_playing_source_settings
 
 
 KINDS = [("USB / system microphone", "microphone"), ("Desktop audio", "desktop_audio"),
          ("Camera", "camera"), ("Screen / window share", "screen"),
          ("Video file", "video_file"), ("Audio file", "audio_file"), ("Audio Pad", "sample_pad"), ("Video Pad", "video_pad"), ("Image", "image"),
-         ("Text", "text"), ("Color layer", "color"), ("Test pattern", "test_pattern"), ("Test tone", "tone")]
+         ("Text", "text"), ("Now playing (Playlist)", "now_playing"), ("Live captions (Whisper)", "captions"), ("Color layer", "color"), ("Test pattern", "test_pattern"), ("Test tone", "tone")]
 
 
 class SourceDialog(CenteredDialog):
-    def __init__(self, scene_id, video, source=None, parent=None):
+    def __init__(self, scene_id, video, source=None, parent=None, audio_sources=None, playlist_status=None):
         super().__init__(parent)
         self.source, self.scene_id, self.video = source, scene_id, video
+        self.audio_sources = audio_sources or []
+        self.playlist_status = playlist_status
         self.result_source = None
         self.setWindowTitle("Edit source" if source else "Add a source")
         self.resize(790, 650)
@@ -63,6 +67,11 @@ class SourceDialog(CenteredDialog):
         while self.tabs.count():
             widget = self.tabs.widget(0)
             self.tabs.removeTab(0)
+            # Retire pages independently of the tab stack's backing store.
+            # A later nested picker may process their deferred deletion after
+            # this dialog has already closed.
+            widget.hide()
+            widget.setParent(None)
             widget.deleteLater()
         kind = self.kind.currentData()
         settings = validate_source(kind, self.source["settings"]) if self.source else source_defaults(kind)
@@ -78,7 +87,15 @@ class SourceDialog(CenteredDialog):
         description = ("Assign up to 10 videos. Click to play, pause, or resume. A clip plays once unless Loop is enabled. Starting a different clip replaces this bank's picture and soundtrack. A tile's Stop button rewinds it and clears its video layer. Seek and read clip timing below the program preview."
                        if kind == "video_pad" else "Assign up to 10 WAV, FLAC or MP3 sounds. Click to play, pause, or resume. A sound plays once unless Loop is enabled; different sounds can overlap. A tile's Stop button rewinds it. Seek and read sound timing below the program preview."
                        if kind == "sample_pad" else "Changes to capture or processing restart only this source. Live mute and faders are on the main dashboard.")
+        if kind == "captions":
+            description = "Local real-time speech recognition. Install once with ./install.sh --captions. Showing this source starts Whisper; hiding it stops recognition and finishes its transcript. Speech windows introduce a short delay. Appearance edits keep recognition running."
+        if kind == "now_playing":
+            description = "Automatically show the song currently playing in Playlists. The title follows playback, Next / Previous, shuffle and rotation breaks. Choose a screen position and adjust the font on the other tabs."
         form = f.page(self.tabs, "Clips" if kind == "video_pad" else "Sounds" if kind == "sample_pad" else "Source", description)
+        if kind == "captions":
+            caption_source_settings(f, self.tabs, form, self.audio_sources)
+        if kind == "now_playing":
+            now_playing_source_settings(f, self.tabs, form, self.playlist_status)
         if kind in PAD_KINDS:
             f.add(form, "settings.local_output", "Play on system output", "bool")
             if kind == "sample_pad":
@@ -146,7 +163,7 @@ class SourceDialog(CenteredDialog):
             f.add(form, "settings.font_size", "Text size", "float", 6, 400, suffix=" pt")
         if kind in {"text", "color"}:
             f.add(form, "settings.color", "Color", "color")
-        if kind not in AUDIO_KINDS:
+        if kind not in AUDIO_KINDS | ANCHORED_KINDS:
             form = f.page(self.tabs, "Position", "Coordinates use canvas pixels. Sources at the top of the list appear in front. Images and video preserve their aspect ratio inside these bounds.")
             for key, label, low, high in (("x", "X", -7680, 7680), ("y", "Y", -7680, 7680), ("width", "Width", 2, 7680), ("height", "Height", 2, 7680)):
                 f.add(form, "settings." + key, label, "int", low, high, suffix=" px")

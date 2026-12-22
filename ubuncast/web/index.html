@@ -15,6 +15,7 @@
 <div id="outputs" class="outputs" role="group" aria-label="Broadcast outputs"></div>
 <section class="card" id="replay-card"><div class="row"><h2>Replay buffer</h2><span id="replay-status" class="muted"></span></div><button id="save-replay" class="primary">Save last moments</button></section>
 <section class="card"><label for="scenes">Scene<select id="scenes"></select></label></section>
+<section class="card" id="captions-card" hidden><h2>Live captions</h2><p id="captions-status" class="muted"></p><p id="captions-text" aria-live="polite" aria-atomic="true"></p><p class="muted">Show or hide the caption source below. Configure input, placement and fonts in its desktop editor.</p></section>
 <section class="card"><div class="row"><h2 id="sources-title" tabindex="-1">Sources</h2><button id="mute-all" class="quiet">Mute all audio</button></div><div id="sources"></div></section>
 </div><section id="destinations-panel" role="tabpanel" aria-labelledby="tab-destinations" hidden><h2>Broadcast destinations</h2><p class="muted">Select servers for group starts, or control each connection independently. Configure server addresses and credentials in Studio settings on the desktop.</p><div id="destinations"></div></section>
 <footer><span>Controls follow the desktop studio.</span><button id="logout" class="quiet">Disconnect</button></footer>

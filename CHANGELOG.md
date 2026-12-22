@@ -1,5 +1,24 @@
 # Changelog
 
+## Desktop 0.0.1.11-alpha — 2026-12-21
+
+- Added **Now playing (Playlist)** as an addable visual source. Artist and title follow the actual Playlist player automatically, including natural track changes, Next / Previous, shuffle and secondary rotation. Lookahead tracks are not shown early, and Stop clears the overlay by default.
+- Added a nine-button placement grid for top / center / bottom with left / centered / right alignment, safe margins, live preview, font family / size, bold / italic, text / background colors, transparency and line limits. New overlays start at the top left and in front of existing sources.
+- Configure the prefix, artist display, paused title, rotation-track display and idle message in the source editor. Source settings persist with scenes and participate in optional SQLite ↔ MySQL / MariaDB migration. Visibility changes leave playlist playback running.
+- Render the source into the shared preview / RTMP / recording / replay picture using the existing in-memory Playlist status. It updates headless without GUI ticks, additional capture, file probing or network access. Captions and now-playing sources share their plain-text layout code while retaining the caption renderer API. No extra dependency is required.
+
+Validation: **203 desktop tests completed (202 passed, one optional JavaScriptCore check skipped in the virtual environment)**; both console JavaScript checks passed separately with the system runtime. The 31 focused now-playing / caption / migration checks and seven focused placement / accessibility checks passed, including nine native placement presets, persisted font controls, preview-timer cleanup, actual Playlist PCM transitions and a real FFmpeg video recording without GUI polling. CLI version / diagnostics, the existing audio CPU benchmark, offline repository policy and wheel verification passed; normalized version `0.0.1.11a0`, every current desktop Python source, new overlay modules, bundled assets / notices and MIT license were verified. See the [setup guide](docs/now-playing.md).
+
+## Desktop 0.0.1.10-alpha — 2026-12-20
+
+- Added **Live captions (Whisper)** as an addable visual source. Choose top / center / bottom and left / centered / right placement, font, size, bold / italic, colors, background transparency, source opacity, safe margins and line limits, with an appearance preview. New caption layers start above existing sources.
+- Reuse processed studio audio from Main microphones, a specific source, Main or Radio, respecting gain and mute. Run optional local faster-whisper recognition in isolated processes with bounded PCM / inference / presentation queues, silence gating, pre-roll / overlap, capture-time timestamps, visible overload errors and cancellable model loading. Hide or remove a source to clear its picture and finish its transcript; appearance changes preserve the loaded recognizer.
+- Draw captions into the existing program compositor so preview, video recording, replay and RTMP receive the same open captions. Add a Captions dashboard tab, authenticated mobile text / visibility controls, searchable private transcript history and paged SRT / WebVTT export with a recording-start offset. Caption data participates in optional SQLite ↔ MySQL / MariaDB migration.
+- Added `./install.sh --captions`, the optional `.[captions]` dependency, model / CPU / CUDA / language / translation / offline controls and diagnostics. Keep recognition optional for existing installations. See [caption setup and validation limits](docs/captions.md).
+- Detached retired source-editor pages from their tab stack before deferred deletion, fixing a native Qt crash when switching source type, closing the editor and later opening a file picker. Kept the existing first three studio tabs in their original order.
+
+Validation: **197 desktop tests completed (196 passed, one optional JavaScriptCore check skipped in the virtual environment)**. Both console JavaScript checks passed separately with the system runtime, including caption text / visibility behavior. The 25 targeted caption / migration checks, offline repository policy, shell syntax, CLI version / diagnostics, existing audio CPU benchmark and wheel verification passed; normalized version `0.0.1.10a0`, all current desktop Python sources, optional caption dependency metadata, bundled assets / notices and MIT license were checked. Caption pipeline tests use an isolated known-text inference fixture and real Qt / FFmpeg video output. Optional Whisper installation / model download was blocked by package-network access; actual speech accuracy, latency and CUDA remain target-machine checks.
+
 ## Website — 2026-12-19
 
 - Added mobile broadcasting to the UbunCast GitHub Pages homepage, including iPhone / Android camera and microphone capture, a desktop / mobile handover illustration, network controls and HTTPS proxy setup links.

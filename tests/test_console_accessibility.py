@@ -104,6 +104,19 @@ check($('studio-panel').hidden && !$('destinations-panel').hidden,'Tab panels ar
 check(document.activeElement===$('tab-destinations'),'Keyboard tab focus was lost');
 state.destinations[1].state='active';state.outputs.rtmp.state='active';render(JSON.parse(JSON.stringify(state)));
 check($('destination-rtmp_2').children[3].getAttribute('aria-label').startsWith('Stop '),'Running server does not expose a stop action');
+state.sources.push({id:'captions',name:'Caption overlay',kind:'captions',has_audio:false,muted:false,visible:true,levels:{peak:-90}});
+state.captions={captions:{state:'active',text:'<b>Caption text stays plain</b>',error:'',dropped_seconds:1.5}};
+render(JSON.parse(JSON.stringify(state)));
+check(!$('captions-card').hidden,'Live caption panel was hidden');
+check($('captions-text').textContent==='<b>Caption text stays plain</b>','Caption text was altered');
+check($('captions-text').children.length===0,'Caption text became markup');
+check($('captions-status').textContent.includes('Dropped 1.5 s'),'Caption overload was not shown');
+check($('source-captions').children[1].getAttribute('aria-label')==='Hide Caption overlay','Caption source hide action is not labelled');
+let captionAction=null;command=(action,args)=>{captionAction={action,args};};
+$('source-captions').children[1].onclick();
+check(captionAction.action==='source.visible' && captionAction.args.value===false,'Caption source did not use the shared visibility command');
+state.captions={};render(JSON.parse(JSON.stringify(state)));
+check($('captions-card').hidden,'Caption panel did not clear when its worker was removed');
 true;
 """
         value = context.evaluate(code, -1)

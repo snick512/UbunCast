@@ -16,6 +16,8 @@ from unittest.mock import patch
 from ubuncast.config import Config, source_defaults
 from ubuncast.storage import SCHEMA, Store
 from ubuncast.playlists import PlaylistLibrary
+from ubuncast.captions import CaptionHistory
+import queue
 
 
 class Cursor:
@@ -72,8 +74,17 @@ class MigrationTests(unittest.TestCase):
         self.store = Store(self.directory, self.config.values["database"])
         self.scene = self.store.add_scene("Preserve me")
         self.source = self.store.save_source({"scene_id": self.scene, "name": "USB mic", "kind": "microphone", "settings": source_defaults("microphone"), "gain_db": -7, "muted": True})
+        title = source_defaults("now_playing")
+        title["now_playing"].update(position="top", alignment="right", prefix="On air:")
+        self.song_title = self.store.save_source({"scene_id": self.scene, "name": "Song title", "kind": "now_playing", "settings": title})
         self.store.count("console_login")
         self.store.event("test", "Migration marker")
+        caption_events = queue.Queue()
+        caption_events.put(("start", "caption-session", {"source_id": "caption", "source_name": "Interview",
+                                                           "model": "base.en", "language": "en", "origin": 12}))
+        caption_events.put(("cue", "caption-session", {"sequence": 0, "start": 12.2, "end": 13.1,
+                                                         "text": "Preserve this caption"}))
+        CaptionHistory(self.store).collect(caption_events)
         file = self.directory / "saved.mkv"
         file.write_bytes(b"recording")
         self.store.add_recording(file, "record", "2026-12-04T00:00:00+00:00")
@@ -100,8 +111,10 @@ class MigrationTests(unittest.TestCase):
         self.store = mysql
         self.assertEqual(self.store.source(self.source)["gain_db"], -7)
         self.assertTrue(self.store.source(self.source)["muted"])
+        self.assertEqual(self.store.source(self.song_title)["settings"]["now_playing"]["alignment"], "right")
         self.assertEqual(len(self.store.recordings("saved")), 1)
         self.assertEqual(self.store.events()[0]["detail"], "Migration marker")
+        self.assertEqual(CaptionHistory(self.store).cues("caption-session")[0]["text"], "Preserve this caption")
         self.assertEqual(self.store.stats()[0]["total"], 1)
         self.assertEqual(PlaylistLibrary(self.store).entries(self.playlist)[0]["title"], "Migration song")
         self.assertEqual(PlaylistLibrary(self.store).state(self.playlist), self.playlist_state)
@@ -110,10 +123,13 @@ class MigrationTests(unittest.TestCase):
         self.store.close()
         self.store = sqlite
         self.assertEqual({s["id"] for s in self.store.scenes()}, {self.scene, extra})
+        self.assertEqual(self.store.source(self.song_title)["settings"]["now_playing"]["prefix"], "On air:")
+        self.assertEqual(CaptionHistory(self.store).session("caption-session")["origin"], 12)
+        self.assertEqual(CaptionHistory(self.store).cues("caption-session")[0]["text"], "Preserve this caption")
         self.assertEqual(PlaylistLibrary(self.store).get(self.playlist)["memory"], 250)
         self.assertEqual(PlaylistLibrary(self.store).state(self.playlist), self.playlist_state)
         backups = list(self.directory.glob("*.backup.sqlite3"))
-        self.assertEqual(len(backups), 2)
+        self.assertEqual(len(backups), 3)
         self.assertTrue(all(p.stat().st_mode & 0o777 == 0o600 for p in backups))
 
     def test_nonempty_target_is_not_overwritten(self):

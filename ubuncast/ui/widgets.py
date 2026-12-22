@@ -3,7 +3,7 @@ import time
 
 from .accessibility import identify
 from .theme import palette
-from ..config import AUDIO_KINDS
+from ..config import AUDIO_KINDS, ANCHORED_KINDS
 
 
 class Meter(W.QLineEdit):
@@ -93,16 +93,21 @@ class Preview(W.QWidget):
     def describe(self):
         source = next((s for s in self.sources if s["id"] == self.selected), None)
         detail = "No visual source selected."
-        if source and source["kind"] not in AUDIO_KINDS:
+        instructions = "Select a visual source in Sources. Arrow keys move it one canvas pixel; Shift plus an arrow moves it ten. Source settings also provide numeric Position controls."
+        if source and source["kind"] in ANCHORED_KINDS:
+            c = source["settings"]["caption" if source["kind"] == "captions" else "now_playing"]
+            detail = f"Selected {source['name']}, {c['position']}, aligned {c['alignment']}. Edit this source to change placement and font."
+            instructions = "Open this source's editor to choose screen position, alignment, font and colors. This overlay uses anchored positions."
+        elif source and source["kind"] not in AUDIO_KINDS:
             s = source["settings"]
             detail = f"Selected {source['name']}, X {s['x']}, Y {s['y']}, width {s['width']}, height {s['height']} pixels."
-        identify(self, "Program preview. " + detail,
-                 "Select a visual source in Sources. Arrow keys move it one canvas pixel; Shift plus an arrow moves it ten. Source settings also provide numeric Position controls.")
+        identify(self, "Program preview. " + detail, instructions)
+        self.setToolTip(instructions)
 
     def keyPressEvent(self, event):
         source = next((s for s in self.sources if s["id"] == self.selected), None)
         directions = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1), Qt.Key.Key_Down: (0, 1)}
-        if source and source["kind"] not in AUDIO_KINDS and event.key() in directions:
+        if source and source["kind"] not in AUDIO_KINDS | ANCHORED_KINDS and event.key() in directions:
             dx, dy = directions[event.key()]
             step = 10 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1
             self.moved.emit(source["id"], source["settings"]["x"] + dx * step, source["settings"]["y"] + dy * step)
@@ -121,7 +126,7 @@ class Preview(W.QWidget):
             painter.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform)
             painter.drawImage(self.target, image)
             source = next((s for s in self.sources if s["id"] == self.selected), None)
-            if source and source["visible"] and source["kind"] not in AUDIO_KINDS:
+            if source and source["visible"] and source["kind"] not in AUDIO_KINDS | ANCHORED_KINDS:
                 s = source["settings"]
                 scale = self.target.width() / image.width()
                 rect = QtCore.QRectF(self.target.x() + s["x"] * scale, self.target.y() + s["y"] * scale, s["width"] * scale, s["height"] * scale)
@@ -137,7 +142,7 @@ class Preview(W.QWidget):
 
     def mousePressEvent(self, event):
         source = next((s for s in self.sources if s["id"] == self.selected), None)
-        if source and source["kind"] not in AUDIO_KINDS and self.target.width():
+        if source and source["kind"] not in AUDIO_KINDS | ANCHORED_KINDS and self.target.width():
             self.drag_start = event.position()
             self.original = source["settings"]["x"], source["settings"]["y"]
 

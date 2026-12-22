@@ -19,6 +19,10 @@ from ..config import AUDIO_KINDS, PAD_KINDS, RECORDING_TRACKS, PLAYLIST_SOURCE_I
 from ..qt import Qt, QtCore, QtGui
 from ..storage import now
 from .dsp import amplitude, ceiling, levels
+from .captions import CaptionManager
+from .caption_render import draw_caption
+from .text_overlay import draw_overlay
+from .now_playing import now_playing_text
 from .isolation import isolation_plan
 from .output import Output
 from .replay import ReplayRing
@@ -39,6 +43,8 @@ class Engine:
     def __init__(self, config, directory):
         self.config, self.directory = copy.deepcopy(config), Path(directory)
         self.metadata = IcecastMetadata()
+        self.captions = CaptionManager(directory)
+        self.audio_time = 0.0
         self.playlist = self.playlist_importer = None
         self.lock = threading.RLock()
         self.sources, self.decoders, self.images, self.portal_frames = [], {}, {}, {}
@@ -98,6 +104,7 @@ class Engine:
         with self.lock:
             config = copy.deepcopy(self.config)
             existing = dict(self.decoders)
+        self.captions.reconcile(definitions, config["modules"]["captions"], self.audio_time)
         original_ids = {s["id"] for s in definitions}
         expanded = list(definitions)
         for source in definitions:
@@ -174,6 +181,13 @@ class Engine:
                     decoder.set_loop(int(number), pad.get("loop", False))
         if local_changed:
             self.source_pool.submit(self._sync_playback)
+        if source["kind"] == "captions":
+            with self.lock:
+                definitions = copy.deepcopy(self.sources)
+            self.source_pool.submit(self._sync_captions, definitions)
+
+    def _sync_captions(self, definitions):
+        self.captions.reconcile(definitions, self.config["modules"]["captions"], self.audio_time)
 
     def sample_command(self, identifier, number=None, *, stop=False, position=None):
         with self.lock:
@@ -215,6 +229,8 @@ class Engine:
             buses = {key: np.zeros((960, 2), dtype="<f4") for key in ("program", "radio", "monitor", "local")}
             tracks = {number: np.zeros((960, 2), dtype="<f4") for number in range(2, 7)}
             measured = {}
+            caption_sources = self.captions.snapshot()
+            caption_audio = {identifier: np.zeros((960, 2), dtype="<f4") for identifier in caption_sources}
             local_enabled = False
             for source in sources:
                 decoder = decoders.get(source["id"] + (":audio" if source["kind"] == "video_file" else ""))
@@ -234,6 +250,11 @@ class Engine:
                 if source["muted"]:
                     continue
                 samples = samples * amplitude(source["gain_db"])
+                for identifier, runtime in caption_sources.items():
+                    selected = runtime.settings["input"]
+                    if ((selected == "microphones" and source["kind"] == "microphone" and source["settings"].get("program", True))
+                            or selected == "source:" + source["id"]):
+                        caption_audio[identifier] += samples
                 for key in ("program", "radio"):
                     if source["settings"].get(key, True):
                         buses[key] += samples
@@ -251,6 +272,14 @@ class Engine:
             for number in tracks:
                 tracks[number] = ceiling(tracks[number] * amplitude(settings["master_gain_db"]), settings["limiter_db"])
             tracks[1] = buses["program"]
+            for identifier, runtime in caption_sources.items():
+                if not any(source["id"] == identifier and source["visible"] for source in sources):
+                    continue
+                selected = runtime.settings["input"]
+                samples = buses[selected] if selected in {"program", "radio"} else ceiling(
+                    caption_audio[identifier] * amplitude(settings["master_gain_db"]), settings["limiter_db"])
+                runtime.offer(samples, self.audio_time)
+            self.audio_time += .020
             track_levels = {number: levels(tracks[number]) for number in RECORDING_TRACKS}
             program, radio = buses["program"].tobytes(), buses["radio"].tobytes()
             multitrack = (np.concatenate([tracks[number] for number in RECORDING_TRACKS], axis=1).astype("<f4").tobytes()
@@ -278,6 +307,10 @@ class Engine:
                 sources, decoders, images = list(self.sources), dict(self.decoders), dict(self.images)
                 portals, outputs = dict(self.portal_frames), list(self.outputs.values())
                 v = dict(self.config["video"])
+                playlist = self.playlist if self.config["modules"]["playlists"] else None
+            playing = (playlist.status() if playlist and any(source["kind"] == "now_playing" and source["visible"]
+                                                           for source in sources) else None)
+            captions = self.captions.snapshot()
             frame = QtGui.QImage(v["width"], v["height"], QtGui.QImage.Format.Format_RGB888)
             frame.fill(QtGui.QColor(v["background"]))
             painter = QtGui.QPainter(frame)
@@ -287,6 +320,14 @@ class Engine:
                 if source["kind"] in AUDIO_KINDS or not source["visible"]:
                     continue
                 s, kind, identifier = source["settings"], source["kind"], source["id"]
+                if kind == "now_playing":
+                    draw_overlay(painter, now_playing_text(playing, s), s, v["width"], v["height"], style_key="now_playing")
+                    continue
+                if kind == "captions":
+                    runtime = captions.get(identifier)
+                    if runtime:
+                        draw_caption(painter, runtime.display(s["caption"]["hold_seconds"]), s, v["width"], v["height"])
+                    continue
                 rect = QtCore.QRectF(s["x"], s["y"], s["width"], s["height"])
                 painter.setOpacity(s["opacity"])
                 if kind == "color":
@@ -497,6 +538,12 @@ class Engine:
             result = {}
             for source in self.sources:
                 identifier = source["id"]
+                if source["kind"] == "captions":
+                    runtime = self.captions.snapshot().get(identifier)
+                    result[identifier] = {"state": runtime.state if runtime else "hidden",
+                                          "error": runtime.error if runtime else "",
+                                          "processing": "Local Whisper captions", "warning": ""}
+                    continue
                 decoder = self.decoders.get(identifier)
                 portal = source["kind"] == "screen" and source["settings"]["screen_backend"] == "portal"
                 state = decoder.state if decoder else ("waiting for screen" if portal and identifier not in self.portal_frames else "active")
@@ -523,6 +570,7 @@ class Engine:
         for thread in self.threads:
             thread.join(timeout=3)
         self.source_pool.shutdown(wait=True)
+        self.captions.close()
         for decoder in list(self.decoders.values()):
             decoder.stop()
         if self.playlist:

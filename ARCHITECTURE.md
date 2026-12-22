@@ -29,6 +29,10 @@ Each recording owns a private directory outside `media/`. Fragmented MP4 parts b
 | `media/isolation.py` | Cached FFmpeg / model checks, CPU speech suppression, explicit FFT fallback |
 | `media/production.py` | Cancellable two-pass completed-file mastering, safe new copies and CPU benchmark |
 | `media/engine.py` | Audio clock, video compositor, source reconciliation, output lifecycle |
+| `media/captions.py`, `media/caption_worker.py` | Per-source bounded speech windows, isolated optional Whisper processes, transcript events and cancellation |
+| `media/caption_render.py`, `ui/captions.py` | Nine caption anchors, font / background controls, sample preview, status and transcript export UI |
+| `media/text_overlay.py`, `media/now_playing.py`, `ui/now_playing.py` | Shared plain-text layout, current Playlist title policy, one-click placement presets and live overlay preview |
+| `captions.py` | Searchable SQL transcript sessions and paged atomic SRT / WebVTT export |
 | `media/output.py` | Independent encoders / muxers and bounded nonblocking input queues |
 | `media/replay.py` | Completed segment tracking, oldest-first pruning, protected export snapshots |
 | `screen_capture.py` | Qt / PipeWire desktop picker on the GUI thread |
@@ -101,9 +105,19 @@ LAN mode requires a password. The remote uses salted scrypt, random HttpOnly / S
 
 ## Persistence
 
-SQLite is the default and requires no setup. Studio objects and recording search use `studio.sqlite3`; aggregate daily usage is in `usage.sqlite3`. JSON holds miscellaneous preferences and service credentials. SQL values are parameterized. Activity is bounded to the most recent 2,000 entries; no raw audience or IP tracking occurs.
+The `now_playing` visual source reads the Playlist player's public in-memory status once per composed frame when a visible overlay needs it. It formats `current`, never the decoder lookahead, and follows playback / rotation state without GUI polling, SQL or file inspection on the render path. Per-source prefix / artist / pause / rotation / idle settings determine the label. A shared anchored text renderer serves both now-playing sources and captions; caption entry points retain their existing API. Source visibility and layer order use the standard visual-source path. The editor provides a 3×3 preset grid, font controls and a preview timer that stops when its page is hidden. Existing source JSON / SQL persistence and optional migration apply unchanged.
 
-The optional MySQL backend shares a transactional connection, namespaces the two schemas with table prefixes and uses InnoDB. Migration takes an application-level snapshot while writes are locked, imports all application tables, checks row counts and commits before changing the saved backend. Nonempty MySQL destination tables are refused. Returning to SQLite first backs up both previous SQLite databases. Live outputs must be stopped. Real-server migration and recovery should be verified with the target server before production use.
+SQLite is the default and requires no setup. Studio objects and recording search use `studio.sqlite3`; aggregate daily usage is in `usage.sqlite3`; caption sessions and searchable cues use `captions.sqlite3`. Source JSON settings contain caption recognition and appearance preferences. JSON holds miscellaneous preferences and service credentials. SQL values are parameterized. Activity is bounded to the most recent 2,000 entries; no raw audience or IP tracking occurs.
+
+The optional MySQL backend shares a transactional connection, namespaces all three schemas with table prefixes and uses InnoDB. Migration takes an application-level snapshot while writes are locked, imports all application tables, checks row counts and commits before changing the saved backend. Nonempty MySQL destination tables are refused. Returning to SQLite first backs up the previous SQLite databases. Live outputs must be stopped; caption sources must be hidden and their pending events collected. Real-server migration and recovery should be verified with the target server before production use.
+
+## Caption sources
+
+Each visible `captions` source starts an independent optional faster-whisper recognizer on the source reconciliation worker. The audio clock offers post-processing / gain / mute PCM through a nonblocking 50-block queue. The supervisor applies a streaming anti-alias FIR, converts stereo 48 kHz to mono 16 kHz, gates speech with pre-roll, and submits short overlapping phrase windows through a two-job process queue. A spawned process owns model loading, VAD and lazy transcription. Returned capture-time word timestamps discard already committed overlap and form short subtitle cues; bounded presentation blocks appear in order. Dropped windows leave timestamp gaps instead of moving later speech earlier.
+
+The compositor draws the source at its normal layer depth using top / center / bottom and left / center / right anchors. Font pixel size scales with canvas height. Appearance edits do not restart inference; engine / input changes, hiding, deletion or scene removal retire that worker and clear its picture immediately. Retiring workers flush the remaining phrase, use a bounded finish deadline, and are reaped during shutdown. Model errors stay in that source's status.
+
+The controller drains transcript events into SQL. Public status exposes recent recognized text, engine state and diagnostics; complete source settings stay local. The desktop can search history and export the selected session in pages, atomically writing a private SRT / WebVTT file. Export zero is source activation plus the optional recording-start offset. Captions are burned into video; no switchable HLS rendition or embedded RTMP closed-caption packets are generated. See [caption setup and validation limits](docs/captions.md).
 
 ## Validation limits
 

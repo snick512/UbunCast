@@ -3,11 +3,13 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 task_mysql=false
 task_desktop=false
+task_captions=false
 for task_option in "$@"; do
     case "$task_option" in
         --mysql) task_mysql=true ;;
         --desktop) task_desktop=true ;;
-        *) printf 'Unknown option: %s\nUsage: ./install.sh [--mysql] [--desktop]\n' "$task_option" >&2; exit 2 ;;
+        --captions) task_captions=true ;;
+        *) printf 'Unknown option: %s\nUsage: ./install.sh [--mysql] [--desktop] [--captions]\n' "$task_option" >&2; exit 2 ;;
     esac
 done
 if ! command -v python3 >/dev/null || ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
@@ -20,6 +22,9 @@ if [[ ! -x .venv/bin/python ]]; then
 fi
 task_package='.'
 if "$task_mysql"; then task_package='.[mysql]'; fi
+if "$task_captions"; then
+    if "$task_mysql"; then task_package='.[mysql,captions]'; else task_package='.[captions]'; fi
+fi
 .venv/bin/python -m pip install -e "$task_package"
 if "$task_desktop"; then
     .venv/bin/python - <<'PY'

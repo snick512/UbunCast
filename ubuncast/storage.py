@@ -28,6 +28,10 @@ SCHEMA = {
         "playlist_state": "playlist_id VARCHAR(64) PRIMARY KEY, state LONGTEXT NOT NULL",
     },
     "usage": {"counters": "day VARCHAR(10) NOT NULL, metric VARCHAR(64) NOT NULL, count BIGINT NOT NULL, PRIMARY KEY (day, metric)"},
+    "captions": {
+        "sessions": "id VARCHAR(64) PRIMARY KEY, source_id VARCHAR(64) NOT NULL, source_name VARCHAR(200) NOT NULL, started_at VARCHAR(40) NOT NULL, ended_at VARCHAR(40) NOT NULL, model TEXT NOT NULL, language VARCHAR(16) NOT NULL, origin REAL NOT NULL, error TEXT NOT NULL",
+        "cues": "id VARCHAR(64) PRIMARY KEY, session_id VARCHAR(64) NOT NULL, cue_index INTEGER NOT NULL, start_seconds REAL NOT NULL, end_seconds REAL NOT NULL, text TEXT NOT NULL, UNIQUE (session_id,cue_index)",
+    },
 }
 
 

@@ -317,3 +317,36 @@ Include the affected revision, reproduction using synthetic data, expected and
 observed behavior, and deployment context. Redact passwords, publishing keys,
 session cookies, CSRF tokens and private source paths. Current development fixes
 should be tested against both applications before a security release.
+
+
+## Optional local caption sources — 2026-12-20
+
+Live captions use the optional `faster-whisper` dependency in a separate spawned
+process. No transcription HTTP API is used. Showing a source may fetch model
+weights when downloads are enabled; the offline setting supplies
+`local_files_only=True` and sets Hugging Face offline mode in that process. A
+custom converted model directory must include its tokenizer as well as model
+weights and configuration. CUDA dependencies and downloaded model provenance
+remain the operator's responsibility. No Whisper model is bundled in the wheel.
+
+PCM input, inference jobs, returned words, recent cues and presentation queues
+are bounded. Full queues skip caption audio without blocking program mixing.
+Hiding a source removes its picture immediately and requests final-phrase
+completion; shutdown has a deadline and terminates / reaps its model process.
+Recognition failures are confined to that source. Transcript history is private
+SQL state in `captions.sqlite3` and participates in optional database migration.
+It persists without automatic retention deletion. Caption text is visible to
+authenticated desktop-console users through the existing status API.
+
+The renderer uses plain text; the mobile console uses `textContent`; SRT / VTT
+exports escape markup and stream SQL pages through a private temporary file
+before atomic replacement of the user-selected destination. Export is a desktop
+file-picker action, not an arbitrary remote path operation. Caption source
+visibility uses the existing authenticated / CSRF-protected source command.
+
+Caption regressions cover process failure / cancellation, bounded overload,
+source visibility, capture-time timestamps, exported markup / offset handling,
+SQLite persistence and MySQL-adapter round trips. The real Qt / FFmpeg path is
+checked with known-text inference fixtures. Package-network access was
+unavailable, so real Whisper accuracy, model loading, downloaded dependency
+advisories, CUDA and physical-microphone performance remain unverified.
