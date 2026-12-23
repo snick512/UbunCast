@@ -26,7 +26,7 @@
   swatches.forEach(button => button.addEventListener("click", () => setAccent(button.dataset.color)));
   const copy = document.getElementById("copy-install");
   const status = document.getElementById("copy-status");
-  copy.addEventListener("click", async () => {
+  if (copy && status) copy.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(document.getElementById("install-code").textContent);
       copy.textContent = "Copied!";

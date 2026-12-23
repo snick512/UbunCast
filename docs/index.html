@@ -26,7 +26,7 @@
   <title>UbunCast — Your studio. Your broadcast. Your domain.</title>
   <link rel="icon" href="ubuncast.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site.css?v=mobile-20261219">
-  <script src="site.js?v=mixer-20261218" defer></script>
+  <script src="site.js?v=performance-20261223" defer></script>
   <script src="mixer.js?v=mixer-20261218" defer></script>
 </head>
 <body>
@@ -36,7 +36,7 @@
     <div class="shell header-inner">
       <a class="brand" href="./"><img src="ubuncast.svg" width="36" height="36" alt=""><span>UbunCast</span></a>
       <nav id="main-navigation" aria-label="Main navigation">
-        <a href="#overlays">Overlays</a><a href="#mobile">Mobile</a><a href="#control">Remote control</a><a href="#relay">Relay</a><a href="#flow">Studio</a><a href="#watch">Watch</a><a href="#install">Install</a><a class="mobile-github" href="https://github.com/snick512/UbunCast">GitHub ↗</a>
+        <a href="#overlays">Overlays</a><a href="#mobile">Mobile</a><a href="#control">Remote control</a><a href="#relay">Relay</a><a href="#flow">Studio</a><a href="#watch">Watch</a><a href="performance/">Performance</a><a href="#install">Install</a><a class="mobile-github" href="https://github.com/snick512/UbunCast">GitHub ↗</a>
       </nav>
       <div class="header-actions">
         <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="main-navigation" aria-expanded="false"><span aria-hidden="true">☰</span> Menu</button>
@@ -347,6 +347,12 @@
         <article class="detail"><h3>Your studio, your style.</h3><p>Choose light or dark mode, neon accents, custom fonts, visible modules, and shortcuts. Accessible labels and keyboard navigation keep controls usable.</p><a href="screenshots/appearance.png" data-lightbox data-caption="UbunCast appearance settings.">Appearance settings →</a></article>
       </div>
     </section>
+    <section class="section shell" id="performance" aria-labelledby="performance-title">
+      <div class="panel relay">
+        <div><p class="eyebrow">Tested December 23, 2026</p><h2 id="performance-title">Know what your studio can handle.</h2><p>Explore measured 720p and 1080p relay encoder results, desktop multi-output performance, practical server and studio hardware recommendations, and a calculator for theoretical audience bandwidth.</p><p class="meta">Actual media-processing benchmarks; audience figures are planning estimates, not measured concurrent viewer counts.</p><a class="button primary" href="performance/">Explore performance results →</a></div>
+        <div class="signal-flow"><div class="detail"><h3 class="accent">6.16× real time</h3><p>720p30 relay encoder on four physical CPU cores.</p></div><div class="detail"><h3 class="accent">30.01 FPS</h3><p>1080p30 dual video output with recording and replay, measured over 60 seconds.</p></div></div>
+      </div>
+    </section>
     <section id="install" class="section shell install">
       <div><p class="eyebrow">Get started</p><h2>On the air starts here.</h2><p>Install UbunCast from source on Ubuntu or Debian. You'll need Python 3.11+, FFmpeg/ffprobe, and Qt 6. The installer sets up the Python environment.</p><div class="actions"><a class="button primary" href="https://github.com/snick512/UbunCast/archive/refs/heads/main.zip">Download source (.zip)</a><a class="button" href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#install-and-launch">Installation guide ↗</a></div><p class="meta">Alpha software: verify your physical devices and live services before a show.</p></div>
       <div class="terminal panel">
@@ -370,6 +376,7 @@ cd UbunCast
         <a href="https://github.com/snick512/UbunCast/blob/main/docs/now-playing.md"><strong>Now playing</strong><span>Automatic playlist titles, overlay placement and styling</span></a>
         <a href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/relay/broadcaster/README.md"><strong>Mobile broadcasting</strong><span>iPhone / Android setup and desktop handovers</span></a>
         <a href="https://github.com/snick512/UbunCast/tree/main/ubuncast-relay"><strong>Relay guide</strong><span>Host your broadcast</span></a>
+        <a href="performance/"><strong>Performance and capacity</strong><span>Benchmark results, hardware sizing and audience bandwidth calculator</span></a>
         <a href="https://github.com/snick512/UbunCast/blob/main/CHANGELOG.md"><strong>Changelog</strong><span>What's new</span></a>
         <a href="https://github.com/snick512/UbunCast/blob/main/SECURITY.md"><strong>Security</strong><span>Audit and reporting policy</span></a>
         <a href="https://github.com/snick512/UbunCast/issues"><strong>Get involved</strong><span>Feedback and issue reports</span></a>

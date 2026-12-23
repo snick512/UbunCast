@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="pink">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="UbunCast and UbunCast Relay performance benchmarks, hardware recommendations, and audience bandwidth planning from December 23, 2026.">
+  <meta name="theme-color" content="#000000">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UbunCast">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="UbunCast — Performance and capacity">
+  <meta property="og:description" content="Measured relay and desktop performance, hardware recommendations, and a theoretical audience-bandwidth calculator.">
+  <meta property="og:url" content="https://tyclifford.com/UbunCast/performance/">
+  <meta property="og:image" content="https://tyclifford.com/UbunCast/screenshots/studio.png">
+  <meta property="og:image:secure_url" content="https://tyclifford.com/UbunCast/screenshots/studio.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1780">
+  <meta property="og:image:height" content="1120">
+  <meta property="og:image:alt" content="UbunCast’s dark-themed broadcast studio with an audio mixer, sound pads, and live output controls.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="UbunCast — Performance and capacity">
+  <meta name="twitter:description" content="Measured relay and desktop performance, hardware recommendations, and a theoretical audience-bandwidth calculator.">
+  <meta name="twitter:image" content="https://tyclifford.com/UbunCast/screenshots/studio.png">
+  <meta name="twitter:image:alt" content="UbunCast’s dark-themed broadcast studio with an audio mixer, sound pads, and live output controls.">
+  <link rel="canonical" href="https://tyclifford.com/UbunCast/performance/">
+  <title>Performance and capacity — UbunCast</title>
+  <link rel="icon" href="../ubuncast.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../site.css?v=mobile-20261219">
+  <script src="../site.js?v=performance-20261223" defer></script>
+  <style>
+  .performance main{min-width:0}.performance .perf-intro{padding-block:66px 32px}.perf-intro h1{font-size:clamp(2.65rem,6vw,5.15rem);max-width:15ch}.perf-intro .lead{max-width:76ch}.perf-intro .eyebrow{margin-bottom:14px}
+  .performance .section{padding-top:64px}.perf-section-head{max-width:82ch;margin-bottom:22px}.perf-section-head p,.perf-note{color:var(--muted);margin-top:12px}.perf-note{font-size:.91rem}
+  .perf-kpis,.perf-two,.calc-results{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}.perf-two{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.perf-kpi,.perf-panel{padding:clamp(18px,3vw,30px);min-width:0}.perf-kpi strong,.calc-results output{display:block;color:var(--accent);font-size:clamp(1.7rem,4vw,3.2rem);font-weight:750;letter-spacing:-.055em;line-height:1.15;font-variant-numeric:tabular-nums}.perf-kpi span,.calc-results span{display:block;font-size:.94rem;font-weight:650;margin-top:8px}.perf-kpi p,.perf-panel p{color:var(--muted);font-size:.91rem;margin-top:9px}
+  .perf-callout{border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:9px;background:var(--surface);padding:18px 22px;margin-top:20px;color:var(--text)}.perf-callout p{margin-top:5px;color:var(--muted)}.perf-callout strong{font-weight:750}
+  .chart{padding:clamp(18px,3vw,30px);margin-bottom:20px}.chart h3{margin-bottom:8px}.chart figcaption{font-size:.87rem;color:var(--muted);margin:14px 0 2px}.bar-row{display:grid;grid-template-columns:minmax(175px,1.25fr) minmax(80px,2fr) 62px;align-items:center;gap:12px;margin:12px 0}.bar-row>span{font-size:.85rem;line-height:1.35;color:var(--text)}.bar-row strong{text-align:right;font-size:.9rem;font-variant-numeric:tabular-nums}.bar-track{height:20px;background:var(--bg);border:1px solid var(--border);border-radius:4px;position:relative;overflow:hidden}.bar-track>span{display:block;width:var(--bar);height:100%;background:var(--accent);opacity:.84}.bar-track::after{content:"";position:absolute;left:14.2857%;top:0;bottom:0;border-left:2px dashed var(--text)}
+  .table-scroll{max-width:100%;overflow-x:auto;margin:16px 0;border:1px solid var(--border);background:var(--surface);border-radius:10px}.table-scroll:focus-visible,.performance input:focus-visible,.performance select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.performance table{width:100%;border-collapse:collapse;font-size:.91rem;line-height:1.45;text-align:left}.performance caption{text-align:left;padding:15px 18px;font-weight:750;color:var(--text)}.performance thead{background:var(--bg)}.performance th,.performance td{padding:12px 16px;vertical-align:top;border-top:1px solid var(--border)}.performance thead th{font-size:.81rem;color:var(--muted);font-weight:650}.performance tbody th{font-weight:620}.performance td{font-variant-numeric:tabular-nums}.performance td:not(:last-child){white-space:normal}.performance td,.performance th{min-width:90px}.performance tbody tr:hover{background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
+  .calc{padding:clamp(18px,3vw,30px)}.calc-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:22px 0}.calc-fields label{display:grid;gap:6px;font-weight:650;font-size:.88rem;min-width:0}.calc-fields input,.calc-fields select{width:100%;min-width:0;padding:11px 12px;min-height:44px;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:7px}.calc-results{padding:18px 0;border-top:1px solid var(--border);margin-top:12px}.calc-results output{font-size:clamp(1.65rem,3vw,2.65rem);overflow-wrap:anywhere}.calc-results span{font-size:.86rem;color:var(--muted)}.calc-error{color:var(--red);font-size:.9rem}.perf-list{padding-left:1.3em;color:var(--muted);margin-bottom:0}.perf-list li{margin-top:9px}.perf-list strong{color:var(--text)}.performance code{overflow-wrap:anywhere}.perf-subtitle{margin-top:24px}
+  @media(max-width:1000px){.perf-two{grid-template-columns:1fr}.perf-kpi{padding:18px}.performance .section{padding-top:52px}}
+  @media(max-width:650px){.perf-kpis,.calc-results{grid-template-columns:1fr}.calc-fields{grid-template-columns:1fr}.performance .perf-intro{padding-top:40px}.bar-row{grid-template-columns:minmax(0,1fr) 58px;gap:5px 10px;margin:15px 0}.bar-row>span{grid-column:1/-1}.performance th,.performance td{padding:10px 12px}.performance table{min-width:480px}.perf-kpi strong{font-size:2.5rem}.performance .section{padding-top:45px}}
+  </style>
+</head>
+<body class="performance">
+  <div class="site-backdrop" aria-hidden="true"><div class="studio-background"></div></div>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header"><div class="shell header-inner">
+    <a class="brand" href="../"><img src="../ubuncast.svg" width="36" height="36" alt=""><span>UbunCast</span></a>
+    <nav id="main-navigation" aria-label="Main navigation"><a href="../">Overview</a><a href="#relay-results">Relay</a><a href="#desktop-results">Desktop</a><a href="#hardware">Hardware</a><a href="#capacity">Audience capacity</a><a href="#methodology">Methodology</a><a class="mobile-github" href="https://github.com/snick512/UbunCast">GitHub ↗</a></nav>
+    <div class="header-actions"><button type="button" class="menu-toggle" id="menu-toggle" aria-controls="main-navigation" aria-expanded="false"><span aria-hidden="true">☰</span> Menu</button><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">Light mode</button><a class="github-link" href="https://github.com/snick512/UbunCast">GitHub <span aria-hidden="true">↗</span></a></div>
+  </div></header>
+  <main id="main">
+    <section class="shell perf-intro">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Benchmark report · <time datetime="2026-12-23">December 23, 2026</time></p>
+      <h1>Plan your studio.<br><span class="accent">Know your limits.</span></h1>
+      <p class="lead">Performance results for UbunCast and UbunCast Relay. See how the real encoding pipeline handled audio, 720p and 1080p, choose hardware for your studio, and model your audience bandwidth.</p>
+      <div class="actions"><a class="button primary" href="#capacity">Plan audience capacity ↓</a><a class="button" href="https://github.com/snick512/UbunCast/blob/main/docs/performance/UbunCast-Capacity-Assessment-2026-12-23.md">Full technical report ↗</a><a class="button" href="UbunCast-Benchmark-Results-2026-12-23.json" download>Download benchmark JSON</a></div>
+    </section>
+    <div class="shell perf-kpis">
+      <article class="panel perf-kpi"><strong>6.16×</strong><span>720p30 relay processing</span><p>Measured speed vs real time, four physical cores, two encoder threads.</p></article>
+      <article class="panel perf-kpi"><strong>30.01 FPS</strong><span>Dual-output desktop studio</span><p>60-second steady-state 1080p30 test, with six-track recording and replay.</p></article>
+      <article class="panel perf-kpi"><strong>21 checks</strong><span>Media and integrity validation</span><p>11 HLS outputs, six desktop media probes, three in-memory HTTP responses, one repository-integrity check.</p></article>
+    </div>
+    <aside class="shell perf-callout" aria-label="Important scope"><strong>Measured processing, not a concurrent-viewer load test.</strong><p>These are short synthetic media tests on a Ryzen 5 5500. Network sockets were blocked, GPU runtime was unavailable, and Whisper was not benchmarked. All audience figures below are theoretical planning estimates.</p></aside>
+
+    <section class="shell section" id="relay-results" aria-labelledby="relay-heading">
+      <div class="perf-section-head"><h2 id="relay-heading">Relay encoding performance</h2><p>One shared program, actual UbunCast Relay FFmpeg command builders, 60 seconds of 1080p30 source material fed from files. The dashed reference line is 1× real time; finishing faster than that demonstrates processing headroom on this host.</p></div>
+      <figure class="panel chart"><h3>Video encoder speed vs real time</h3><p class="perf-note">Higher is faster · 0–7× scale · dashed line = 1×</p><div class="bar-row"><span>720p30 / veryfast · 1 core</span><div class="bar-track" aria-hidden="true"><span style="--bar:34.614%"></span></div><strong>2.42×</strong></div>
+<div class="bar-row"><span>720p30 / veryfast (run 1) · 2 cores</span><div class="bar-track" aria-hidden="true"><span style="--bar:61.357%"></span></div><strong>4.29×</strong></div>
+<div class="bar-row"><span>720p30 / veryfast (run 2) · 2 cores</span><div class="bar-track" aria-hidden="true"><span style="--bar:62.400%"></span></div><strong>4.37×</strong></div>
+<div class="bar-row"><span>720p30 / veryfast · 4 cores</span><div class="bar-track" aria-hidden="true"><span style="--bar:87.943%"></span></div><strong>6.16×</strong></div>
+<div class="bar-row"><span>1080p30 / veryfast (run 1) · 2 cores</span><div class="bar-track" aria-hidden="true"><span style="--bar:36.157%"></span></div><strong>2.53×</strong></div>
+<div class="bar-row"><span>1080p30 / veryfast (run 2) · 2 cores</span><div class="bar-track" aria-hidden="true"><span style="--bar:37.357%"></span></div><strong>2.62×</strong></div>
+<div class="bar-row"><span>1080p30 / veryfast · 4 cores</span><div class="bar-track" aria-hidden="true"><span style="--bar:44.529%"></span></div><strong>3.12×</strong></div>
+<div class="bar-row"><span>1080p30 / medium · 4 cores</span><div class="bar-track" aria-hidden="true"><span style="--bar:34.986%"></span></div><strong>2.45×</strong></div><figcaption>Audio-only encoding ran at 64.19× and is shown in the table, not plotted on the video scale.</figcaption></figure>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Measured relay HLS encoding"><table><caption>Measured relay HLS encoding</caption><thead><tr><th scope="col">Output / x264 preset</th><th scope="col">Physical cores</th><th scope="col">Encoder threads</th><th scope="col">Speed</th><th scope="col">CPU core-equivalents at real time</th><th scope="col">Peak encoder RSS</th></tr></thead><tbody><tr><th scope="row">AAC 128 kbps</th><td>2</td><td>2</td><td>64.19×</td><td>0.02</td><td>63 MiB</td></tr>
+<tr><th scope="row">720p30 / veryfast</th><td>1</td><td>2</td><td>2.42×</td><td>0.41</td><td>206 MiB</td></tr>
+<tr><th scope="row">720p30 / veryfast (run 1)</th><td>2</td><td>2</td><td>4.29×</td><td>0.44</td><td>221 MiB</td></tr>
+<tr><th scope="row">720p30 / veryfast (run 2)</th><td>2</td><td>2</td><td>4.37×</td><td>0.44</td><td>221 MiB</td></tr>
+<tr><th scope="row">720p30 / veryfast</th><td>4</td><td>2</td><td>6.16×</td><td>0.49</td><td>235 MiB</td></tr>
+<tr><th scope="row">1080p30 / veryfast (run 1)</th><td>2</td><td>2</td><td>2.53×</td><td>0.73</td><td>341 MiB</td></tr>
+<tr><th scope="row">1080p30 / veryfast (run 2)</th><td>2</td><td>2</td><td>2.62×</td><td>0.71</td><td>340 MiB</td></tr>
+<tr><th scope="row">1080p30 / veryfast</th><td>4</td><td>4</td><td>3.12×</td><td>0.82</td><td>398 MiB</td></tr>
+<tr><th scope="row">1080p30 / medium</th><td>4</td><td>4</td><td>2.45×</td><td>1.33</td><td>604 MiB</td></tr></tbody></table></div>
+      <p class="perf-note">CPU core-equivalents are process CPU seconds per second of media; RSS is sampled encoder memory, excluding relay Python, OS and proxy. Default 720p HLS was about 2.65–2.66 Mbps; the 1080p profile about 4.65–4.66 Mbps. Physical-core affinity is not equivalent to VPS vCPU guarantees.</p>
+      <div class="perf-two">
+        <article class="panel perf-panel"><h3>Mobile browser pipeline</h3><p>Fragmented MP4/H.264 1080p30 → bridge at 720p24 (1,400 + 96 kbps) → default 720p30 HLS. The two-encode path was measured together; WebM was not tested.</p><div class="table-scroll" role="region" tabindex="0" aria-label="Measured mobile bridge + relay"><table><caption>Measured mobile bridge + relay</caption><thead><tr><th scope="col">Physical cores</th><th scope="col">Speed</th><th scope="col">CPU equivalents</th><th scope="col">Combined FFmpeg RSS</th></tr></thead><tbody><tr><th scope="row">2</th><td>3.29×</td><td>0.59</td><td>323 MiB</td></tr>
+<tr><th scope="row">4</th><td>5.08×</td><td>0.70</td><td>332 MiB</td></tr></tbody></table></div></article>
+        <article class="panel perf-panel"><h3>Relay recording</h3><p><strong class="accent">0.123 s</strong> to packet-copy the 60-second fixture; about 63 MiB peak RSS. Combining one MP4 part took 0.180 s. These cached operations demonstrate low processing cost, not sustained storage throughput or large-archive assembly.</p></article>
+      </div>
+    </section>
+
+    <section class="shell section" id="desktop-results" aria-labelledby="desktop-heading">
+      <div class="perf-section-head"><h2 id="desktop-heading">Desktop studio results</h2><p>Real mixer, Qt compositor, source decoders and output objects with Radio Ready Production and balanced RNNoise. External outputs were replaced with local file sinks.</p></div>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Measured desktop performance"><table><caption>Measured desktop performance</caption><thead><tr><th scope="col">Workload</th><th scope="col">Duration / CPU allocation</th><th scope="col">Result</th><th scope="col">Peak Python + child RSS</th></tr></thead><tbody><tr><th scope="row">Audio only: two AAC outputs, six-track FLAC recording + replay</th><td>20 s / 2 cores</td><td>All four active; 0 audio underruns</td><td>382 MiB</td></tr>
+<tr><th scope="row">720p30: one video output</th><td>30 s / 4 cores</td><td>30.00 FPS; 0 late frames; 0 underruns</td><td>306 MiB</td></tr>
+<tr><th scope="row">1080p30: one video output</th><td>30 s / 4 cores</td><td>30.00 FPS; 0 late frames; 0 underruns</td><td>398 MiB</td></tr>
+<tr><th scope="row">1080p30: two video outputs, six-track recording + replay</th><td>60 s steady / 6 cores</td><td>30.01 FPS; 3 late / 1,801; 0 underruns or output failures</td><td>1,044 MiB</td></tr></tbody></table></div>
+      <div class="perf-two"><article class="panel perf-panel"><h3>Heavy studio CPU usage</h3><p><strong class="accent" style="font-size:2.5rem;letter-spacing:-.05em">92.8%</strong> of six physical cores during the steady-state run: 5.57 core-equivalents, with a 95th-percentile one-second sample of 5.71. Budget 8–12 cores for extra headroom.</p><div class="bar-track" aria-hidden="true"><span style="--bar:92.8%"></span></div><p>0 audio underruns; 3 late compositor frames out of 1,801.</p></article><article class="panel perf-panel"><h3>What was not exercised</h3><p>Physical cameras, screen capture, interactive GUI rendering, internet transmission, live captions and multi-hour stability were not qualified. Initial 30-second CPU samples include process warmup and finalization; use the steady-state result for heavy-workload sizing.</p></article></div>
+    </section>
+
+    <section class="shell section" id="hardware" aria-labelledby="hardware-heading">
+      <div class="perf-section-head"><h2 id="hardware-heading">Recommended hardware</h2><p>Practical starting allocations, with OS, buffer and production headroom. Test on the actual selected host before deployment.</p></div>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Relay server · one shared stream"><table><caption>Relay server · one shared stream</caption><thead><tr><th scope="col">Workload</th><th scope="col">CPU</th><th scope="col">RAM</th><th scope="col">SSD before archives</th></tr></thead><tbody><tr><th scope="row">Audio only, captions off</th><td>2 vCPU (1 trial floor)</td><td>2 GB</td><td>40 GB</td></tr>
+<tr><th scope="row">720p30, captions off</th><td>4 vCPU (2 trial floor)</td><td>4 GB</td><td>40 GB</td></tr>
+<tr><th scope="row">1080p30 or mobile, captions off</th><td>4 sustained modern vCPU</td><td>4 GB</td><td>40–80 GB</td></tr>
+<tr><th scope="row">Video/mobile with CPU captions (provisional)</th><td>6–8 vCPU</td><td>8–16 GB</td><td>80 GB + models/archives</td></tr></tbody></table></div>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Desktop studio"><table><caption>Desktop studio</caption><thead><tr><th scope="col">Workload</th><th scope="col">Modern physical cores</th><th scope="col">RAM</th><th scope="col">SSD + archives</th><th scope="col">Stable upload</th></tr></thead><tbody><tr><th scope="row">Audio first</th><td>2–4</td><td>8 GB</td><td>256 GB</td><td>2–5 Mbps</td></tr>
+<tr><th scope="row">720p30 / 1080p30, one video output</th><td>6</td><td>16 GB</td><td>500 GB</td><td>10 Mbps</td></tr>
+<tr><th scope="row">Two video outputs + recording + replay</th><td>8–12</td><td>32 GB</td><td>1 TB SSD/NVMe</td><td>20 Mbps or more</td></tr></tbody></table></div>
+      <aside class="perf-callout"><strong>Captions need a separate benchmark.</strong><p>The CPU-caption allocation is provisional. Neither local nor remote Whisper inference was measured. Confirm the actual model can transcribe each speech window faster than new audio arrives. This checkout used libx264 software video encoding; GPU video encoding was not tested.</p></aside>
+      <p class="perf-note">At desktop defaults, each RTMP destination needs approximately 5.40 Mbps including the 15% allowance. Two RTMP destinations plus two 192 kbps Icecast feeds need about 11.23 Mbps before additional headroom. External Icecast servers carry their own listener fanout.</p>
+    </section>
+    <section class="shell section" id="capacity" aria-labelledby="capacity-heading">
+      <div class="perf-section-head"><h2 id="capacity-heading">Audience bandwidth planner</h2><p>Estimate direct delivery for one shared program. The model adds 15% for packaging, HTTP/TLS and ancillary traffic, then reserves 20% of the available outbound link. These allowances are assumptions, not network measurements.</p></div>
+      <div class="panel calc">
+        <h3>Estimate your audience</h3>
+        <div class="calc-fields">
+          <label for="profile">Playback profile<select id="profile"><option value="0.128">AAC 128 kbps</option><option value="2.628" selected>720p30 default</option><option value="4.628">1080p30 planning</option></select></label>
+          <label for="outbound">Sustained outbound capacity (Mbps)<input id="outbound" type="number" min="0" max="1000000" step="any" value="1000" inputmode="decimal"></label>
+          <label for="audience">Average concurrent viewers<input id="audience" type="number" min="0" max="10000000" step="1" value="100" inputmode="numeric"></label>
+          <label for="hours">Broadcast hours per month<input id="hours" type="number" min="0" max="744" step="any" value="60" inputmode="decimal"></label>
+        </div>
+        <div class="calc-results" aria-live="polite" aria-atomic="true">
+          <div><output id="viewer-limit">264</output><span>Bandwidth-only viewer ceiling</span></div>
+          <div><output id="delivery-rate">302.22 Mbps</output><span>Audience delivery bandwidth</span></div>
+          <div><output id="transfer">8.16 TB</output><span>Monthly audience transfer (decimal)</span></div>
+        </div><p id="calc-message" class="calc-error" role="status"></p>
+        <p class="perf-note">Ceiling = floor(0.80 × outbound Mbps / (1.15 × payload Mbps)). Transfer = audience × planned Mbps × hours × 0.45 GB. The built-in Python HTTP server may bottleneck well before the ceiling.</p>
+        <noscript><p>Enable JavaScript for the calculator. The default example and reference tables remain available.</p></noscript>
+      </div>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Per-viewer estimates"><table><caption>Per-viewer estimates</caption><thead><tr><th scope="col">Profile</th><th scope="col">Payload</th><th scope="col">Planned per viewer</th><th scope="col">Per viewer-hour</th></tr></thead><tbody><tr><th scope="row">AAC 128 kbps</th><td>0.128 Mbps</td><td>0.147 Mbps</td><td>0.066 GB</td></tr>
+<tr><th scope="row">720p30 default</th><td>2.628 Mbps</td><td>3.022 Mbps</td><td>1.360 GB</td></tr>
+<tr><th scope="row">1080p30 planning</th><td>4.628 Mbps</td><td>5.322 Mbps</td><td>2.395 GB</td></tr></tbody></table></div>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Theoretical direct-delivery ceilings (20% link spare)"><table><caption>Theoretical direct-delivery ceilings (20% link spare)</caption><thead><tr><th scope="col">Sustained outbound</th><th scope="col">AAC 128 kbps</th><th scope="col">720p30</th><th scope="col">1080p30</th></tr></thead><tbody><tr><th scope="row">10 Mbps</th><td>54</td><td>2</td><td>1</td></tr>
+<tr><th scope="row">25 Mbps</th><td>135</td><td>6</td><td>3</td></tr>
+<tr><th scope="row">50 Mbps</th><td>271</td><td>13</td><td>7</td></tr>
+<tr><th scope="row">100 Mbps</th><td>543</td><td>26</td><td>15</td></tr>
+<tr><th scope="row">1,000 Mbps</th><td>5,434</td><td>264</td><td>150</td></tr>
+<tr><th scope="row">10,000 Mbps</th><td>54,347</td><td>2,647</td><td>1,503</td></tr></tbody></table></div>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Example audience at default 720p30"><table><caption>Example audience at default 720p30</caption><thead><tr><th scope="col">Concurrent viewers</th><th scope="col">Aggregate delivery</th><th scope="col">Transfer per hour</th></tr></thead><tbody><tr><th scope="row">25</th><td>75.6 Mbps</td><td>34 GB</td></tr>
+<tr><th scope="row">100</th><td>302.2 Mbps</td><td>136 GB</td></tr>
+<tr><th scope="row">250</th><td>755.6 Mbps</td><td>340 GB</td></tr>
+<tr><th scope="row">500</th><td>1,511.1 Mbps</td><td>680 GB</td></tr>
+<tr><th scope="row">1,000</th><td>3,022.2 Mbps</td><td>1,360 GB</td></tr></tbody></table></div>
+      <div class="perf-two"><article class="panel perf-panel"><h3>Direct server delivery</h3><p>The tested Python HTTP handler has 48 simultaneous connection slots and a listen backlog of 32. A viewer makes multiple short requests; these counts do not map directly to viewers. Proxying every media request to Python retains this bottleneck.</p></article><article class="panel perf-panel"><h3>Scale with a bucket or CDN</h3><p>In S3 delivery mode the relay uploads one rendition, approximately 3 Mbps at default quality. A 1,000-viewer audience needs around 3.02 Gbps at the delivery provider, not the relay. This is a calculation, not a tested 1,000-viewer deployment. Provider quotas, geography, costs and caching matter.</p></article></div>
+      <p class="perf-note">A 100 Mbps sustained link is ample for a single default stream upload to a bucket. Keep unique media fragments cacheable and playlists/status current. This checkout emits one rendition and one selected public program, not adaptive bitrates or independent channels; analytics may still require relay requests.</p>
+    </section>
+
+    <section class="shell section" id="storage" aria-labelledby="storage-heading"><div class="perf-section-head"><h2 id="storage-heading">Storage planning</h2><p>Keep headroom for live fragments, recordings, retention and archive assembly.</p></div>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Approximate budgets"><table><caption>Approximate budgets</caption><thead><tr><th scope="col">Media</th><th scope="col">Storage</th></tr></thead><tbody><tr><th scope="row">120 seconds of default 720p HLS</th><td>39.4 MB payload; allow 50–100 MB working space</td></tr>
+<tr><th scope="row">Source-copy archive (4.5 Mbps + 192 kbps)</th><td>2.11 GB/hour payload; budget 2.2 GB/hour</td></tr>
+<tr><th scope="row">10 hours of source-copy recordings</th><td>About 22 GB plus OS/cache/retention</td></tr>
+<tr><th scope="row">MP4 assembly</th><td>One additional archive-size free while parts and output coexist</td></tr></tbody></table></div>
+      <p class="perf-note">Relay recording preserves incoming bitrate. Desktop recording/replay use CRF; actual file size varies by scene. Set retention and operational reserve above the default 256 MiB when recording unattended.</p>
+    </section>
+
+    <section class="shell section" id="methodology" aria-labelledby="method-heading">
+      <div class="perf-section-head"><h2 id="method-heading">How we tested</h2><p>December 23, 2026 · source commit <a href="https://github.com/snick512/UbunCast/commit/270691d03d3a78ef7cfc7691a08973a7433e89f5"><code>270691d</code></a> · feature/mobile-desktop-recording (before subsequent changes).</p></div>
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Test environment"><table><caption>Test environment</caption><thead><tr><th scope="col">Component</th><th scope="col">Observed</th></tr></thead><tbody><tr><th scope="row">Processor</th><td>AMD Ryzen 5 5500 · 6 physical cores / 12 logical CPUs</td></tr>
+<tr><th scope="row">RAM</th><td>Approximately 32 GB installed</td></tr>
+<tr><th scope="row">CPU limits</th><td>1, 2, 4 or 6 distinct physical cores (no sibling threads)</td></tr>
+<tr><th scope="row">Media tools</th><td>FFmpeg 8.0.1 · Python 3.14.4 · PySide6</td></tr>
+<tr><th scope="row">Input</th><td>60 s moving 1920×1080 at 30 FPS · H.264 4.5 Mbps + AAC 192 kbps</td></tr>
+<tr><th scope="row">Network and GPU</th><td>Listening sockets blocked (EPERM); RTX 4060 detected, GPU runtime unavailable</td></tr></tbody></table></div>
+      <div class="perf-two"><article class="panel perf-panel"><h3>Validation completed</h3><ul class="perf-list"><li>11 HLS outputs passed FFprobe and a two-second FFmpeg decode check.</li><li>6 selected desktop media files passed probing, including six-track recordings.</li><li>3 public HLS requests passed in-memory handler response checks (HTTP 200 and exact body match).</li><li>Repository status and initial source hashes matched baseline.</li></ul></article><article class="panel perf-panel"><h3>Before going live</h3><ul class="perf-list"><li>Run intended inputs, caption model and destinations for at least 30 minutes, then a multi-hour broadcast.</li><li>Load the actual viewer from separate clients and test a simultaneous join burst.</li><li>Target below roughly 70% sustained CPU; watch HLS delivery deadlines, dropped audio, growing buffers and caption lag.</li><li>Qualify the actual host, network, camera and recording disk. 4K, 60 FPS and real speech captions were not tested.</li></ul></article></div>
+      <div class="actions"><a class="button primary" href="https://github.com/snick512/UbunCast/blob/main/docs/performance/UbunCast-Capacity-Assessment-2026-12-23.md">Read full report ↗</a><a class="button" href="UbunCast-Benchmark-Results-2026-12-23.json" download>Download raw benchmark JSON</a><a class="button" href="../">Back to UbunCast</a></div>
+    </section>
+  </main>
+  <footer class="shell footer">
+    <div><a class="brand" href="../"><img src="../ubuncast.svg" alt="" width="32" height="32"><span>UbunCast</span></a><p>© 2026 Tyeme Clifford · <a href="https://github.com/snick512/UbunCast/blob/main/LICENSE.txt">MIT License</a></p></div>
+    <fieldset class="palette"><legend>Accent color</legend><div class="swatches">
+      <button type="button" data-color="pink" aria-label="Pink accent" aria-pressed="true"></button>
+      <button type="button" data-color="green" aria-label="Green accent" aria-pressed="false"></button>
+      <button type="button" data-color="purple" aria-label="Purple accent" aria-pressed="false"></button>
+      <button type="button" data-color="blue" aria-label="Blue accent" aria-pressed="false"></button>
+      <button type="button" data-color="red" aria-label="Red accent" aria-pressed="false"></button>
+      <button type="button" data-color="orange" aria-label="Orange accent" aria-pressed="false"></button>
+    </div></fieldset>
+  </footer>
+
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const number = (v,d=2) => v.toLocaleString("en-US",{maximumFractionDigits:d});
+  const fields = ["profile","outbound","audience","hours"].map($);
+  const calculate = () => {
+    const [profile, outbound, audience, hours] = fields.map(f=>Number(f.value));
+    if (fields.some(f=>f.value.trim()==="" || !f.checkValidity()) || ![profile,outbound,audience,hours].every(Number.isFinite)) {
+      ["viewer-limit","delivery-rate","transfer"].forEach(id=>$(id).textContent="—");
+      $("calc-message").textContent="Enter valid nonnegative values within the supported ranges.";
+      return;
+    }
+    const perViewer=profile*1.15, ceiling=Math.floor(outbound*.8/perViewer), rate=audience*perViewer, gb=rate*hours*.45;
+    $("viewer-limit").textContent=number(ceiling,0);
+    $("delivery-rate").textContent=number(rate)+" Mbps";
+    $("transfer").textContent=gb>=1000?number(gb/1000)+" TB":number(gb)+" GB";
+    $("calc-message").textContent=audience>ceiling?"The selected audience exceeds the modeled link ceiling. Consider bucket/CDN delivery or a larger sustained link.":"";
+  };
+  fields.forEach(f=>{f.addEventListener("input",calculate);f.addEventListener("change",calculate);});
+  calculate();
+})();
+</script>
+</body>
+</html>
