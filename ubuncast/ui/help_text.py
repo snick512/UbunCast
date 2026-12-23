@@ -177,7 +177,14 @@ for kind in ("rtmp", "icecast"):
 
 
 FIELD_HELP.update({
-    "modules.captions": "Allow Live captions sources to run local Whisper speech recognition. Add and configure each overlay in Sources; hide it to stop recognition and finish its transcript.",
+    "modules.captions": "Allow Live captions sources to use the setup in Settings → Whisper: local recognition or an existing API server. Configure each overlay in Sources; hide it to finish its transcript.",
+    "remote_recording.format": "Container for mobile recordings. MKV tolerates interrupted writes; MP4 is widely supported. This is independent of studio recording settings.",
+    "remote_recording.segment_minutes": "Split mobile recordings into steps of this many minutes. Captions are aligned to each step when the capture attempt finishes.",
+    "remote_recording.min_free_mb": "Stop mobile recording or caption export before free disk space falls below this reserve.",
+    "remote_recording.caption_model": "Local Whisper model for mobile captions when Settings → Whisper uses each source / recording model. Server mode uses its server model instead.",
+    "remote_recording.caption_device": "CPU or CUDA for local mobile caption recognition. Server mode uses the server's hardware.",
+    "remote_recording.caption_position": "Place burned captions at the top, center or bottom. Selectable subtitle tracks use the player's display controls.",
+    "remote_recording.caption_size": "Font size used when burning captions into mobile recordings. Larger text covers more of the picture.",
     "settings.caption.position": "Anchor the caption box to the top, vertical center, or bottom of the canvas. The safe margin keeps it away from the edges.",
     "settings.caption.alignment": "Anchor the caption box and align its text at the left, horizontal center, or right of the canvas. Combines with Vertical position for nine placements.",
     "settings.caption.bold": "Use the bold weight of the selected caption font to improve readability.",

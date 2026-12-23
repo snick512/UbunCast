@@ -19,7 +19,7 @@ import numpy as np
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from ubuncast.config import Config, DEFAULTS, source_defaults, validate_source
+from ubuncast.config import Config, DEFAULTS, source_defaults, validate_source, validate_local_caption
 from ubuncast.captions import CaptionHistory, subtitle_time
 from ubuncast.media.captions import CaptionSource, SpeechChunks, word_cues
 from ubuncast.media.caption_worker import recognize
@@ -66,13 +66,18 @@ class CaptionLogicTests(unittest.TestCase):
         for key, value in (("position", "middle"), ("alignment", "justify"), ("device", []),
                            ("model", "untrusted/repository"), ("chunk_seconds", float("nan")),
                            ("max_lines", True), ("background_opacity", 1.1),
-                           ("input", "source:../file"), ("language", "not-a-language"),
-                           ("translate", True)):
+                           ("input", "source:../file"), ("language", "not-a-language")):
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                 validate_source("captions", caption_source(**{key: value})["settings"])
         self.assertEqual(validate_source("captions", {"caption": {"position": "top"}})["caption"]["alignment"], "center")
         with self.assertRaises(ValueError):
             validate_source("captions", {"caption": []})
+
+    def test_local_model_language_rules_are_checked_only_for_local_recognition(self):
+        for changes in ({"translate": True}, {"language": "fr"}, {"model": "turbo", "translate": True}):
+            settings = validate_source("captions", caption_source(**changes)["settings"])
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate_local_caption(settings["caption"])
 
     def test_silence_is_ignored_and_last_short_phrase_is_flushed(self):
         chunks = SpeechChunks(source_defaults("captions")["caption"])

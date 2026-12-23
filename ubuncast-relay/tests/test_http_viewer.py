@@ -106,6 +106,27 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn(self.config.values["ingest"]["stream_key"].encode(), body)
 
+    def test_caption_http_types_and_private_worker_files(self):
+        directory = self.relay.media / ("b" * 32)
+        directory.mkdir()
+        (directory / "segment_000000000.vtt").write_text("WEBVTT\n\n")
+        (directory / "captions.m3u8").write_text("#EXTM3U\n")
+        (directory / "master.m3u8").write_text("#EXTM3U\n")
+        (directory / "encoder.m3u8").write_text("private")
+        (directory / "caption-status").write_text("loading")
+        (directory / "caption-worker-metrics.json").write_text('{"stage":"recognized","cues":1}')
+        (directory / "segment_000000001.vtt.draft").write_text("private")
+        prefix = f"/media/{directory.name}/"
+        code, headers, _ = self.call("GET", prefix + "segment_000000000.vtt")
+        self.assertEqual(code, 200)
+        self.assertIn("text/vtt", headers["Content-Type"])
+        code, headers, _ = self.call("GET", prefix + "captions.m3u8")
+        self.assertEqual(code, 200)
+        self.assertIn("no-store", headers["Cache-Control"])
+        self.assertEqual(self.call("GET",prefix+"master.m3u8")[0],200)
+        for name in ("encoder.m3u8", "caption-status", "caption-worker-metrics.json", "segment_000000001.vtt.draft"):
+            self.assertNotEqual(self.call("GET", prefix + name)[0], 200)
+
     def test_media_types_ranges_cors_and_private_path_rejection(self):
         directory = self.relay.media / ("a" * 32)
         directory.mkdir()
@@ -116,7 +137,8 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(headers["Content-Type"], "video/mp4")
         self.assertEqual(headers["Content-Range"], "bytes 2-5/10")
         self.assertEqual(headers["Access-Control-Allow-Origin"], "https://watch.example.com")
-        self.assertIn("immutable", headers["Cache-Control"])
+        self.assertEqual(headers["Cache-Control"], "public, max-age=60, must-revalidate")
+        self.assertEqual(self.call("GET", path, origin=None)[1]["Vary"], "Origin")
         self.assertNotIn("Access-Control-Allow-Origin", self.call("GET", path, origin="https://evil.example")[1])
         self.assertEqual(self.call("GET", path, headers={"Range": "bytes=100-"})[0], 416)
         for private in ("/media/../settings.json", "/media/%2e%2e/settings.json", "/settings.json", path + ".tmp"):

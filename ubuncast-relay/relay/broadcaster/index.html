@@ -27,22 +27,28 @@
   <section id="studio" hidden>
     <div class="heading"><div><p class="eyebrow">MOBILE BROADCASTER</p><h1 id="show-title">Your view. On air.</h1></div><button id="logout" type="button">Sign out</button></div>
     <div class="status-row"><span id="status" class="badge" role="status" aria-live="polite">Ready to preview</span><span id="desktop-state" class="muted">Desktop not connected</span></div>
-    <div class="preview-wrap">
+    <div id="viewfinder" class="preview-wrap" role="region" aria-label="Camera viewfinder">
       <video id="preview" autoplay playsinline muted aria-label="Local camera preview; audio is muted to prevent feedback"></video>
       <div id="preview-empty"><span aria-hidden="true">◉</span><p>Your preview appears here.</p><small>Your camera stays off until you choose preview or go live.</small></div>
-      <div class="preview-footer"><span id="camera-label">Rear camera</span><span id="elapsed" aria-label="Broadcast connection duration">00:00</span></div>
+      <div class="viewfinder-tools">
+        <button id="viewfinder-fullscreen" type="button" aria-pressed="false" disabled>Fullscreen viewfinder</button>
+        <button id="viewfinder-action" type="button" class="primary" hidden>Go live</button>
+      </div>
+      <div class="preview-footer"><span id="camera-label">Rear camera</span><span id="viewfinder-state">Ready to preview</span><span id="elapsed" aria-label="Broadcast connection duration">00:00</span></div>
     </div>
     <p id="on-air-detail" class="help">Preview only. Your phone is not broadcasting.</p>
     <div class="card controls">
       <div class="form-grid">
         <div><label for="mode">Broadcast</label><select id="mode"><option value="video">Camera &amp; microphone</option><option value="audio">Microphone only</option></select></div>
+        <div><label for="orientation">Video orientation</label><select id="orientation" aria-describedby="orientation-hint"><option value="auto" selected>Auto (camera)</option><option value="landscape">Landscape (16:9)</option><option value="portrait">Portrait (9:16)</option></select></div>
         <div><label for="quality">Mobile data / quality</label><select id="quality"><option value="saver">Data saver</option><option value="standard" selected>Standard</option><option value="maximum">Highest allowed by relay</option></select></div>
       </div>
+      <p id="orientation-hint" class="help orientation-hint">Choose before going live. Turn your phone to match the selected orientation for the best view.</p>
       <div class="tools"><button id="preview-toggle" type="button">Preview camera</button><button id="flip" type="button">Use front camera</button><button id="mute" type="button" aria-pressed="false" disabled>Mute microphone</button></div>
       <div class="meter-row"><span>Microphone</span><meter id="meter" min="0" max="1" value="0" aria-label="Microphone input level"></meter><span id="upload" aria-live="off">0 kbps sent</span></div>
     </div>
     <div class="broadcast-actions"><button id="go-live" class="primary" type="button">Go live</button><button id="stop" class="stop" type="button" disabled>Stop broadcast</button></div>
-    <div class="card guidance"><h2>Stay connected.</h2><p>Keep this page visible and your phone unlocked. Safari on iPhone and Chrome on Android can use your camera and microphone over HTTPS.</p><p>Your phone takes priority when its media is ready. A connected desktop stays in standby and resumes when you stop or the mobile connection times out. Switching cameras briefly reconnects your phone.</p><p id="limit-hint" class="help"></p></div>
+    <div class="card controls"><h2>Desktop recording</h2><button id="desktop-record" type="button" aria-pressed="false" disabled>Request desktop recording</button><button id="desktop-record-stop" type="button" disabled>Stop desktop recording</button><p id="desktop-record-detail" class="help" role="status" aria-live="polite">Start a mobile broadcast to request recording on your paired desktop. Relay recordings are separate.</p></div><div class="card guidance"><h2>Stay connected.</h2><p>Keep this page visible and your phone unlocked. Safari on iPhone and Chrome on Android can use your camera and microphone over HTTPS.</p><p>Your phone takes priority when its media is ready. A connected desktop stays in standby and resumes when you stop or the mobile connection times out. Switching cameras briefly reconnects your phone.</p><p id="limit-hint" class="help"></p></div>
   </section>
   <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
   <p id="error" class="error" role="alert" hidden></p>

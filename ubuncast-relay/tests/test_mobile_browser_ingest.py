@@ -16,10 +16,10 @@ from tests.test_rtmp_media import FFMPEG, decode_playlist, memory_relay, memory_
 PASSWORD = "mobile-publish-password"
 
 
-def browser_fixture(container="mp4", audio=False):
+def browser_fixture(container="mp4", audio=False, size="320x180"):
     args = ["ffmpeg", "-v", "error", "-nostdin"]
     if not audio:
-        args += ["-f", "lavfi", "-i", "testsrc2=size=320x180:rate=15"]
+        args += ["-f", "lavfi", "-i", f"testsrc2=size={size}:rate=15"]
     args += ["-f", "lavfi", "-i", "sine=frequency=820:sample_rate=48000", "-t", "6"]
     if container == "mp4":
         if not audio:
@@ -59,6 +59,58 @@ class BrowserMediaTests(unittest.TestCase):
                 self.assertFalse(relay.input_state()["mobile"])
                 ready(relay, identity)
                 self.assertEqual(decode_playlist(relay.recordings.download(identity)), expected)
+
+    def test_camera_orientation_is_bounded_and_preserves_display_aspect(self):
+        with memory_relay() as relay:
+            settings = relay.config.snapshot()["mobile"]
+            settings["height"] = 480
+            for orientation, source, expected in (
+                ("landscape", self.mp4, (832, 468, "16:9")),
+                ("portrait", self.mp4, (270, 480, "9:16")),
+                ("landscape", browser_fixture(size="180x320"), (832, 468, "16:9")),
+                ("portrait", self.webm, (270, 480, "9:16")),
+            ):
+                with self.subTest(orientation=orientation, expected=expected):
+                    mime = "video/webm" if source is self.webm else "video/mp4"
+                    encoded = subprocess.run(command(settings, mime, False, orientation, 1080),
+                                             input=source, capture_output=True, check=True, timeout=15).stdout
+                    probe = subprocess.run(
+                        ["ffprobe", "-v", "error", "-show_streams", "-of", "json", "-f", "flv", "pipe:0"],
+                        input=encoded, capture_output=True, check=True, timeout=10)
+                    video = next(stream for stream in json.loads(probe.stdout)["streams"] if stream["codec_type"] == "video")
+                    self.assertEqual((video["width"], video["height"], video["display_aspect_ratio"]), expected)
+            for orientation, height in (("invalid", 480), ([], 480), ("portrait", True),
+                                        ("portrait", 100000), ("portrait", "480")):
+                with self.subTest(orientation=orientation, height=height), self.assertRaises(ValueError):
+                    command(settings, "video/mp4", False, orientation, height)
+
+    def test_portrait_bridge_reaches_hls_and_relay_recording(self):
+        with memory_relay() as relay:
+            enable(relay)
+            settings = relay.config.snapshot()
+            settings["recording"].update(mode="auto", min_free_mb=0)
+            relay.config.save(settings)
+            bridge = Bridge(relay, "video/mp4", False, lambda: None, orientation="portrait", video_height=480)
+            try:
+                for start in range(0, len(self.mp4), 32768):
+                    bridge.offer(self.mp4[start:start + 32768])
+                until(lambda: relay.job and (relay.job.directory / "stream.m3u8").exists())
+                job, identity = relay.job, relay.recordings.current.row["id"]
+                self.assertEqual(decode_playlist(job.directory / "stream.m3u8"), {"h264", "aac"})
+                result = subprocess.run(
+                    ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams", "-of", "json",
+                     str(job.directory / "stream.m3u8")], capture_output=True, check=True, timeout=10)
+                video = json.loads(result.stdout)["streams"][0]
+                self.assertLess(video["width"], video["height"])
+                self.assertEqual(video["display_aspect_ratio"], "9:16")
+            finally:
+                bridge.close()
+            ready(relay, identity)
+            result = subprocess.run(
+                ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams", "-of", "json",
+                 str(relay.recordings.download(identity))], capture_output=True, check=True, timeout=10)
+            video = json.loads(result.stdout)["streams"][0]
+            self.assertEqual((video["width"], video["height"], video["display_aspect_ratio"]), (126, 224, "9:16"))
 
     def test_browser_format_and_upload_rate_are_bounded(self):
         with memory_relay() as relay:
@@ -105,6 +157,112 @@ class MobileHTTPTests(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/mobile/logout", {}, origin="https://evil.example")[0], 403)
         self.assertEqual(self.call("POST", "/api/mobile/logout", {})[0], 200)
         self.assertEqual(self.call("GET", "/api/mobile/state")[0], 401)
+
+    def test_logout_is_scoped_to_its_own_browser_publisher(self):
+        self.mobile_login()
+        first = self.cookie, self.csrf
+        self.relay.receiver = object()
+        owner = self.cookie.split("=", 1)[1]
+        source = self.relay.begin("mobile", owner=owner)
+        source.desktop_recording_requested = True
+        self.mobile_login()
+        state = json.loads(self.call("GET", "/api/mobile/state")[2])
+        self.assertIsNone(state["desktop_recording"]["requested"])
+        self.assertNotIn("session", state["desktop_recording"])
+        self.assertEqual(self.call("POST", "/api/mobile/logout", {})[0], 200)
+        self.assertIs(self.relay.inputs["mobile"], source)
+        self.cookie, self.csrf = first
+        self.assertEqual(self.call("POST", "/api/mobile/logout", {})[0], 200)
+        self.assertNotIn("mobile", self.relay.inputs)
+        self.mobile_login()
+        native = self.relay.begin("mobile")
+        self.assertEqual(self.call("POST", "/api/mobile/logout", {})[0], 200)
+        self.assertIs(self.relay.inputs["mobile"], native)
+        self.relay.end(native)
+
+    def test_invalid_orientation_is_rejected_before_claiming_mobile_slot(self):
+        self.mobile_login()
+        self.relay.receiver = object()
+        setup = frame(json.dumps({"event": "start", "csrf": self.csrf, "mime": "video/mp4",
+                                  "audio_only": False, "orientation": "invalid"}).encode(), opcode=1)
+        response = self.websocket(setup)
+        self.assertIn(b"orientation must be", response)
+        self.assertNotIn("mobile", self.relay.inputs)
+
+    def test_revoked_session_cannot_start_bridge_after_upgrade(self):
+        from unittest.mock import patch
+        self.mobile_login()
+        startup = json.dumps({"event": "start", "csrf": self.csrf, "mime": "video/mp4", "audio_only": False})
+        def receive(_):
+            self.server.mobile_sessions.revoke()
+            return startup
+        with patch("relay.mobile_http.WebSocket.receive", receive), patch("relay.mobile_http.Bridge") as bridge:
+            response = self.websocket(b"")
+        bridge.assert_not_called()
+        self.assertIn(b"Sign in", response)
+        self.assertFalse(self.relay.inputs)
+
+    def test_rotation_discards_tap_and_resets_phone_request(self):
+        from relay.desktop_recording import Subscription
+        self.login()
+        self.relay.receiver = object()
+        source = self.relay.begin("mobile")
+        source.desktop_recording_requested = True
+        tap = Subscription()
+        tap.offer(source, 8, 0, b"audio", False, True)
+        source.desktop_subscribers.add(tap)
+        self.assertGreater(tap.size, 0)
+        self.assertEqual(self.call("POST", "/api/desktop-recording-admin/enable", {})[0], 200)
+        self.assertIsNone(source.desktop_recording_requested)
+        self.assertIsNone(tap.read(0))
+        self.assertEqual(tap.size, 0)
+        self.assertIs(self.relay.inputs["mobile"], source)
+        self.assertEqual(self.call("POST", "/api/mobile-admin/settings",
+                                  {"settings": {"desktop_recording_key": "x"*32}})[0], 400)
+        self.relay.end(source)
+
+    def test_tap_enforces_exact_packet_bound(self):
+        from relay.desktop_recording import Subscription
+        from types import SimpleNamespace
+        source = SimpleNamespace(headers={})
+        tap = Subscription()
+        for _ in range(4095):
+            tap.offer(source, 8, 0, b"audio", False, True)
+        self.assertEqual(len(tap.items), 4096)
+        tap.offer(source, 8, 0, b"audio", False, True)
+        self.assertTrue(tap.closed)
+        self.assertEqual(len(tap.items), 4096)
+
+    def test_desktop_recording_key_is_scoped_and_revocable(self):
+        self.login()
+        code, _, body = self.call("POST", "/api/desktop-recording-admin/enable", {})
+        self.assertEqual(code, 200)
+        key = json.loads(body)["key"]
+        self.assertNotIn(key.encode(), self.call("GET", "/api/settings")[2])
+        self.cookie = self.csrf = ""
+        auth = {"Authorization": "Bearer " + key}
+        self.assertEqual(self.call("GET", "/api/desktop-recording/state", headers=auth)[0], 200)
+        self.assertEqual(self.call("GET", "/api/settings", headers=auth)[0], 401)
+        self.assertEqual(self.call("GET", "/api/desktop-recording/state")[0], 401)
+        self.assertEqual(self.call("GET", "/api/desktop-recording/stream/" + "0"*32, headers=auth)[0], 409)
+        self.login()
+        self.assertEqual(self.call("POST", "/api/desktop-recording-admin/disable", {})[0], 200)
+        self.assertEqual(self.call("GET", "/api/desktop-recording/state", headers=auth)[0], 401)
+
+    @unittest.skipUnless(FFMPEG, "FFmpeg required")
+    def test_phone_recording_requests_are_acknowledged_on_publisher_socket(self):
+        self.mobile_login()
+        settings = self.config.snapshot()
+        settings["mobile"]["desktop_recording_key"] = "r"*32
+        self.config.save(settings)
+        self.relay.receiver = object()
+        setup = frame(json.dumps({"event": "start", "csrf": self.csrf, "mime": "video/webm", "audio_only": False}).encode(), opcode=1)
+        wire = setup + frame(b'{"event":"desktop_recording","enabled":true}', opcode=1)
+        wire += frame(b'{"event":"desktop_recording","enabled":false}', opcode=1)
+        response = self.websocket(wire)
+        self.assertIn(b'"requested":true', response)
+        self.assertIn(b'"requested":false', response)
+        self.assertFalse(self.relay.inputs)
 
     def test_mobile_password_throttle_and_network_spoofing(self):
         for _ in range(5):

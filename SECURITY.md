@@ -1,5 +1,137 @@
 # Security policy and audit
 
+## December 22, 2026 — follow-up live publishing and captions audit (unreleased)
+
+Reviewed the feature branch at `38eb679b751d18430e29a7f679eef36b0b923ecf`
+after the audience-caption recognition and landscape changes. Scope: repository
+policy and bundled asset integrity, administrator and mobile authentication,
+proxy origins, WebSocket framing, encoder/recognizer publication, local and
+bucket media delivery, and desktop-recording authorization regression checks.
+No live production endpoint was probed or modified. The earlier reviews remain
+historical evidence, not certification of this revision.
+
+| Assessment | Finding and remediation |
+| --- | --- |
+| Medium | **Credential revocation race:** a queued administrator or mobile login could retain a password hash read before a rotation and recreate a session after revocation. Read the current hash under the session lock; mobile login also rechecks its IP/publishing policy there. Regression tests simulate rotation immediately before login acquires that lock. |
+| Medium | **Ambiguous mobile controls and allocation:** WebSocket control messages previously accepted duplicate JSON keys, non-finite numbers and excessive nesting. Reuse the strict HTTP object decoder and reject oversized text/continuation frames before reading their masks or bodies. Binary media remains limited to 2 MiB. |
+| Medium | **Media filesystem boundary:** cloud publication and caption recognition/diagnostics previously followed symlinks and read files without an enforced read bound (or used a size check followed by a separate open). Open the session directory and regular files without following symlinks, refuse FIFOs and traversal, and verify size on the opened descriptor. Bound each media object and each recognition batch to 64 MiB, playlists to 128 KiB, VTT drafts/objects to 256 KiB; reject invalid, repeated or excessive HLS references. This is defense in depth if the private media directory can be damaged or modified; no remote file-write or disclosure was demonstrated. |
+| Medium | **Excessive public cache lifetime:** media and VTT objects previously advertised one-year immutable reuse even when retention was measured in seconds. New local responses and S3 uploads advertise a freshness lifetime of the lesser of 60 seconds or configured retention, with mandatory revalidation; manifests/status remain no-store. Public CORS responses always vary by Origin, including requests without an Origin. |
+| Medium | **Decoder work and diagnostics:** limit individual FFmpeg allocations (64 MiB) for browser ingest and caption decoding/probing, use one caption decoder thread, discard unbounded decoder stderr, retain the caption input and decoded-audio limits, and allowlist numeric/STT-stage/error-class diagnostics. Unknown strings, transcript fields and non-finite values are not presented in the dashboard. |
+| Low | **Origin scheme ambiguity:** a configured HTTPS public host implicitly admitted its HTTP origin. Require the configured public origin and retain direct loopback HTTP and explicitly configured HTTP origins for local development. |
+
+### Validation
+
+- Ten new regression tests passed, including simulated queued credential
+  rotations, oversized control header/fragment rejection without reading the
+  body, malformed JSON, symlink/FIFO/oversize rejection, S3 publication order
+  and cache policy, and caption diagnostic filtering.
+- Targeted existing relay suite: 64 passed, including real FFmpeg mobile
+  ingest, caption timing, browser WebSocket and storage delivery cases.
+- Complete relay suite: 149 discovered; 127 passed, 21 optional skips,
+  one known pre-existing failure. The unchanged baseline also fails
+  `test_mobile_preempts_only_when_ready_and_desktop_resumes_at_current_time`
+  because FFprobe reports a resumed start time of 2.021029 s (asserted <2 s).
+  No unrelated timestamp behavior or test threshold was changed.
+- Final caption/storage/security recheck after refining descriptor reads: 26 passed.
+- Desktop mobile-recording security subset: 6 passed.
+- Offline repository policy scan: passed once the five omitted binary assets
+  were restored from the exact upstream revision, Git-blob hashes matched, and
+  reviewed SHA-256 manifest verification succeeded. These are not changed
+  assets. The initial checkout-only scan failed on their absence.
+- Full release gate: **not passed**. Desktop regressions are not certified
+  (PySide6 is absent), the relay timing test above remains failing, Bandit and
+  pip-audit are unavailable, and no fresh dependency advisory assessment was
+  completed. No native/JavaScript CVE, fuzzing, production proxy, or physical
+  device assurance is claimed.
+
+### Operational limits
+
+Public HLS and captions are intentionally public when enabled. Short cache
+freshness is not deletion or access control: old cached/bucket objects keep
+their prior metadata, and viewers can retain copies. Purge old CDN objects if
+necessary and respect origin Cache-Control; CDN overrides may defeat it.
+The decoder allocation cap is per allocation, not an OS process-memory limit;
+keep FFmpeg and native libraries patched and run the relay without root.
+The private relay root and its trusted ancestors must remain operator-owned.
+The documented upstream Video.js integrity/SRI and release dependency-lock
+work below is still open; authoritative upstream artifact hashes were not
+available for verification here. Run the full release gate on a properly
+provisioned Ubuntu host before declaring release readiness.
+
+## December 22, 2026 — mobile recording security review (unreleased)
+
+Reviewed the desktop / Relay mobile-recording feature at
+`97cdb9830d818cc356d910d92995c7a14f47c8f7`, including the separate mobile
+publisher password, session/CSRF boundary, scoped bearer key, source tap,
+desktop supervisor, FFmpeg, caption exports and recording files. This addendum
+describes the fixes on the mobile-recording development branch; it does not
+assert that they are deployed. The December 16 policy review and later
+historical addenda below remain applicable to their respective revisions.
+
+| Finding (assessment) | Fix |
+| --- | --- |
+| High — one authenticated mobile session could log out and disconnect another browser or native RTMP publisher | Bind browser input to its owning session; logout revokes and disconnects only that session. Admin disconnect remains a separate privileged action. Verify the publishing session again after WebSocket setup and before media/control. |
+| Medium — recording credential revocation and stale phone requests | Rotate/disable through the dedicated administrator action; reject replacement keys in generic settings. Clear the active source's request and discard queued taps. Recheck bearer authorization after each blocking tap read, before writing media. Previously transmitted or in-flight network bytes cannot be recalled. |
+| Medium — recording continued after failed state authentication or unavailable mobile source | Fail closed on state errors or loss of readiness, stop the attempt and reconnect only after a valid ready state. Validate origin, endpoint, bearer syntax, response content type, state length (8 KiB) and duplicate/inconsistent JSON at the desktop request boundary. Direct HTTPS only remotely; no redirect or environment proxy. |
+| Medium — disk and caption export exhaustion / subtitle injection | Cap stored cues (20,000, 512 characters each; warn on overflow), normalize text, isolate FFmpeg pipe inputs and local caption demuxers, bound decoder allocations/threads, and monitor free space during remux/burn. Use private unique temporary outputs, reject symbolic-link export targets, preserve raw files on failure, and index raw steps even if caption finalization fails. |
+| Medium — subscriber count and slow/failed sockets affected routing | Check the exact 4,096-packet / 8-MiB per-tap limit before enqueueing, avoid socket replies under the publisher route lock, and recheck credentials before attaching. Limit remains two subscribers per mobile source. |
+| Low — malformed settings / invalid recording directory and shutdown handling | Validate settings object types; failed directory setup marks the capture complete with a sanitized error; cap wait time at close and cancel pending caption exports rather than blocking shutdown indefinitely. |
+
+The recording key is a live mobile-feed read capability, not a publisher,
+administrator or local-desktop recording credential. Phone recording controls
+are available only to the authenticated publisher's active WebSocket and only
+affect the desktop if that desktop opts in. Relay's own recording lifecycle and
+the studio six-track output remain independent. No historical recordings are
+accessible through the feed API. The recording key is still stored in private
+configuration files; anyone with access to those files or the local application
+account is within the trust boundary.
+
+### Validation and residual release checks
+
+- Targeted regression tests cover unauthorized/rotated keys, duplicate/oversized
+  state, logout isolation, revocation during WebSocket startup, bounded taps,
+  request reset, fail-closed capture, directory failure, subtitle injection,
+  disk reserve and symlink targets. The integration also captures a distinct
+  mobile test tone over real local RTMP/HTTP/FFmpeg, without recording the
+  desktop test tone, and verifies phone stop and restart. MKV and MP4 subtitle
+  mux and MP4 burn-in are exercised with synthetic media.
+- Run `python -m unittest tests.test_remote_recording tests.test_remote_recording_security -v`
+  and, in `ubuncast-relay`, `python -m unittest tests.test_mobile_browser_ingest -v`.
+  All 10 focused desktop tests and 17 focused Relay tests passed (the final
+  WebSocket revocation regression was executed separately).
+- Full desktop discovery: 201 tests (68 skipped, 3 failures and
+  9 errors). Missing starter audio/model assets and Qt explain the asset,
+  metadata, pad, playlist and related voice-isolation errors; the
+  voice-isolation noise-reduction threshold also failed. Full Relay discovery:
+  115 tests (93 passed, 21 skipped, one failure in the already-reproduced
+  desktop resume timestamp threshold: 2.021 seconds vs less than 2 seconds).
+  These broader failures are not cleared by the targeted security tests.
+- Re-run the full release gate on a complete checkout using
+  `python tools/security_audit.py --tests --external`. In this environment the
+  available-text policy scan found no source-policy violations, but the five
+  binary asset checks failed because those assets were absent in the connector
+  checkout. Runtime release prerequisites, Bandit and pip-audit were also
+  unavailable. No dependency-advisory, packaged asset, native codec CVE or
+  Git-history secret clearance is claimed.
+- Keep HTTPS certificate verification, explicit trusted proxy IPs, separate
+  passwords, short edge request/header timeouts and protected profile/recording
+  folders. Do not log the Authorization header. RTMP itself is not encrypted;
+  use a private network/VPN or a secure ingest proxy when publishing remotely.
+- Disk monitoring is a best-effort reserve, not a hard quota; another process or
+  a filesystem error can still exhaust space. Local media decoders and model
+  weights remain privileged native dependencies; keep them patched and use
+  only trusted models. A hostile or stalled upstream may delay response-header
+  parsing; the desktop caps shutdown waiting rather than guaranteeing that a
+  blocked daemon has already finalized its last step.
+- Verify a physical phone, Whisper inference/model download, GPU, Qt desktop,
+  production TLS/proxy buffering and actual deployment configuration on the
+  target machines before release. No production endpoint or user credentials
+  were used for this review. This is a scoped implementation audit, not a
+  penetration test, compliance certification, or production deployment approval.
+
+---
+
+
 Review date: **December 16, 2026 (America/New_York)**. Scope: desktop
 **0.0.1.9-alpha**, relay **0.3.0**, and the security changes in this checkout,
 based on revision `7066a0f`. Fixes below are **unreleased working-tree changes**;
@@ -350,3 +482,20 @@ SQLite persistence and MySQL-adapter round trips. The real Qt / FFmpeg path is
 checked with known-text inference fixtures. Package-network access was
 unavailable, so real Whisper accuracy, model loading, downloaded dependency
 advisories, CUDA and physical-microphone performance remain unverified.
+
+
+### Audience caption publication (branch implementation)
+
+Off by default; only administrator settings enable audience speech publication.
+The relay passes only validated caption options and its own completed fMP4
+fragments to a separate recognizer process, with capped input size and bounded
+decode/probe time. The recognizer permits model downloads only when enabled;
+audio is decoded locally and never submitted to an external recognition API.
+Model/decode failure does not block media publication. Caption cues are bounded,
+escaped as WebVTT text, and committed once before exposure; late results are
+discarded. The HTTP and S3 allowlists expose only session-specific published
+subtitle playlists and generated VTT filenames, not encoder playlists,
+recognizer drafts/status, or model files. Public subtitles have the same
+visibility and retention as public media. Automatic transcription is not a
+complete accessibility or accuracy guarantee. Verify model provenance and
+hardware/runtime behavior before enabling in production.

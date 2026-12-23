@@ -130,12 +130,16 @@ class Form:
         if kind == "bool":
             widget = W.QCheckBox()
             widget.setChecked(value)
-        elif kind == "combo":
+        elif kind in {"combo", "editable_combo"}:
             widget = W.QComboBox()
+            widget.setEditable(kind == "editable_combo")
             for entry in choices:
                 text, data = entry if isinstance(entry, tuple) else (str(entry), entry)
                 widget.addItem(text, data)
-            widget.setCurrentIndex(max(0, widget.findData(value)))
+            if kind == "editable_combo":
+                widget.setCurrentText(value)
+            else:
+                widget.setCurrentIndex(max(0, widget.findData(value)))
         elif kind == "font":
             widget = W.QFontComboBox()
             if value:
@@ -200,6 +204,8 @@ class Form:
                 value = widget.isChecked()
             elif kind == "combo":
                 value = widget.currentData()
+            elif kind == "editable_combo":
+                value = widget.currentText().strip()
             elif kind == "font":
                 value = widget.currentFont().family()
             elif kind in {"int", "float"}:
@@ -224,6 +230,8 @@ class Form:
                 widget.setChecked(value)
             elif kind == "combo":
                 widget.setCurrentIndex(widget.findData(value))
+            elif kind == "editable_combo":
+                widget.setCurrentText(value)
             elif kind in {"int", "float"}:
                 widget.setValue(value)
                 if kind == "float":

@@ -46,6 +46,7 @@ def capabilities(config):
     import importlib.util
     from . import __version__
     from .config import RADIO_READY
+    from .whisper_api import WHISPER_DEFAULTS
     from .media.isolation import isolation_plan
     binary = config["encoder"]["ffmpeg"]
     codecs = run([binary, "-hide_banner", "-encoders"])
@@ -55,9 +56,12 @@ def capabilities(config):
         isolation = {key: value for key, value in isolation.items() if key != "model"}
     except ValueError as exc:
         isolation = {"backend": "unavailable", "warning": str(exc)}
+    whisper = config.get("whisper", WHISPER_DEFAULTS)
+    remote = whisper["backend"] == "server"
     return {"version": __version__, "voice_isolation": isolation,
-            "captions": {"engine": "faster-whisper", "installed": bool(importlib.util.find_spec("faster_whisper")),
-                         "install": "./install.sh --captions", "audio_uploaded": False},
+            "captions": {"engine": "Whisper API" if remote else "faster-whisper", "installed": bool(importlib.util.find_spec("faster_whisper")),
+                         "install": "" if remote else "./install.sh --captions", "audio_uploaded": remote,
+                         "model": whisper["api_model"] if remote else whisper["local_model"] or "per source"},
             "ffmpeg": bool(shutil.which(binary)), "ffprobe": bool(shutil.which(config["encoder"]["ffprobe"])),
             "ffplay": bool(shutil.which(config["encoder"]["ffplay"])),
             "h264": "libx264" in codecs, "mp3": "libmp3lame" in codecs,

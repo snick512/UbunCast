@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Whisper API setup
+
+- Add independent **Audience captions → Whisper setup** controls for local faster-whisper or an existing OpenAI-compatible API server, including URL, optional Bearer key, editable server model selection and timeout.
+- Keep local recognition as the default; API mode needs no local Whisper weights or NumPy. Continue publishing media when recognition is unavailable or late.
+- Redact API keys, hide them from settings responses, support explicit key removal and pass worker configuration through stdin instead of command arguments. Add settings, worker and dashboard regression checks.
+
+## Unreleased — Desktop mobile recording
+- Security: prevent queued login reuse after credential revocation; validate strict mobile JSON and reject oversized control frames before reading their payloads; use bounded, no-follow media reads for captioning and delivery; cap decoder allocations and filter private caption diagnostics; shorten public media cache freshness and require exact HTTPS public origins. See [follow-up audit](../SECURITY.md#december-22-2026--follow-up-live-publishing-and-captions-audit-unreleased).
+- Improve mobile speech recognition: normalize quiet decoded audio within bounded gain, avoid pre-filtering short live speech by default (optional VAD), clip padded Whisper timestamps to actual audio, and skip finalized fragments. Report private audio-level, inference time, result and error-type diagnostics without storing transcripts. Provide an offline-model caption-probe CLI for numeric end-to-end checks against recent live audio.
+- Give batched live caption recognition its full configured processing allowance after the speech context has accumulated, instead of consuming that allowance waiting for future media. Report captioned, empty and missed-deadline fragments and the effective publication hold in the administrator dashboard.
+- Fix portrait-to-landscape viewer handover with actual media dimensions, per-session HLS masters and preserved CC selection. Publish the exact session only after matching media and caption manifests are ready. Diagnose desktop exclusion versus disabled captions, and prefer browser-selected H.264 levels for mobile capture.
+- Enlarge the mobile camera viewfinder with native fullscreen and a page-filling fallback, including live/stop controls. Add remembered Auto, Landscape (16:9) and Portrait (9:16) capture modes, validated relay-side aspect framing, and quality-height limits.
+- Add a dedicated, revocable recording key, mobile-only session state and bounded original-stream subscription. No administrator or publishing privileges are granted to the recording key.
+- The mobile broadcaster can request or stop desktop capture for its own WebSocket session. Relay MP4 recording remains independent.
+- Security: bind mobile logout to its own publishing session, revalidate WebSocket startup, hide other sessions' recording requests, enforce exact tap bounds and discard queued bytes on recording-key rotation/disable. Restrict key replacement to the administrator rotation action. See [security review](../SECURITY.md#december-22-2026--mobile-recording-security-review-unreleased).
+
+
 ## 0.5.1 — 2026-12-19
 
 - Accept one explicit `Content-Length: 0` during a mobile WebSocket upgrade for compatibility with HTTP proxies. Continue rejecting request bodies, transfer encoding and conflicting lengths.
@@ -61,3 +78,17 @@ Validation: the complete relay suite ran 69 tests (67 passed, two local TCP test
 - Local playback origin, configurable public domains, bucket CORS / policy helpers and scoped connection test.
 - Password-protected dashboard, CSRF protection, bounded connections, key rotation, secret redaction and private settings.
 - SQLite operational history and optional aggregate visitor counts, with administrator-triggered import into MySQL / MariaDB.
+
+
+### Live audience captions — mobile-desktop-recording branch
+
+- Optional local faster-whisper recognition of HLS fMP4 audio, independent of
+  desktop/local recording captions; selectable mobile-only or all inputs.
+- Administrator controls for model, language, compute device, speech context
+  and bounded additional publication delay. Missing/late recognition falls
+  back to empty WebVTT rather than blocking the broadcast.
+- HLS timestamp-mapped subtitle rendition for local and S3-compatible delivery;
+  the existing player offers its native caption controls. Public auto-caption
+  availability note, scoped retention and private worker status.
+- Added real fMP4 timestamp extraction, bounded deadline and S3 publication
+  tests. Real model and browser validation remain deployment checks.

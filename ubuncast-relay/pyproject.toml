@@ -14,6 +14,7 @@ dependencies = []
 
 [project.optional-dependencies]
 mysql = ["PyMySQL>=1.1,<2"]
+captions = ["faster-whisper>=1.1,<2", "numpy>=1.24,<3"]
 
 [project.scripts]
 ubuncast-relay = "relay.__main__:main"

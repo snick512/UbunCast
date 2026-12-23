@@ -13,6 +13,8 @@ import re
 import tempfile
 from urllib.parse import urlsplit
 
+from .whisper_api import LOCAL_MODELS, WHISPER_DEFAULTS, validate_whisper
+
 
 ACCENTS = {"Pink": "#ff4da6", "Green": "#65f59b", "Purple": "#ae83ff",
            "Blue": "#51b8ff", "Red": "#ff596d", "Orange": "#ffa454"}
@@ -25,7 +27,7 @@ PAD_KINDS = {"sample_pad", "video_pad"}  # Retain the saved Audio Pad kind for c
 RECORDING_TRACKS = {1: "Main", **{number: f"Track {number}" for number in range(2, 7)}}
 PLAYLIST_SOURCE_ID = "__playlist__"
 PLAYLIST_FORMATS = SAMPLE_FORMATS | VIDEO_PAD_FORMATS | {".ogg", ".opus", ".m4a", ".aac", ".aiff", ".aif", ".wma"}
-CAPTION_MODELS = ("tiny.en", "base.en", "small.en", "tiny", "base", "small", "medium", "large-v3", "turbo")
+CAPTION_MODELS = LOCAL_MODELS
 CAPTION_DEFAULTS = {
     "input": "microphones", "model": "base.en", "model_path": "", "language": "en",
     "device": "cpu", "translate": False, "allow_download": True, "cpu_threads": 2,
@@ -58,6 +60,7 @@ DEFAULTS = {
                 "crf": 20, "keyframe_seconds": 2},
     "modules": {"rtmp": True, "icecast": True, "record": True, "replay": True,
                 "console": True, "stats": True, "playlists": True, "captions": True},
+    "whisper": copy.deepcopy(WHISPER_DEFAULTS),
     "playlists": {"primary": "", "secondary": "", "repeat": True,
                   "rotation": False, "interval_min": 30.0, "interval_max": 45.0,
                   "break_min": 1, "break_max": 3, "local_output": True,
@@ -73,6 +76,11 @@ DEFAULTS = {
                 "connect_timeout": 15, "buffer_seconds": 3.0},
     "recording": {"directory": "", "audio_only": False, "format": "mkv",
                   "audio_format": "flac", "multitrack": False},
+    "remote_recording": {"enabled": False, "relay_url": "", "key": "", "directory": "",
+                         "auto_start": False, "allow_mobile_control": False, "format": "mkv",
+                         "segment_minutes": 15, "min_free_mb": 512, "captions": "off",
+                         "caption_model": "base.en", "caption_language": "en", "caption_download": False,
+                         "caption_device": "cpu", "caption_position": "bottom", "caption_size": 24},
     "production": {"apply_voice_chain": False, "normalize": True, "target_lufs": -16.0,
                    "true_peak_db": -1.5, "loudness_range_lu": 11.0, "audio_kbps": 192},
     "replay": {"mode": "both", "seconds": 120, "megabytes": 256,
@@ -203,6 +211,7 @@ def validate(config: dict) -> dict:
             else:
                 number(current, -1e9, 1e9, label, isinstance(value, int))
     types(DEFAULTS, c)
+    validate_whisper(c["whisper"])
     def choice(section, field, options):
         if c[section][field] not in options:
             raise ValueError(f"Invalid {section} {field}.")
@@ -285,6 +294,26 @@ def validate(config: dict) -> dict:
             parsed = urlsplit(c[section]["url"])
             if parsed.scheme not in {"rtmp", "rtmps"} or not parsed.hostname or parsed.username or parsed.query or parsed.fragment:
                 raise ValueError(f"{c[section]['label']}: RTMP server must be an rtmp:// or rtmps:// URL without credentials or query parameters; put the key below.")
+    r = c["remote_recording"]
+    url = urlsplit(r["relay_url"])
+    if r["relay_url"] and (url.scheme not in {"http", "https"} or not url.hostname or url.username or url.password
+            or url.query or url.fragment or url.path not in {"", "/"} or any(ch.isspace() for ch in r["relay_url"])
+            or (url.scheme != "https" and url.hostname not in {"localhost", "127.0.0.1", "::1"})):
+        raise ValueError("Use an HTTPS Relay origin (HTTP is allowed only for localhost).")
+    if r["key"] and not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", r["key"]):
+        raise ValueError("Use the dedicated desktop recording key from Relay.")
+    if r["enabled"] and not (r["relay_url"] and r["key"]):
+        raise ValueError("Set the Relay origin and desktop recording key before enabling remote recording.")
+    choice("remote_recording", "format", {"mkv", "mp4"})
+    choice("remote_recording", "captions", {"off", "track", "burn", "sidecar"})
+    choice("remote_recording", "caption_model", CAPTION_MODELS)
+    choice("remote_recording", "caption_device", {"cpu", "cuda"})
+    choice("remote_recording", "caption_position", {"top", "center", "bottom"})
+    if not re.fullmatch(r"auto|[a-z]{2,3}", r["caption_language"]):
+        raise ValueError("Use an ISO language code or auto for mobile captions.")
+    number(r["caption_size"], 12, 72, "Mobile caption size", True)
+    number(r["segment_minutes"], 1, 120, "Mobile recording step length", True)
+    number(r["min_free_mb"], 128, 1048576, "Mobile recording reserve", True)
     choice("recording", "format", {"mkv", "mp4"})
     choice("recording", "audio_format", {"flac", "wav", "mp3"})
     choice("replay", "mode", {"seconds", "megabytes", "both"})
@@ -428,10 +457,6 @@ def validate_caption(c):
         raise ValueError("Choose microphones, a mix, or an existing audio source for captions.")
     if c["language"] != "auto" and not re.fullmatch(r"[a-z]{2,3}", c["language"]):
         raise ValueError("Caption language must be auto or a language code such as en, fr or ja.")
-    if not c["model_path"] and c["model"].endswith(".en") and (c["language"] not in {"en", "auto"} or c["translate"]):
-        raise ValueError("Choose a multilingual Whisper model for other languages or English translation.")
-    if not c["model_path"] and c["model"] == "turbo" and c["translate"]:
-        raise ValueError("Choose a multilingual model other than turbo for English translation.")
     if not re.fullmatch(r"#[a-fA-F0-9]{6}", c["background"]):
         raise ValueError("Caption background must be #RRGGBB.")
     for key, low, high in (("cpu_threads", 1, 16), ("chunk_seconds", 2, 10),
@@ -439,6 +464,21 @@ def validate_caption(c):
                            ("background_opacity", 0, 1), ("margin_percent", 0, 20),
                            ("max_chars", 16, 100), ("max_lines", 1, 3), ("hold_seconds", 1, 20)):
         number(c[key], low, high, "Caption " + key, isinstance(CAPTION_DEFAULTS[key], int))
+
+
+def local_caption_settings(c, whisper):
+    c = copy.deepcopy(c)
+    if whisper.get("local_model"):
+        c.update(model=whisper["local_model"], model_path="")
+    return c
+
+
+def validate_local_caption(c):
+    # Server models are independent of these saved local model preferences.
+    if not c["model_path"] and c["model"].endswith(".en") and (c["language"] not in {"en", "auto"} or c["translate"]):
+        raise ValueError("Choose a multilingual Whisper model for other languages or English translation.")
+    if not c["model_path"] and c["model"] == "turbo" and c["translate"]:
+        raise ValueError("Choose a multilingual model other than turbo for English translation.")
 
 
 def validate_now_playing(c):

@@ -74,9 +74,10 @@ function render(state){
   setText($("scene-title"),state.scenes.find(x=>x.id===state.scene_id)?.name || "Studio");
   $("master-level").style.width=width(state.master.peak); setText($("level-text"),state.master.peak<=-89?"−∞ dBFS":`${state.master.peak.toFixed(1)} dBFS`);
   meter($("program-meter"),state.master.peak,"Program audio level");
-  const names={rtmp:"Video / RTMP",icecast:"Radio / Icecast",record:"Local recording",replay:"Replay buffer"};
+  const names={rtmp:"Video / RTMP",icecast:"Radio / Icecast",record:"Local recording",remote_record:"Mobile recording",replay:"Replay buffer"};
   const changes=renderDestinations(state,previous);
   for(const [key,label] of Object.entries(names)){
+    if(!state.outputs[key])continue;
     let card=document.getElementById(`output-${key}`);
     if(!card){ card=document.createElement("div");card.id=`output-${key}`;card.className="output";const title=document.createElement("strong");title.textContent=label;const status=document.createElement("div");const button=document.createElement("button");button.onclick=()=>command(`${key}.${running(current.outputs[key].state)?"stop":"start"}`);card.append(title,status,button);$("outputs").append(card); }
     card.hidden=!state.modules[key]; const output=state.outputs[key], live=running(output.state);

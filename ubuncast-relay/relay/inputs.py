@@ -8,12 +8,16 @@ FLV_HEADER = b"FLV\x01\x05\0\0\0\x09\0\0\0\0"
 
 
 class Input:
-    def __init__(self, relay, role, disconnect=None):
+    def __init__(self, relay, role, disconnect=None, owner=None):
         self.relay, self.role, self.disconnect = relay, role, disconnect
         self.id = uuid.uuid4().hex
+        self.owner = owner  # Browser session only; native RTMP has no browser owner.
         self.started = self.last_media = time.monotonic()
         self.headers, self.origin, self.ended = {}, None, False
         self.expect_video = False
+        self.orientation = "auto"
+        self.desktop_subscribers = set()
+        self.desktop_recording_requested = None
 
     def write(self, data):
         if self.ended:
@@ -59,6 +63,9 @@ class Input:
             relative = (timestamp - self.origin) & 0xffffffff
             relative = relative if relative < 0x80000000 else 0
             job.write(tag(kind, relative, body))
+            if self.role == "mobile" and (config or payload):
+                for subscriber in tuple(self.desktop_subscribers):
+                    subscriber.offer(self, kind, timestamp, body, config, ready)
 
 
 def tag(kind, timestamp, body):

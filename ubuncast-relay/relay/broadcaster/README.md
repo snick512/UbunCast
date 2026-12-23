@@ -16,16 +16,48 @@ does not provide remote control of the desktop application.
    camera access; an ordinary HTTP LAN address is insufficient. Localhost is
    permitted for development.
 3. In **Mobile input**, enter a separate publishing password of at least 12
-   characters and enable mobile publishing. Configure source networks below.
+   characters and enable mobile publishing. Use a unique password, separate
+   from the administrator password, desktop recording key or RTMP keys.
+   Configure source networks below.
    For a local Caddy proxy, set **Trusted reverse proxy IPs** to the loopback
    address it actually uses, usually `127.0.0.1/32`.
 4. Select **Save mobile settings**. This action applies only to mobile access,
    even during a desktop broadcast. It revokes mobile logins and disconnects an
    active mobile publisher; the desktop RTMP connection stays open.
 5. Open `/broadcast/` on the phone, sign in, choose camera / microphone or audio
-   only, preview, and select **Go live**. Grant camera / microphone permission.
+   only, choose **Video orientation**, preview, and select **Go live**. Grant camera / microphone permission.
    MP4 capture is preferred when supported; WebM is selected automatically when
    needed. No stream key is sent to the phone or stored in browser storage.
+
+## Camera framing and viewfinder
+
+- **Auto (camera)** keeps the original camera-driven framing. **Landscape
+  (16:9)** or **Portrait (9:16)** requests the corresponding camera dimensions
+  and produces that fixed display aspect in the relay, including recordings
+  and the public feed. Choose before going live; the choice is remembered on
+  the device. The relay's configured maximum video height still applies.
+- Hold your phone in the selected orientation for the best result. If a
+  browser cannot provide the requested camera aspect, the relay fits the
+  entire picture inside the selected frame with black bars rather than
+  cropping or stretching it. The selection does not force a physical screen
+  rotation or rotate the camera image. Stop and start again to change format.
+- The larger viewfinder shows the whole camera image. Once camera preview is
+  open, **Fullscreen viewfinder** uses the browser's element fullscreen when
+  available; **Expand viewfinder** fills the web page on other browsers.
+  Entering or leaving the viewfinder does not reconnect or restart capture.
+  The expanded view includes Go live / Stop broadcast and an exit button.
+  Audio-only mode does not need a video viewfinder. Some mobile browsers keep
+  their address bar visible even when the page is expanded.
+
+## Desktop recording request
+
+On the mobile-recording development branch, a signed-in active browser can
+request or stop desktop recording only when the Relay administrator has enabled
+the dedicated recording capability and the paired desktop opts in. The request
+does not control Relay's own recorder. Signing out stops only the publisher
+owned by that browser session; it does not disconnect a different browser or a
+native RTMP publisher. See the [mobile recording guide](../../../docs/mobile-recording.md)
+and [security audit](../../../SECURITY.md).
 
 ## If the secure media connection fails
 

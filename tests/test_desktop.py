@@ -45,6 +45,38 @@ class DesktopTests(unittest.TestCase):
         self.controller.store.close()
         self.temporary.cleanup()
 
+    def test_whisper_settings_choose_models_and_preserve_custom_server_model(self):
+        dialog = SettingsDialog(self.controller)
+        fields = dialog.form.fields
+        backend = fields["whisper.backend"][0]
+        local_model = fields["whisper.local_model"][0]
+        server_model = fields["whisper.api_model"][0]
+        self.assertFalse(server_model.isEnabled())
+        local_model.setCurrentIndex(local_model.findData("small"))
+        dialog.save(False)
+        self.assertEqual(self.config.values["whisper"]["local_model"], "small")
+        backend.setCurrentIndex(backend.findData("server"))
+        self.assertFalse(local_model.isEnabled())
+        self.assertTrue(server_model.isEnabled())
+        server_model.setCurrentText("my/custom-whisper")
+        fields["whisper.api_key"][0].setText("private-ui-token")
+        self.assertEqual(fields["whisper.api_key"][0].echoMode(), W.QLineEdit.EchoMode.Password)
+        dialog.save(False)
+        self.assertEqual(dialog.error.text(), "")
+        self.assertEqual(self.config.values["whisper"]["api_model"], "my/custom-whisper")
+        reopened = SettingsDialog(self.controller)
+        self.assertEqual(reopened.form.read()["whisper"]["api_model"], "my/custom-whisper")
+        reopened.form.set_values(self.config.snapshot())
+        source = SourceDialog(self.controller.scene_id, self.config.values["video"], whisper=self.config.values["whisper"])
+        source.kind.setCurrentIndex(source.kind.findData("captions"))
+        self.assertFalse(source.form.fields["settings.caption.model"][0].isEnabled())
+        source.form.fields["settings.caption.language"][0].setText("fr")
+        source.form.fields["settings.caption.translate"][0].setChecked(True)
+        source.save()
+        self.assertEqual(source.error.text(), "")
+        identifier = self.store.save_source(source.result_source)
+        self.assertEqual(self.store.source(identifier)["settings"]["caption"]["language"], "fr")
+
     def test_dashboard_appearance_and_source_settings_persist(self):
         window = Window(self.controller)
         try:

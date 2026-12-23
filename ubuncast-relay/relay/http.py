@@ -18,15 +18,15 @@ import zipfile
 
 from .config import validate
 from .delivery import bucket_settings, viewer_cors
-from .s3 import S3
+from .s3 import S3, media_cache_control
 from .security import Sessions, hash_password, verify_password
 from .http_security import RequestError, read_json
-from . import mobile_http
+from . import mobile_http, desktop_recording
 
 
 ROOT = Path(__file__).parent
 VIEWER_FILES = {"index.html", "viewer.css", "viewer.js", "videojs-loader.js", "README.txt"}
-TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".m4s": "video/iso.segment", ".mp4": "video/mp4",
+TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".m4s": "video/iso.segment", ".mp4": "video/mp4", ".vtt": "text/vtt; charset=utf-8",
          ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".css": "text/css; charset=utf-8"}
 
 
@@ -97,7 +97,15 @@ class Handler(BaseHTTPRequestHandler):
             return False
         origin = self.headers.get("Origin", "")
         config = self.relay.config.values["server"]
-        allowed = {config["public_url"].rstrip("/"), "http://" + self.headers.get("Host", "")}
+        host = self.headers.get("Host", "").lower()
+        allowed = {config["public_url"].rstrip("/")}
+        # Do not infer a cleartext origin for the configured HTTPS public host.
+        # Allow direct loopback administration (including the local HTTP default).
+        port = self.server.server_address[1]
+        if host in {f"127.0.0.1:{port}", f"localhost:{port}"}:
+            allowed.add("http://" + host)
+        elif urlsplit(config["public_url"]).scheme == "http" and host == f"{config['host']}:{port}":
+            allowed.add("http://" + host)
         if public and config["viewer_origin"]:
             allowed.add(config["viewer_origin"].rstrip("/"))
         return origin in allowed
@@ -151,9 +159,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Security-Policy", policy)
         if public:
             origin = self.headers.get("Origin", "")
+            self.send_header("Vary", "Origin")
             if origin and self.origin_ok(public=True):
                 self.send_header("Access-Control-Allow-Origin", origin)
-                self.send_header("Vary", "Origin")
                 self.send_header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
         for key, value in (extra or {}).items():
             self.send_header(key, value)
@@ -249,6 +257,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.file(ROOT / "broadcaster" / ("index.html" if path.endswith("/") else path.rsplit("/", 1)[1]))
             if path.startswith("/api/mobile/"):
                 return mobile_http.get(self, path)
+            if path.startswith("/api/desktop-recording/"):
+                return desktop_recording.get(self, path)
             if path in {"/assets/dashboard.css", "/assets/dashboard.js"}:
                 return self.file(ROOT / "web" / path.rsplit("/", 1)[1])
             if path in {"/watch", "/watch/"}:
@@ -263,9 +273,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.file(ROOT / "viewer" / name)
             if path.startswith("/media/"):
                 name = path[len("/media/"):]
-                if re.fullmatch(r"(?:live\.(?:m3u8|json)|[a-f0-9]{32}/(?:stream\.m3u8|init\.mp4|segment_[0-9]+\.m4s))", name):
+                if re.fullmatch(r"(?:live\.(?:m3u8|json)|[a-f0-9]{32}/(?:(?:master|stream|captions)\.m3u8|init\.mp4|segment_[0-9]+\.(?:m4s|vtt)))", name):
                     return self.file(self.relay.media / name, public=True,
-                                     cache="no-store" if name.endswith((".m3u8", ".json")) else "public, max-age=31536000, immutable")
+                                     cache="no-store" if name.endswith((".m3u8", ".json")) else media_cache_control(self.relay.config.values["transcode"]["retention_seconds"]))
             if path == "/api/session":
                 csrf = self.server.sessions.get(self.token())
                 return self.reply(200, {"authenticated": bool(csrf), "csrf": csrf})
@@ -314,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/login":
                 if not self.origin_ok():
                     raise PermissionError("Sign in from the dashboard origin.")
-                token, csrf = self.server.sessions.login(data.get("password"), self.relay.config.values["security"]["password_hash"], self.client_address[0])
+                token, csrf = self.server.sessions.login(data.get("password"), lambda: self.relay.config.values["security"]["password_hash"], self.client_address[0])
                 secure = "; Secure" if self.relay.config.values["server"]["public_url"].startswith("https:") else ""
                 return self.reply(200, {"csrf": csrf}, extra={"Set-Cookie": f"relay_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800{secure}"})
             if path == "/api/visit":
@@ -337,6 +347,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True}, extra={"Set-Cookie": "relay_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"})
             if path == "/api/settings":
                 changes = data.get("settings", {})
+                if not isinstance(changes, dict) or not isinstance(changes.get("mobile", {}), dict):
+                    raise ValueError("Use a settings object with a mobile settings object.")
                 if data.get("mobile_password"):
                     changes.setdefault("mobile", {})["password_hash"] = hash_password(data["mobile_password"])
                 self.relay.update(self.relay.config.patched(changes))
@@ -360,6 +372,14 @@ class Handler(BaseHTTPRequestHandler):
                     self.server.mobile_sessions.revoke()
                     self.relay.drop_input("mobile")
                 self.relay.event("Mobile publishing settings saved; existing mobile sessions revoked.")
+            elif path in {"/api/desktop-recording-admin/enable", "/api/desktop-recording-admin/disable"}:
+                with self.relay.sync_lock:
+                    settings = self.relay.config.snapshot()
+                    key = secrets.token_urlsafe(32) if path.endswith("/enable") else ""
+                    settings["mobile"]["desktop_recording_key"] = key
+                    self.relay.config.save(settings)
+                    desktop_recording.revoke(self.relay)
+                return self.reply(200, {"key": key})
             elif path == "/api/mobile-admin/disconnect":
                 self.relay.drop_input("mobile")
             elif path in {"/api/mobile-admin/reveal", "/api/mobile-admin/rotate"}:

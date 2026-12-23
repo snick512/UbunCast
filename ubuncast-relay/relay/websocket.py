@@ -95,8 +95,12 @@ class WebSocket:
                     raise WebSocketError("Invalid WebSocket frame length.")
             if current >= 8 and (not final or size > 125):
                 raise WebSocketError("Invalid WebSocket control frame.")
-            if current < 8 and len(result) + size > MAX_MESSAGE:
-                raise WebSocketError("Mobile media chunk exceeds 2 MiB.", 1009)
+            if current < 8:
+                if current == 0 and opcode is None or current != 0 and opcode is not None:
+                    raise WebSocketError("Invalid WebSocket fragmentation.")
+                limit = 4096 if current == 1 or current == 0 and opcode == 1 else MAX_MESSAGE
+                if len(result) + size > limit:
+                    raise WebSocketError("Mobile message exceeds size limit.", 1009)
             mask = self.exact(4)
             body = bytes(value ^ mask[index % 4] for index, value in enumerate(self.exact(size)))
             if current == 8:
@@ -116,16 +120,9 @@ class WebSocket:
                 continue
             if current == 10:
                 continue
-            if current == 0:
-                if opcode is None:
-                    raise WebSocketError("Unexpected WebSocket continuation.")
-            else:
-                if opcode is not None:
-                    raise WebSocketError("A fragmented message was interrupted.")
+            if current != 0:
                 opcode = current
             result.extend(body)
-            if opcode == 1 and len(result) > 4096:
-                raise WebSocketError("Mobile control message exceeds 4 KiB.", 1009)
             if final:
                 if opcode == 1:
                     try:

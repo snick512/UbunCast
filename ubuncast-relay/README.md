@@ -165,6 +165,10 @@ The reverse proxy must preserve the `Host` header. The origin must match the con
 
 Passwords use salted scrypt hashes. Administrator sessions expire, mutation requests require CSRF and origin checks, login attempts are limited, and the dashboard never sends saved cloud secrets back to the browser. Private data is mode 0700 and settings are mode 0600. These permissions protect files at rest through the OS; secrets are not encrypted with a separate key. Stream-key reveal is an explicit authenticated action. Reset the password with the process stopped so existing in-memory sessions end.
 
+## Performance and hardware
+
+See the [December 23 desktop and Relay capacity assessment](../docs/performance/UbunCast-Capacity-Assessment-2026-12-23.md) and [raw benchmark results](../docs/performance/UbunCast-Benchmark-Results-2026-12-23.json) for measured encoding costs, server sizing, bandwidth and theoretical viewer limits. Results cover commit `270691d`; concurrent viewer counts and Whisper server performance were not measured.
+
 ## Optional MySQL / MariaDB
 
 Run `./install.sh --mysql`, create an empty database, then enter its connection in **Database** and save. Pause the receiver, select **Import all SQLite tables**, and confirm. Events, aggregate usage, upload receipts, broadcast history and recording history are imported together. Recording media remains on disk. A nonempty target is refused. A SQLite backup remains beside the original database. The server then uses MySQL; it never requires MySQL for default operation. If activation fails after the target commit, SQLite remains active; inspect / clear the dedicated target before retrying. Reverse migration is not included.
@@ -186,3 +190,94 @@ Tests exercise RTMP publishing, rejected keys, publisher isolation, real FFmpeg 
 - [Amazon S3 Signature V4](https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-authenticating-requests.html), [S3 CORS configuration](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ManageCorsUsing.html), and [Akamai Object Storage CORS](https://techdocs.akamai.com/cloud-computing/docs/cors-policies-and-object-storage).
 
 FFmpeg and optional PyMySQL remain separately installed dependencies with their own licenses. The RTMP receiver and S3 signing code here are independent implementations; no FFmpeg source is copied into this package.
+
+
+### Desktop mobile recording
+
+In **Mobile input → Desktop mobile recordings**, generate a dedicated key and configure the Desktop app’s Mobile recording settings. The authenticated desktop receives original mobile H.264/AAC packets independently of the public HLS player or the Relay MP4 recorder. Rotation or disabling desktop access discards queued media and clears the phone's recording request without stopping Relay's independent recorder. Phone logout affects only that browser's publisher. See the [setup guide](../docs/mobile-recording.md) and [security audit](../SECURITY.md).
+
+
+## Live audience captions (optional)
+
+Install the relay's optional local recognizer with `./install.sh --captions`
+(combine with `--mysql` if needed). In the administrator dashboard, open
+**Audience captions** between broadcasts. Enable captions independently of
+mobile/relay recording, choose the source (mobile only or all inputs), model,
+language, CPU/CUDA, recognition threads and whether model downloads are allowed.
+The default is disabled. Cached models are stored in the relay data directory
+under `whisper-models/`; the relay otherwise requires explicit permission to
+download a model. Speech is processed locally in the default local mode.
+
+Under **Audience captions → Whisper setup**, choose **Local Whisper** or
+**Existing Whisper API server**. Local mode uses the **Local Whisper model**
+selector above. Server mode uses the **Server model name** picker: choose a
+suggestion or type the exact model ID installed on your server. Set the server
+API URL (for example `http://127.0.0.1:8000/v1`), optional Bearer API key and
+request timeout. An origin or complete `/audio/transcriptions` URL also works.
+Localhost refers to the Relay computer. Use HTTP on trusted local networks and
+HTTPS elsewhere. A blank key field keeps its saved value; **Remove saved API
+key** clears it for a server without authentication.
+
+The server must support OpenAI-compatible multipart audio transcription with
+`response_format=verbose_json`. The Relay sends 16 kHz mono WAV windows, uses
+returned segment timestamps and accepts plain JSON `text` timed over the window.
+Server mode needs no local faster-whisper, NumPy or model installation, and ignores
+local model / device / thread / download settings. The selected API is the only
+transcription destination; failure never switches to another service. Requests
+have a timeout and response-size limit, skip environment proxies and reject
+redirects. The settings API hides the key, error reporting redacts it, and the
+worker receives it through a private pipe. The desktop's Whisper selection is
+independent of these Relay settings.
+
+Set **Speech context window** (2–12 seconds, default 4) and **Additional audience
+delay** (0–15 seconds, default 5). The worker groups finished HLS fragments for
+recognition; the effective window rounds up to the next fragment. Publication
+holds media for the configured recognition allowance plus time for the remaining
+segments of the speech context. This fixed, bounded hold prevents the first
+fragment in each batch from spending its recognition allowance waiting for audio.
+Existing encoding, HLS and player buffering add their own latency.
+If a model is unavailable, overloaded or late, the relay publishes an empty
+subtitle segment and continues playing. Increase the delay or use a smaller
+local model if cues arrive too late. The relay status shows model loading,
+recognition, degraded or unavailable. The administrator also sees per-session
+counts of fragments with recognized text, fragments where no speech was recognized,
+and fragments that missed their publication deadline, plus the effective hold.
+This distinguishes an empty caption rendition from a subtitle display problem. The latest worker batch
+also reports decoded audio duration, input level (dBFS), inference time, cue
+count and an error type, without exposing speech or credentials. Short live
+audio batches use Whisper's own silence rejection by default, with optional
+extra voice-activity filtering in the dashboard. Quiet microphone input is
+gain-adjusted only for recognition; broadcast audio is unchanged. The worker
+skips finalized fragments so it can catch up instead of wasting inference time.
+
+For an end-to-end recognition diagnostic, speak while the mobile broadcast is
+live, then run `./run.sh caption-probe --data-dir ./data` (use the running relay's
+actual data directory). This reads a recent complete live audio window and
+uses the configured recognizer without modifying the relay's settings. Local
+mode uses installed cached weights without downloading anything; server mode
+sends the window to the saved API using its selected model. It prints only audio
+levels, timing and cue counts, never the transcript or API key. Run it once for
+diagnosis only: a second local model may briefly use additional CPU/GPU and memory.
+
+An HLS subtitle rendition provides a selectable **Auto-generated captions**
+track in compatible players (the existing Video.js player / native controls).
+Caption appearance uses the player/browser capabilities, not burned-in pixels.
+Audio-only broadcasts also receive subtitle segments. Avoid selecting all inputs
+if your desktop already broadcasts burned-in captions. Download an updated
+viewer export for the caption-availability note; the new subtitle rendition is
+advertised by the media master playlist itself.
+
+Local and S3-compatible delivery both publish WebVTT segments before manifests.
+Each new broadcast now advertises its own session-specific master playlist
+in live.json; the viewer uses it when present, retaining compatibility with
+the older global master. This keeps portrait/landscape and caption track
+selection tied to the actual input session. Clear any CDN rules that cache
+mutable HLS manifests or status responses.
+If captions are set to Mobile only, a desktop fallback has no relay-generated
+caption track by design; the administrator status distinguishes an excluded
+desktop input from disabled captions and model errors.
+Use the existing public media CORS and cache settings; do not cache live
+playlists, and allow `.vtt` GET/HEAD. Captions are public wherever the broadcast is
+public and follow the normal media retention. No permanent transcription history
+or desktop cue-upload endpoint is provided yet. Delayed playback follows a new
+session on input takeover; final late cues may be omitted when a source ends.

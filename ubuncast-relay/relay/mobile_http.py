@@ -1,12 +1,13 @@
 """Publisher-only HTTP capability, isolated from administrator sessions / APIs."""
 
 from http.cookies import SimpleCookie
-import json
 import secrets
 import socket
 from urllib.parse import urlsplit
 
+from .http_security import strict_object
 from .mobile import Bridge
+from .desktop_recording import state as desktop_recording_state
 from .mobile_access import client_address
 from .websocket import WebSocket, WebSocketError, handshake, PROTOCOL
 
@@ -39,8 +40,15 @@ def auth(handler, mutation=False):
 
 def state(handler):
     settings = handler.relay.config.values["mobile"]
+    with handler.relay.lock:
+        recording = desktop_recording_state(handler.relay)
+        source = handler.relay.inputs.get("mobile")
+        owner = token(handler)
+        recording = {"enabled": recording["enabled"],
+                     "requested": recording["requested"] if owner and source and source.owner == owner else None}
     return {"inputs": handler.relay.input_state(), "receiver_running": handler.relay.receiver is not None,
             "live": handler.relay.public_status()["live"], "title": handler.relay.config.values["viewer"]["title"],
+            "desktop_recording": recording,
             "limits": {key: settings[key] for key in ("height", "fps", "video_kbps", "audio_kbps", "max_minutes")}}
 
 
@@ -63,10 +71,15 @@ def post(handler, path, data):
     if path == "/api/mobile/login":
         if not handler.origin_ok():
             raise PermissionError("Sign in from this relay's mobile broadcasting page.")
-        settings = handler.relay.config.values["mobile"]
         address = request_address(handler)
+        def current_hash():
+            # Read policy and credentials under the same lock used by revocation,
+            # not from a settings snapshot taken before waiting for that lock.
+            if request_address(handler) != address:
+                raise PermissionError("Mobile publishing policy changed. Sign in again.")
+            return handler.relay.config.values["mobile"]["password_hash"]
         try:
-            session, csrf = handler.server.mobile_sessions.login(data.get("password"), settings["password_hash"], address)
+            session, csrf = handler.server.mobile_sessions.login(data.get("password"), current_hash, address)
         except PermissionError as exc:
             raise PermissionError(str(exc).replace("administrator", "mobile publishing")) from None
         secure = "; Secure" if handler.relay.config.values["server"]["public_url"].startswith("https:") else ""
@@ -74,9 +87,10 @@ def post(handler, path, data):
             f"relay_mobile={session}; HttpOnly; SameSite=Strict; Path=/api/mobile; Max-Age=28800{secure}"})
     auth(handler, mutation=True)
     if path == "/api/mobile/logout":
-        handler.relay.drop_input("mobile")
+        owner = token(handler)
         with handler.server.mobile_sessions.lock:
-            handler.server.mobile_sessions.items.pop(token(handler), None)
+            handler.server.mobile_sessions.items.pop(owner, None)
+        handler.relay.drop_input("mobile", owner=owner)
         return handler.reply(200, {"ok": True}, extra={"Set-Cookie":
             "relay_mobile=; HttpOnly; SameSite=Strict; Path=/api/mobile; Max-Age=0"})
     return handler.reply(404, {"error": "Unknown mobile action."})
@@ -85,17 +99,17 @@ def post(handler, path, data):
 def control(value):
     if not isinstance(value, str):
         raise ValueError("Send the mobile setup message before media.")
+    if len(value.encode("utf-8")) > 4096:
+        raise ValueError("Mobile control message exceeds 4 KiB.")
     try:
-        result = json.loads(value)
-    except (ValueError, RecursionError):
+        return strict_object(value)
+    except ValueError:
         raise ValueError("Invalid mobile control message.") from None
-    if not isinstance(result, dict):
-        raise ValueError("Use a mobile control object.")
-    return result
 
 
 def upgrade(handler):
     csrf = auth(handler)
+    owner = token(handler)
     try:
         if not handler.origin_ok():
             raise PermissionError("The mobile WebSocket must originate from this relay.")
@@ -122,20 +136,39 @@ def upgrade(handler):
         if (data.get("event") != "start" or not isinstance(provided, str) or not provided.isascii()
                 or not secrets.compare_digest(provided, csrf)):
             raise PermissionError("The mobile setup security token is invalid.")
-        bridge = Bridge(handler.relay, data.get("mime"), data.get("audio_only"), disconnect)
+        if auth(handler) != csrf:
+            raise PermissionError("The mobile publishing session expired. Sign in again.")
+        bridge = Bridge(handler.relay, data.get("mime"), data.get("audio_only"), disconnect, owner=owner,
+                        orientation=data.get("orientation", "auto"), video_height=data.get("video_height"))
+        # Logout/settings revocation can race with startup; never accept media in that case.
+        if not handler.server.mobile_sessions.get(owner):
+            raise PermissionError("The mobile publishing session expired. Sign in again.")
         handler.connection.settimeout(handler.relay.config.values["mobile"]["idle_seconds"])
         ws.json({"event": "ready"})
         while True:
             value = ws.receive()
             if value is None:
                 break
-            if not handler.server.mobile_sessions.get(token(handler)):
+            if not handler.server.mobile_sessions.get(owner):
                 raise PermissionError("The mobile publishing session expired. Sign in again.")
             if isinstance(value, bytes):
                 if value:
                     bridge.offer(value)
             else:
-                message = control(value).get("event")
+                command = control(value)
+                message = command.get("event")
+                if message == "desktop_recording":
+                    requested = command.get("enabled")
+                    if type(requested) is not bool:
+                        raise ValueError("Recording request must be true or false.")
+                    with handler.server.mobile_sessions.lock, handler.relay.lock:
+                        available = (bool(handler.server.mobile_sessions.get(owner))
+                                     and handler.relay.inputs.get("mobile") is bridge.source
+                                     and not bridge.source.ended and bool(handler.relay.config.values["mobile"]["desktop_recording_key"]))
+                        if available:
+                            bridge.source.desktop_recording_requested = requested
+                    ws.json({"event": "desktop_recording", "available": available, "requested": requested if available else None})
+                    continue
                 if message == "stop":
                     error = bridge.close()
                     bridge = None

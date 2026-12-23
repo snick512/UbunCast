@@ -1,5 +1,7 @@
 from html.parser import HTMLParser
 import json
+import shutil
+import subprocess
 import unittest
 
 from relay.http import ROOT
@@ -13,7 +15,7 @@ class Element {
  constructor(){this.value='';this.textContent='';this.hidden=false;this.disabled=false;this.srcObject=null;this.muted=true;this.classes=new Set();this.paragraph={textContent:''};this.classList={toggle:(key,on)=>on?this.classes.add(key):this.classes.delete(key),contains:key=>this.classes.has(key)};}
  setAttribute(key,value){this[key]=value;} querySelector(){return this.paragraph;} play(){return Promise.resolve();} focus(){}
 }
-for(const id of identifiers)nodes[id]=new Element();nodes.mode.value='video';nodes.quality.value='standard';
+for(const id of identifiers)nodes[id]=new Element();nodes.mode.value='video';nodes.quality.value='standard';nodes.orientation.value='auto';
 const document={body:new Element(),hidden:false,visibilityState:'visible',getElementById:id=>{if(!nodes[id])throw new Error('Unknown node: '+id);return nodes[id];},addEventListener:(name,callback)=>listeners[name]=callback};
 window.addEventListener=(name,callback)=>listeners[name]=callback;window.isSecureContext=true;
 const storage=[],timers=[];let timerId=0;const localStorage={getItem:()=>null,setItem:(key,value)=>storage.push({key,value})};
@@ -183,3 +185,105 @@ class MobileFrontendTests(unittest.TestCase):
         self.evaluate(context, "nodes.quality.value='saver';")
         self.assertEqual(json.loads(self.evaluate(context, "JSON.stringify(profile())").to_string()),
                          {"height": 480, "fps": 15, "video": 700000, "audio": 64000})
+
+
+@unittest.skipUnless(shutil.which("node"), "Node is optional for browser behavior tests")
+class MobileViewfinderTests(unittest.TestCase):
+    def run_broadcaster(self, checks):
+        script = (
+            "const identifiers=" + json.dumps(sorted(Page().ids)) + ";" + FIXTURE +
+            "\nconst assert=require('node:assert/strict'); const tick=()=>new Promise(resolve=>setImmediate(resolve));\n" +
+            (ROOT / "broadcaster" / "broadcast.js").read_text() +
+            "\n(async()=>{await tick();csrf='mobile-csrf';await enter({receiver_running:true,inputs:{desktop:true,active:'desktop'}});" +
+            checks + "})().catch(error=>{console.error(error);process.exitCode=1;});"
+        )
+        result = subprocess.run(["node"], input=script, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_capture_modes_and_socket_start_match_the_selected_orientation(self):
+        self.run_broadcaster(r"""
+assert.equal(captures.length,0);
+nodes.orientation.value='portrait';nodes.quality.value='saver';await nodes.orientation.onchange();
+assert.equal(captures.length,0);
+await nodes['preview-toggle'].onclick();
+assert.equal(captures[0].constraints.video.width.ideal,270);
+assert.equal(captures[0].constraints.video.height.ideal,480);
+assert.equal(captures[0].constraints.video.aspectRatio.ideal,9/16);
+assert.equal(nodes.viewfinder.classList.contains('portrait'),true);
+nodes.orientation.value='landscape';await nodes.orientation.onchange();
+assert.equal(captures[0].media.tracks.every(t=>t.stopped),true);
+assert.equal(captures[1].constraints.video.width.ideal,832);
+assert.equal(captures[1].constraints.video.height.ideal,468);
+assert.equal(nodes.viewfinder.classList.contains('landscape'),true);
+await goLive();
+assert.equal(JSON.parse(websockets[0].sent[0]).orientation,'landscape');
+assert.equal(JSON.parse(websockets[0].sent[0]).video_height,480);
+assert.equal(nodes.orientation.disabled,true);
+await stopLive();
+assert.equal(nodes.orientation.disabled,false);
+nodes.mode.value='audio';await nodes.mode.onchange();await goLive();
+assert.equal(captures.at(-1).constraints.video,false);
+assert.equal(JSON.parse(websockets.at(-1).sent[0]).orientation,'auto');
+assert.equal(nodes.orientation.disabled,true);
+assert.equal(nodes['viewfinder-fullscreen'].disabled,true);
+await stopLive();
+""")
+
+    def test_landscape_falls_back_to_native_camera_and_avoids_level_3_h264(self):
+        self.run_broadcaster(r"""
+nodes.orientation.value='landscape';
+const native=navigator.mediaDevices.getUserMedia;
+let attempted=0;
+navigator.mediaDevices.getUserMedia=constraints=>{
+  if(++attempted===1){const error=new Error('Width not supported');error.name='OverconstrainedError';return Promise.reject(error);}
+  return native(constraints);
+};
+supportedTypes=['video/mp4','video/mp4;codecs=avc1.42E01E,mp4a.40.2'];
+await goLive();
+assert.equal(attempted,2);
+assert.equal(captures[0].constraints.video.width,undefined);
+assert.equal(recorders[0].mimeType,'video/mp4');
+assert.equal(JSON.parse(websockets[0].sent[0]).orientation,'landscape');
+await stopLive();
+""")
+
+    def test_immersive_fallback_preserves_capture_and_exits_on_stop(self):
+        self.run_broadcaster(r"""
+const behind=new Element();document.querySelectorAll=()=>[behind];
+await nodes['preview-toggle'].onclick();
+const original=stream;
+await nodes['viewfinder-fullscreen'].onclick();
+assert.equal(nodes.viewfinder.classList.contains('expanded'),true);
+assert.equal(behind.inert,true);
+assert.equal(nodes['viewfinder-fullscreen']['aria-pressed'],'true');
+assert.equal(nodes['viewfinder-action'].textContent,'Go live');
+await nodes['viewfinder-action'].onclick();
+assert.equal(stream,original);assert.equal(captures.length,1);
+assert.equal(recorders.length,1);assert.equal(nodes['viewfinder-action'].textContent,'Stop broadcast');
+await nodes['viewfinder-fullscreen'].onclick();
+assert.equal(nodes.viewfinder.classList.contains('expanded'),false);
+assert.equal(behind.inert,false);assert.equal(recorders[0].state,'recording');
+await nodes['viewfinder-fullscreen'].onclick();await nodes['viewfinder-action'].onclick();
+assert.equal(viewfinderOpen(),false);
+assert.equal(original.tracks.every(t=>t.stopped),true);
+assert.equal(nodes['viewfinder-fullscreen'].disabled,true);
+""")
+
+    def test_native_fullscreen_external_exit_and_rejected_request_fallback(self):
+        self.run_broadcaster(r"""
+document.fullscreenEnabled=true;
+document.exitFullscreen=async()=>{document.fullscreenElement=null;listeners.fullscreenchange();};
+nodes.viewfinder.requestFullscreen=async()=>{document.fullscreenElement=nodes.viewfinder;listeners.fullscreenchange();};
+await nodes['preview-toggle'].onclick();const original=stream;
+await nodes['viewfinder-fullscreen'].onclick();
+assert.equal(nativeViewfinder(),true);
+assert.equal(nodes['viewfinder-fullscreen']['aria-pressed'],'true');
+await document.exitFullscreen();
+assert.equal(nodes['viewfinder-fullscreen']['aria-pressed'],'false');
+nodes.viewfinder.requestFullscreen=async()=>{throw Error('Not supported');};
+await nodes['viewfinder-fullscreen'].onclick();
+assert.equal(expandedViewfinder,true);
+listeners.keydown({key:'Escape',preventDefault(){}});
+assert.equal(expandedViewfinder,false);
+assert.equal(stream,original);assert.equal(captures.length,1);
+""")
