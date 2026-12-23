@@ -11,6 +11,8 @@ import tempfile
 import threading
 from urllib.parse import quote, quote_plus, urlsplit
 
+from .whisper_api import WHISPER_DEFAULTS, validate_whisper
+
 DEFAULTS = {
     "server": {"host": "127.0.0.1", "port": 8788, "public_url": "http://127.0.0.1:8788", "viewer_origin": ""},
     "ingest": {"enabled": True, "host": "0.0.0.0", "port": 1935, "application": "live", "stream_key": "",
@@ -21,6 +23,7 @@ DEFAULTS = {
     "audience_captions": {"enabled": False, "source": "mobile", "model": "base.en", "language": "en",
                           "device": "cpu", "threads": 2, "speech_window": 4, "delay_seconds": 5,
                           "download_model": False, "vad_filter": False},
+    "whisper": copy.deepcopy(WHISPER_DEFAULTS),
     "recording": {"mode": "manual", "tracks": "source", "segment_minutes": 15, "max_total_mb": 10240,
                   "min_free_mb": 256, "retention_days": 0, "delete_oldest": False},
     "mobile": {"enabled": False, "application": "mobile", "stream_key": "", "password_hash": "",
@@ -38,7 +41,7 @@ DEFAULTS = {
 }
 SECRETS = {("ingest", "stream_key"), ("s3", "access_key"), ("s3", "secret_key"),
            ("s3", "session_token"), ("database", "password"), ("security", "password_hash"),
-           ("mobile", "stream_key"), ("mobile", "password_hash"), ("mobile", "desktop_recording_key")}
+           ("mobile", "stream_key"), ("mobile", "password_hash"), ("mobile", "desktop_recording_key"), ("whisper", "api_key")}
 
 
 def atomic_write(path, content, private=True):
@@ -164,10 +167,12 @@ def validate(values):
         raise ValueError("Use a valid lowercase S3 bucket name.")
     if result["s3"]["enabled"] and not all(result["s3"][k] for k in ("bucket", "access_key", "secret_key")):
         raise ValueError("S3 delivery needs a bucket, access key and secret key.")
+    validate_whisper(result["whisper"])
     captions = result["audience_captions"]
     if not re.fullmatch(r"auto|[a-z]{2,3}", captions["language"]):
         raise ValueError("Use auto or a Whisper language code.")
-    if captions["model"].endswith(".en") and captions["language"] != "en":
+    if (result["whisper"]["backend"] == "local" and
+            (result["whisper"]["local_model"] or captions["model"]).endswith(".en") and captions["language"] != "en"):
         raise ValueError("English-only caption models require language en.")
     minimum = result["transcode"]["segment_seconds"] * result["transcode"]["window_segments"] * 2
     if captions["enabled"]:
@@ -233,6 +238,9 @@ class Config:
             if section == "security" or section not in result or not isinstance(fields, dict):
                 raise ValueError("Invalid settings section.")
             for key, value in fields.items():
+                if (section, key) == ("whisper", "api_key") and value is None:
+                    result[section][key] = ""  # Explicit removal, distinct from preserving a blank field.
+                    continue
                 if key.endswith("_configured"):
                     continue
                 if (section, key) == ("mobile", "desktop_recording_key") and value != "":

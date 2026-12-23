@@ -1,6 +1,6 @@
 import copy
 
-from ..config import AUDIO_KINDS, ANCHORED_KINDS, PAD_KINDS, PRESETS, SAMPLE_PAD_COUNT, VIDEO_PAD_FORMATS, source_defaults, validate_source
+from ..config import AUDIO_KINDS, ANCHORED_KINDS, PAD_KINDS, PRESETS, SAMPLE_PAD_COUNT, VIDEO_PAD_FORMATS, source_defaults, validate_source, validate_local_caption, local_caption_settings
 from ..devices import audio_devices, camera_devices
 from ..qt import QtWidgets as W
 from ..media.starter_sounds import add_starter_sounds, pad_media_path
@@ -17,11 +17,13 @@ KINDS = [("USB / system microphone", "microphone"), ("Desktop audio", "desktop_a
 
 
 class SourceDialog(CenteredDialog):
-    def __init__(self, scene_id, video, source=None, parent=None, audio_sources=None, playlist_status=None):
+    def __init__(self, scene_id, video, source=None, parent=None, audio_sources=None, playlist_status=None, whisper=None):
         super().__init__(parent)
         self.source, self.scene_id, self.video = source, scene_id, video
         self.audio_sources = audio_sources or []
         self.playlist_status = playlist_status
+        self.whisper_server = bool(whisper and whisper["backend"] == "server")
+        self.whisper = whisper or {}
         self.result_source = None
         self.setWindowTitle("Edit source" if source else "Add a source")
         self.resize(790, 650)
@@ -88,12 +90,12 @@ class SourceDialog(CenteredDialog):
                        if kind == "video_pad" else "Assign up to 10 WAV, FLAC or MP3 sounds. Click to play, pause, or resume. A sound plays once unless Loop is enabled; different sounds can overlap. A tile's Stop button rewinds it. Seek and read sound timing below the program preview."
                        if kind == "sample_pad" else "Changes to capture or processing restart only this source. Live mute and faders are on the main dashboard.")
         if kind == "captions":
-            description = "Local real-time speech recognition. Install once with ./install.sh --captions. Showing this source starts Whisper; hiding it stops recognition and finishes its transcript. Speech windows introduce a short delay. Appearance edits keep recognition running."
+            description = "Choose local Whisper or an existing API server in Settings → Whisper. Install local recognition with ./install.sh --captions. Showing this source starts recognition; hiding it stops and finishes its transcript. Speech windows introduce a short delay. Appearance edits keep recognition running."
         if kind == "now_playing":
             description = "Automatically show the song currently playing in Playlists. The title follows playback, Next / Previous, shuffle and rotation breaks. Choose a screen position and adjust the font on the other tabs."
         form = f.page(self.tabs, "Clips" if kind == "video_pad" else "Sounds" if kind == "sample_pad" else "Source", description)
         if kind == "captions":
-            caption_source_settings(f, self.tabs, form, self.audio_sources)
+            caption_source_settings(f, self.tabs, form, self.audio_sources, self.whisper_server, bool(self.whisper.get("local_model")))
         if kind == "now_playing":
             now_playing_source_settings(f, self.tabs, form, self.playlist_status)
         if kind in PAD_KINDS:
@@ -273,6 +275,8 @@ class SourceDialog(CenteredDialog):
             if not name or len(name) > 200:
                 raise ValueError("Enter a source name up to 200 characters.")
             settings = validate_source(kind, self.form.read()["settings"])
+            if kind == "captions" and not self.whisper_server:
+                validate_local_caption(local_caption_settings(settings["caption"], self.whisper))
             if kind in {"video_file", "audio_file", "image"}:
                 from pathlib import Path
                 if not Path(settings["path"]).is_file():

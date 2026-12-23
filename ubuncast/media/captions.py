@@ -15,6 +15,7 @@ import uuid
 import numpy as np
 
 from .caption_worker import run
+from ..whisper_api import WHISPER_DEFAULTS
 
 ENGINE_FIELDS = ("input", "model", "model_path", "language", "device", "translate",
                  "allow_download", "cpu_threads", "chunk_seconds", "silence_ms", "threshold_db")
@@ -98,9 +99,10 @@ class SpeechChunks:
 
 
 class CaptionSource:
-    def __init__(self, source, directory, events, origin):
+    def __init__(self, source, directory, events, origin, whisper=None):
         self.source_id, self.name = source["id"], source["name"]
         self.settings = copy.deepcopy(source["settings"]["caption"])
+        self.whisper = copy.deepcopy(whisper if whisper is not None else WHISPER_DEFAULTS)
         self.session = uuid.uuid4().hex
         self.origin = origin
         self.directory, self.events = Path(directory), events
@@ -132,13 +134,14 @@ class CaptionSource:
         ready = False
         try:
             self._event("start", {"source_id": self.source_id, "source_name": self.name,
-                                  "model": self.settings["model_path"] or self.settings["model"],
+                                  "model": (self.whisper["api_model"] if self.whisper["backend"] == "server"
+                                            else self.whisper.get("local_model") or self.settings["model_path"] or self.settings["model"]),
                                   "language": self.settings["language"], "origin": self.origin})
             cache = self.directory / "whisper-models"
             cache.mkdir(parents=True, exist_ok=True, mode=0o700)
             context = multiprocessing.get_context("spawn")
             requests, results = context.Queue(maxsize=2), context.Queue(maxsize=8)
-            self.process = context.Process(target=run, args=(self.settings, str(cache), requests, results), daemon=True)
+            self.process = context.Process(target=run, args=({**self.settings, "whisper": self.whisper}, str(cache), requests, results), daemon=True)
             self.process.start()
             chunker = SpeechChunks(self.settings)
             stop_deadline = None
@@ -257,19 +260,20 @@ class CaptionManager:
         self.events = queue.Queue(maxsize=256)
         self.closing = False
 
-    def reconcile(self, definitions, enabled, origin):
+    def reconcile(self, definitions, enabled, origin, whisper=None):
+        whisper = whisper if whisper is not None else WHISPER_DEFAULTS
         wanted = {source["id"]: source for source in definitions
                   if source["kind"] == "captions" and source["visible"] and enabled and not self.closing}
         with self.lock:
             for identifier, runtime in list(self.sources.items()):
                 settings = wanted.get(identifier, {}).get("settings", {}).get("caption", {})
-                if any(runtime.settings[key] != settings.get(key) for key in ENGINE_FIELDS):
+                if runtime.whisper != whisper or any(runtime.settings[key] != settings.get(key) for key in ENGINE_FIELDS):
                     runtime.stop()
                     self.retired.append(runtime)
                     del self.sources[identifier]
             for identifier, source in wanted.items():
                 if identifier not in self.sources:
-                    self.sources[identifier] = CaptionSource(source, self.directory, self.events, origin)
+                    self.sources[identifier] = CaptionSource(source, self.directory, self.events, origin, whisper)
                 else:
                     # Appearance edits do not reload a model or lose audio.
                     for key, value in source["settings"]["caption"].items():

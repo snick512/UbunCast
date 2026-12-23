@@ -96,6 +96,21 @@ class SettingsDialog(CenteredDialog):
         form = f.page(tabs, "Playlists", "Music playback and secondary rotation are also available in the Playlists workspace. Breaks occur between songs, using music playback time only.")
         playlist_settings(f, form, self.controller)
 
+        form = f.page(tabs, "Whisper", "Choose speech recognition for live caption sources and mobile recording captions. Local Whisper runs on this computer. Server mode sends speech to the API URL below and needs no local Whisper installation. The Relay has its own matching dashboard settings.")
+        backend = f.add(form, "whisper.backend", "Whisper setup", "combo", choices=[("Local Whisper (default)", "local"), ("Existing Whisper API server", "server")],
+                        hint="Local uses faster-whisper and each source's model / CPU / CUDA settings. Server uses an OpenAI-compatible audio API and the model below.")
+        local_model = f.add(form, "whisper.local_model", "Local model", "combo", choices=[("Use each source / recording model", ""), *CAPTION_MODELS], hint="Choose a model for all desktop captions, or keep each source / mobile recording model and custom folder. tiny is lighter; larger models need more memory and time. Models without .en support multiple languages.")
+        f.add(form, "whisper.api_url", "Server API URL", hint="For example http://127.0.0.1:8000/v1 or http://192.168.1.20:8000/v1. An origin or full audio/transcriptions URL also works. Use HTTP only on a trusted local network; use HTTPS elsewhere.")
+        f.add(form, "whisper.api_key", "Server API key", "password", hint="Sent as a Bearer token only to this server. Leave blank if your local server does not require authentication. Clear the field to remove a saved key.")
+        f.add(form, "whisper.api_model", "Server model name", "editable_combo", choices=["whisper-1", "Systran/faster-whisper-base.en", "Systran/faster-whisper-small", "Systran/faster-whisper-large-v3"], hint="Choose a suggested model or type the exact model ID installed on your server. Suggestions do not install models. Local model selections are ignored in server mode.")
+        f.add(form, "whisper.api_timeout", "Server request timeout", "int", 2, 120, suffix=" s", hint="Maximum network wait per speech window. A timeout appears in caption status. Slow recognition can drop speech windows while the broadcast continues.")
+        def whisper_controls(*_):
+            local_model.setEnabled(backend.currentData() == "local")
+            for key in ("api_url", "api_key", "api_model", "api_timeout"):
+                f.fields["whisper." + key][0].setEnabled(backend.currentData() == "server")
+        backend.currentIndexChanged.connect(whisper_controls)
+        whisper_controls()
+
         form = f.page(tabs, "Recording & replay", "Record and keep a rolling replay independently. Replay uses completed segments; its disk use can exceed the limit by one segment while that segment is being written. Saved replays stay in your recordings folder.")
         f.add(form, "recording.directory", "Recordings folder", "directory")
         f.add(form, "recording.audio_only", "Record audio only", "bool")
@@ -111,7 +126,7 @@ class SettingsDialog(CenteredDialog):
         f.add(form, "replay.megabytes", "Replay disk limit", "int", 8, 8192, suffix=" MB")
         f.add(form, "replay.segment_seconds", "Replay segment duration", "int", 1, 4, suffix=" s")
 
-        form = f.page(tabs, "Mobile recording", "Capture only the mobile broadcast through the Relay. Studio and Relay server recording remain independent. Enable both outputs for dual recording.")
+        form = f.page(tabs, "Mobile recording", "Capture only the mobile broadcast through the Relay. Studio and Relay server recording remain independent. Enable both outputs for dual recording. Captions use the setup in Whisper settings; the model, device and download options here apply to local Whisper.")
         for key, label, kind, hint in (
             ("enabled", "Enable mobile recording", "bool", "Pairs this desktop with one Relay using the dedicated recording capability."),
             ("relay_url", "Relay HTTPS URL", "text", "Enter the Relay origin, not the public player or RTMP URL."),

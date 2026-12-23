@@ -32,7 +32,7 @@ class CaptionPreview(W.QWidget):
         painter.end()
 
 
-def caption_source_settings(f, tabs, recognition_form, audio_sources):
+def caption_source_settings(f, tabs, recognition_form, audio_sources, server=False, model_override=False):
     inputs = [("Microphones on Main", "microphones"), ("Main / program mix", "program"), ("Radio mix", "radio")]
     inputs += [(source["name"], "source:" + source["id"]) for source in audio_sources if has_audio(source)]
     selected = f.value("settings.caption.input")
@@ -82,6 +82,12 @@ def caption_source_settings(f, tabs, recognition_form, audio_sources):
     f.add(form, "settings.caption.threshold_db", "Speech gate", "float", -70, -10, suffix=" dBFS",
           hint="Only audio above this level starts a phrase. Raise it to reject more background sound; lower it for quiet speech. Whisper also checks for speech before decoding.")
     f.add(form, "settings.caption.cpu_threads", "Recognition CPU threads", "int", 1, 16)
+    if server:
+        for key in ("model", "model_path", "device", "allow_download", "cpu_threads"):
+            f.fields["settings.caption." + key][0].setEnabled(False)
+    elif model_override:
+        for key in ("model", "model_path"):
+            f.fields["settings.caption." + key][0].setEnabled(False)
 
 
 class CaptionsPage(W.QWidget):
@@ -166,7 +172,7 @@ class CaptionsPage(W.QWidget):
         self.edit.setEnabled(bool(source))
         self.toggle.setEnabled(bool(source) and state["modules"]["captions"])
         self.toggle.setText("Hide captions" if source and source["visible"] else "Show captions")
-        message = runtime.get("error") or {"loading": "Loading Whisper model… The first use may download weights.",
+        message = runtime.get("error") or {"loading": "Preparing Whisper recognition… Check Settings → Whisper for the selected setup.",
                                           "active": "Listening to studio audio", "stopping": "Finishing transcript…"}.get(runtime.get("state"), "Add or show a Live captions source to begin.")
         if runtime.get("dropped_seconds", 0):
             message += f" · Dropped {runtime['dropped_seconds']:.1f} s; try a smaller model."

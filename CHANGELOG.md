@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Whisper setup
+
+- Add **Settings → Whisper** with local faster-whisper (default) or an existing OpenAI-compatible Whisper server, API URL, masked optional API key, editable server model picker and request timeout.
+- Add a local model selector for all desktop captions, with an option to retain each source / mobile recording model and custom folder. Existing profiles retain their current models. Studio and mobile recording captions share the backend selection; the standalone Relay has independent matching dashboard controls.
+- Send bounded mono WAV speech windows to the selected server without local model dependencies. Preserve word / segment timing and text-only responses, show connection / authentication / timeout errors, reject redirects, redact keys and pass Relay worker settings through a private pipe.
+- Add backend, model, settings, protocol, privacy and dashboard regression checks; update caption setup documentation.
+
+Validation: 64 focused desktop checks and 157 Relay checks completed successfully (63 and 147 passed; 11 checks skipped for unavailable environment capabilities). The combined revision retains the newer caption diagnostics, publication timing and media protections. Live Whisper server connectivity remains untested because this environment blocks network sockets.
+
+## Performance assessment — 2026-12-23
+
+- Publish the earlier desktop / Relay capacity assessment and raw benchmark results under `docs/performance/`, with README links. Preserve the tested commit, measured results and limits: viewer counts are bandwidth estimates, and the Whisper server enhancement was not benchmarked.
+
 ## Unreleased — Mobile recording
 - Shared recording-session manager retains the existing studio encoder and adds a source-bound mobile stream recorder. Start both independently for dual recordings.
 - Add mobile-only automatic capture, phone-scoped start / stop requests, keyframe-aligned MKV / MP4 steps, reconnect attempts, disk reserve, searchable saved files and optional live Whisper subtitle track, burn-in or SRT finalization.

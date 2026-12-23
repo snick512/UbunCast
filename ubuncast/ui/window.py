@@ -495,7 +495,8 @@ class Window(W.QMainWindow):
 
     def add_source(self):
         dialog = SourceDialog(self.controller.scene_id, self.controller.config.values["video"], parent=self,
-                              audio_sources=self.controller.mix_sources(), playlist_status=lambda: self.controller.engine.playlist.status())
+                              audio_sources=self.controller.mix_sources(), playlist_status=lambda: self.controller.engine.playlist.status(),
+                              whisper=self.controller.config.values["whisper"])
         if dialog.exec():
             try:
                 if dialog.result_source["kind"] in {"video_pad", "captions", "now_playing"}:
@@ -512,7 +513,8 @@ class Window(W.QMainWindow):
         if not identifier:
             return
         dialog = SourceDialog(self.controller.scene_id, self.controller.config.values["video"], self.controller.store.source(identifier), self,
-                              audio_sources=self.controller.mix_sources(), playlist_status=lambda: self.controller.engine.playlist.status())
+                              audio_sources=self.controller.mix_sources(), playlist_status=lambda: self.controller.engine.playlist.status(),
+                              whisper=self.controller.config.values["whisper"])
         if dialog.exec():
             try:
                 self.controller.store.save_source(dialog.result_source)

@@ -107,7 +107,7 @@ class Engine:
         with self.lock:
             config = copy.deepcopy(self.config)
             existing = dict(self.decoders)
-        self.captions.reconcile(definitions, config["modules"]["captions"], self.audio_time)
+        self.captions.reconcile(definitions, config["modules"]["captions"], self.audio_time, config["whisper"])
         original_ids = {s["id"] for s in definitions}
         expanded = list(definitions)
         for source in definitions:
@@ -190,7 +190,7 @@ class Engine:
             self.source_pool.submit(self._sync_captions, definitions)
 
     def _sync_captions(self, definitions):
-        self.captions.reconcile(definitions, self.config["modules"]["captions"], self.audio_time)
+        self.captions.reconcile(definitions, self.config["modules"]["captions"], self.audio_time, self.config["whisper"])
 
     def sample_command(self, identifier, number=None, *, stop=False, position=None):
         with self.lock:
@@ -545,7 +545,8 @@ class Engine:
                     runtime = self.captions.snapshot().get(identifier)
                     result[identifier] = {"state": runtime.state if runtime else "hidden",
                                           "error": runtime.error if runtime else "",
-                                          "processing": "Local Whisper captions", "warning": ""}
+                                          "processing": ("Whisper API captions" if self.config["whisper"]["backend"] == "server"
+                                                         else "Local Whisper captions"), "warning": ""}
                     continue
                 decoder = self.decoders.get(identifier)
                 portal = source["kind"] == "screen" and source["settings"]["screen_backend"] == "portal"

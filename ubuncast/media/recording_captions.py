@@ -69,7 +69,8 @@ class RecordingCaptions:
         os.set_blocking(self.decoder.stdin.fileno(), False)
         try:
             self.source = CaptionSource({"id": "mobile-recording", "name": "Mobile recording",
-                                         "settings": {"caption": settings}}, directory, self.events, 0.0)
+                                         "settings": {"caption": settings}}, directory, self.events, 0.0,
+                                        config.get("whisper"))
         except Exception:
             finish_process(self.decoder)
             self.decoder.stdout.close()
@@ -122,7 +123,7 @@ class RecordingCaptions:
                 elif cue:
                     self.warning = "Caption cue limit reached; raw recording is unaffected."
             elif kind == "end" and value.get("error"):
-                self.warning = "Live Whisper failed or is unavailable; check the caption model and install the captions extra."
+                self.warning = "Live Whisper failed or is unavailable; check Settings → Whisper and the caption model."
 
     def read(self):
         block_size = 960 * 2 * 4

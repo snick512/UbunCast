@@ -363,7 +363,7 @@ class Controller:
     def apply_settings(self, values):
         candidate = validate(values)
         old = self.config.snapshot()
-        capture_keys = ("video", "encoder", "recording", "remote_recording", "replay", "modules", "database")
+        capture_keys = ("video", "encoder", "recording", "remote_recording", "replay", "modules", "database", "whisper")
         changed_capture = any(old[k] != candidate[k] for k in capture_keys) or any(
             {key: value for key, value in old[section].items() if key != "selected"} !=
             {key: value for key, value in candidate[section].items() if key != "selected"} for section in NETWORK_OUTPUTS)

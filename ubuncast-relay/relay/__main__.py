@@ -60,7 +60,7 @@ def main(argv=None):
     serve.add_argument("--port", type=int, help="HTTP port, default 8788")
     serve.add_argument("--public-url", help="Public dashboard origin, such as https://relay.example.com")
     commands.add_parser("diagnose", parents=[common], help="Check local media prerequisites")
-    commands.add_parser("caption-probe", parents=[common], help="Test recent live audio locally with a cached Whisper model; report counts only")
+    commands.add_parser("caption-probe", parents=[common], help="Test recent live audio with the configured recognizer (cached models only in local mode); report counts only")
     commands.add_parser("vendor-player", parents=[common], help="Download the pinned Video.js player and license")
     export = commands.add_parser("export-viewer", parents=[common], help="Export the standalone static viewer")
     export.add_argument("--output", type=Path, required=True)

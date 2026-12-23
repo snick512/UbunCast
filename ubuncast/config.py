@@ -13,6 +13,8 @@ import re
 import tempfile
 from urllib.parse import urlsplit
 
+from .whisper_api import LOCAL_MODELS, WHISPER_DEFAULTS, validate_whisper
+
 
 ACCENTS = {"Pink": "#ff4da6", "Green": "#65f59b", "Purple": "#ae83ff",
            "Blue": "#51b8ff", "Red": "#ff596d", "Orange": "#ffa454"}
@@ -25,7 +27,7 @@ PAD_KINDS = {"sample_pad", "video_pad"}  # Retain the saved Audio Pad kind for c
 RECORDING_TRACKS = {1: "Main", **{number: f"Track {number}" for number in range(2, 7)}}
 PLAYLIST_SOURCE_ID = "__playlist__"
 PLAYLIST_FORMATS = SAMPLE_FORMATS | VIDEO_PAD_FORMATS | {".ogg", ".opus", ".m4a", ".aac", ".aiff", ".aif", ".wma"}
-CAPTION_MODELS = ("tiny.en", "base.en", "small.en", "tiny", "base", "small", "medium", "large-v3", "turbo")
+CAPTION_MODELS = LOCAL_MODELS
 CAPTION_DEFAULTS = {
     "input": "microphones", "model": "base.en", "model_path": "", "language": "en",
     "device": "cpu", "translate": False, "allow_download": True, "cpu_threads": 2,
@@ -58,6 +60,7 @@ DEFAULTS = {
                 "crf": 20, "keyframe_seconds": 2},
     "modules": {"rtmp": True, "icecast": True, "record": True, "replay": True,
                 "console": True, "stats": True, "playlists": True, "captions": True},
+    "whisper": copy.deepcopy(WHISPER_DEFAULTS),
     "playlists": {"primary": "", "secondary": "", "repeat": True,
                   "rotation": False, "interval_min": 30.0, "interval_max": 45.0,
                   "break_min": 1, "break_max": 3, "local_output": True,
@@ -208,6 +211,7 @@ def validate(config: dict) -> dict:
             else:
                 number(current, -1e9, 1e9, label, isinstance(value, int))
     types(DEFAULTS, c)
+    validate_whisper(c["whisper"])
     def choice(section, field, options):
         if c[section][field] not in options:
             raise ValueError(f"Invalid {section} {field}.")
@@ -453,10 +457,6 @@ def validate_caption(c):
         raise ValueError("Choose microphones, a mix, or an existing audio source for captions.")
     if c["language"] != "auto" and not re.fullmatch(r"[a-z]{2,3}", c["language"]):
         raise ValueError("Caption language must be auto or a language code such as en, fr or ja.")
-    if not c["model_path"] and c["model"].endswith(".en") and (c["language"] not in {"en", "auto"} or c["translate"]):
-        raise ValueError("Choose a multilingual Whisper model for other languages or English translation.")
-    if not c["model_path"] and c["model"] == "turbo" and c["translate"]:
-        raise ValueError("Choose a multilingual model other than turbo for English translation.")
     if not re.fullmatch(r"#[a-fA-F0-9]{6}", c["background"]):
         raise ValueError("Caption background must be #RRGGBB.")
     for key, low, high in (("cpu_threads", 1, 16), ("chunk_seconds", 2, 10),
@@ -464,6 +464,21 @@ def validate_caption(c):
                            ("background_opacity", 0, 1), ("margin_percent", 0, 20),
                            ("max_chars", 16, 100), ("max_lines", 1, 3), ("hold_seconds", 1, 20)):
         number(c[key], low, high, "Caption " + key, isinstance(CAPTION_DEFAULTS[key], int))
+
+
+def local_caption_settings(c, whisper):
+    c = copy.deepcopy(c)
+    if whisper.get("local_model"):
+        c.update(model=whisper["local_model"], model_path="")
+    return c
+
+
+def validate_local_caption(c):
+    # Server models are independent of these saved local model preferences.
+    if not c["model_path"] and c["model"].endswith(".en") and (c["language"] not in {"en", "auto"} or c["translate"]):
+        raise ValueError("Choose a multilingual Whisper model for other languages or English translation.")
+    if not c["model_path"] and c["model"] == "turbo" and c["translate"]:
+        raise ValueError("Choose a multilingual model other than turbo for English translation.")
 
 
 def validate_now_playing(c):

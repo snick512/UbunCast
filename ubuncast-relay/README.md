@@ -165,6 +165,10 @@ The reverse proxy must preserve the `Host` header. The origin must match the con
 
 Passwords use salted scrypt hashes. Administrator sessions expire, mutation requests require CSRF and origin checks, login attempts are limited, and the dashboard never sends saved cloud secrets back to the browser. Private data is mode 0700 and settings are mode 0600. These permissions protect files at rest through the OS; secrets are not encrypted with a separate key. Stream-key reveal is an explicit authenticated action. Reset the password with the process stopped so existing in-memory sessions end.
 
+## Performance and hardware
+
+See the [December 23 desktop and Relay capacity assessment](../docs/performance/UbunCast-Capacity-Assessment-2026-12-23.md) and [raw benchmark results](../docs/performance/UbunCast-Benchmark-Results-2026-12-23.json) for measured encoding costs, server sizing, bandwidth and theoretical viewer limits. Results cover commit `270691d`; concurrent viewer counts and Whisper server performance were not measured.
+
 ## Optional MySQL / MariaDB
 
 Run `./install.sh --mysql`, create an empty database, then enter its connection in **Database** and save. Pause the receiver, select **Import all SQLite tables**, and confirm. Events, aggregate usage, upload receipts, broadcast history and recording history are imported together. Recording media remains on disk. A nonempty target is refused. A SQLite backup remains beside the original database. The server then uses MySQL; it never requires MySQL for default operation. If activation fails after the target commit, SQLite remains active; inspect / clear the dedicated target before retrying. Reverse migration is not included.
@@ -202,7 +206,28 @@ mobile/relay recording, choose the source (mobile only or all inputs), model,
 language, CPU/CUDA, recognition threads and whether model downloads are allowed.
 The default is disabled. Cached models are stored in the relay data directory
 under `whisper-models/`; the relay otherwise requires explicit permission to
-download a model. Speech is processed locally, not sent to a transcription API.
+download a model. Speech is processed locally in the default local mode.
+
+Under **Audience captions → Whisper setup**, choose **Local Whisper** or
+**Existing Whisper API server**. Local mode uses the **Local Whisper model**
+selector above. Server mode uses the **Server model name** picker: choose a
+suggestion or type the exact model ID installed on your server. Set the server
+API URL (for example `http://127.0.0.1:8000/v1`), optional Bearer API key and
+request timeout. An origin or complete `/audio/transcriptions` URL also works.
+Localhost refers to the Relay computer. Use HTTP on trusted local networks and
+HTTPS elsewhere. A blank key field keeps its saved value; **Remove saved API
+key** clears it for a server without authentication.
+
+The server must support OpenAI-compatible multipart audio transcription with
+`response_format=verbose_json`. The Relay sends 16 kHz mono WAV windows, uses
+returned segment timestamps and accepts plain JSON `text` timed over the window.
+Server mode needs no local faster-whisper, NumPy or model installation, and ignores
+local model / device / thread / download settings. The selected API is the only
+transcription destination; failure never switches to another service. Requests
+have a timeout and response-size limit, skip environment proxies and reject
+redirects. The settings API hides the key, error reporting redacts it, and the
+worker receives it through a private pipe. The desktop's Whisper selection is
+independent of these Relay settings.
 
 Set **Speech context window** (2–12 seconds, default 4) and **Additional audience
 delay** (0–15 seconds, default 5). The worker groups finished HLS fragments for
@@ -228,10 +253,11 @@ skips finalized fragments so it can catch up instead of wasting inference time.
 For an end-to-end recognition diagnostic, speak while the mobile broadcast is
 live, then run `./run.sh caption-probe --data-dir ./data` (use the running relay's
 actual data directory). This reads a recent complete live audio window and
-uses the installed cached model without downloading anything or modifying the
-relay's settings. It prints only audio levels, timing and cue counts, never the
-transcript. Run it once for diagnosis only: a second model may briefly use
-additional CPU/GPU and memory.
+uses the configured recognizer without modifying the relay's settings. Local
+mode uses installed cached weights without downloading anything; server mode
+sends the window to the saved API using its selected model. It prints only audio
+levels, timing and cue counts, never the transcript or API key. Run it once for
+diagnosis only: a second local model may briefly use additional CPU/GPU and memory.
 
 An HLS subtitle rendition provides a selectable **Auto-generated captions**
 track in compatible players (the existing Video.js player / native controls).

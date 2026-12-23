@@ -2,7 +2,7 @@
 
 **[Project website](https://snick512.github.io/UbunCast/) · [Relay guide](ubuncast-relay/README.md) · [Install](#install) · [Quick guide](#quick-guide)**
 
-**Your voice. Your music. Your broadcast.**
+**Your voice. Your broadcast.**
 
 UbunCast is a Linux desktop studio for internet radio, live talk shows, interviews, and recorded audio casts. Shape your microphone sound, cue music and jingles, stream to several destinations, and keep recordings of the same show. Add artwork, titles, a camera, or screen sharing when your audio needs a visual presentation.
 
@@ -40,6 +40,10 @@ To try a separate profile with a title, background, and quiet test tone:
 
 This basic demo starts with all outputs stopped. See the [desktop setup guide](docs/desktop-guide.md#install-and-launch) for manual installation, diagnostics, and other options.
 
+## Performance and hardware
+
+The [December 23 capacity assessment](docs/performance/UbunCast-Capacity-Assessment-2026-12-23.md) includes measured desktop / Relay processing costs, suggested hardware, bandwidth estimates and theoretical viewer limits. The [raw benchmark results](docs/performance/UbunCast-Benchmark-Results-2026-12-23.json) contain commands, timings and validation records. Tests used commit `270691d`; viewer counts are bandwidth estimates, and the new Whisper server mode was not part of those benchmarks.
+
 ## Quick guide
 
 1. **Add your microphone.** In **Studio**, select **Add source → USB / system microphone** and choose your device. Double-click a source to edit it later.
@@ -63,13 +67,15 @@ Customize the label, show or hide the artist, keep or hide the title while pause
 
 Put your words on the picture with **Add source → Live captions (Whisper)**. Choose **top, center, or bottom**, then **left, centered, or right** alignment. Adjust the font, size, bold / italic styling, text color, background, transparency, safe margins and line limits in the source editor, with a sample preview.
 
-Install the optional recognition engine once:
+For local recognition, install the optional engine once:
 
 ```bash
 ./install.sh --captions
 ```
 
-Show the source to start local Whisper recognition; hide it to stop and finish its transcript. By default it listens to unmuted microphones routed to Main, using the English `base.en` model on CPU. Choose a specific audio source, the Main mix, or Radio instead. First use downloads model weights unless you turn off downloads or supply a local converted model folder. Speech stays on your computer.
+Show the source to start Whisper recognition; hide it to stop and finish its transcript. By default it listens to unmuted microphones routed to Main, using the English `base.en` model on CPU. Choose a specific audio source, the Main mix, or Radio instead. In local mode, first use downloads model weights unless you turn off downloads or supply a local converted model folder. Speech stays on your computer in local mode.
+
+Open **Settings → Whisper** to choose **Local Whisper** or an **Existing Whisper API server**. Choose a local model for all desktop captions, or keep each source / mobile recording model. For a server, enter its API URL (for example `http://192.168.1.20:8000/v1`), optional API key, model name and timeout. Choose a suggested server model or type its exact installed model ID. Server mode sends speech only to that endpoint and needs no local Whisper installation. Studio and mobile recording captions use this setting; the standalone Relay has matching controls under **Audience captions → Whisper setup**.
 
 Captions appear in the program preview and video outputs, including RTMP, local recordings and replay. The **Captions** tab provides recognition status, searchable saved transcripts and **SRT / WebVTT export**. Speech is decoded in short windows, so text follows the audio with a delay that depends on the model and hardware. These are burned-in captions; viewers cannot switch them off. [Caption setup, languages, subtitle timing and troubleshooting](docs/captions.md)
 

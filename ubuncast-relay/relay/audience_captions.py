@@ -4,6 +4,7 @@ The recognizer runs outside the relay process and never participates in ingest.
 The publication deadline is independent of recognition success.
 """
 from dataclasses import dataclass
+from array import array
 import html
 import json
 import math
@@ -18,6 +19,7 @@ import time
 
 from .config import atomic_write, validate
 from .media_files import MAX_MEDIA_BYTES, MAX_PLAYLIST_BYTES, MAX_SUBTITLE_BYTES, read_media_file
+from .whisper_api import WHISPER_DEFAULTS, WhisperAPI
 
 SEGMENT = re.compile(r"segment_([0-9]+)\.m4s")
 MAX_INPUT = MAX_MEDIA_BYTES
@@ -119,17 +121,29 @@ def recognize(directory, group, model, language, vad_filter=False, details=None)
     audio = subprocess.run(["ffmpeg", "-nostdin", "-v", "quiet", "-max_alloc", str(MAX_INPUT), "-threads", "1", "-protocol_whitelist", "pipe", "-f", "mp4", "-i", "pipe:0",
                             "-map", "0:a:0", "-vn", "-ar", "16000", "-ac", "1", "-t", str(limit),
                             "-f", "f32le", "pipe:1"], input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=12, check=True)
-    import numpy as np
-    samples = np.frombuffer(audio.stdout, dtype="<f4")
+    if isinstance(model, WhisperAPI):
+        samples = array("f")
+        samples.frombytes(audio.stdout)
+        if sys.byteorder != "little":
+            samples.byteswap()
+    else:
+        import numpy as np
+        samples = np.frombuffer(audio.stdout, dtype="<f4")
     if len(samples) > 32 * 16000 + 1600:
         raise ValueError("Decoded audio exceeds sample limit")
     if not len(samples):
         raise ValueError("No decoded audio samples")
-    if not np.isfinite(samples).all():
+    remote = isinstance(model, WhisperAPI)
+    finite = all(math.isfinite(value) for value in samples) if remote else bool(np.isfinite(samples).all())
+    if not finite:
         raise ValueError("Invalid decoded audio samples")
     duration = len(samples) / 16000
-    rms = float(np.sqrt(np.mean(samples.astype(np.float64) ** 2)))
-    peak = float(np.max(np.abs(samples)))
+    if remote:
+        rms = math.sqrt(sum(float(value) ** 2 for value in samples) / len(samples))
+        peak = max(abs(value) for value in samples)
+    else:
+        rms = float(np.sqrt(np.mean(samples.astype(np.float64) ** 2)))
+        peak = float(np.max(np.abs(samples)))
     details.update(audio_seconds=round(duration, 2), audio_dbfs=round(20 * math.log10(max(rms, 1e-6)), 1))
     if rms < .0001 and peak < .001:
         details.update(stage="silent", inference_seconds=0, cues=0)
@@ -138,7 +152,7 @@ def recognize(directory, group, model, language, vad_filter=False, details=None)
     # audience changes. Cap gain and peak to avoid clipping or amplifying silence.
     gain = min(8.0, max(1.0, .08 / max(rms, 1e-6)), .98 / max(peak, 1e-6))
     if gain != 1:
-        samples = np.ascontiguousarray(samples * gain, dtype=np.float32)
+        samples = array("f", (value * gain for value in samples)) if remote else np.ascontiguousarray(samples * gain, dtype=np.float32)
     # Short, pre-cut live windows do not need a second voice-activity gate.
     # The model's own no-speech rejection remains active; optional VAD is
     # retained for particularly noisy sources.
@@ -183,7 +197,8 @@ def probe_capture(data_directory, model_factory=None):
     prohibited and temporary fragments are erased on exit.
     """
     root = Path(data_directory)
-    options = validate(json.loads((root / "settings.json").read_text()))["audience_captions"]
+    settings = validate(json.loads((root / "settings.json").read_text()))
+    options, connection = settings["audience_captions"], settings["whisper"]
     status = json.loads((root / "media" / "live.json").read_text())
     session = status.get("session", "")
     if not status.get("live") or not status.get("captions") or not re.fullmatch(r"[a-f0-9]{32}", session):
@@ -208,16 +223,21 @@ def probe_capture(data_directory, model_factory=None):
             body = read_media_file(directory, name, remaining)
             remaining -= len(body)
             (snapshot / name).write_bytes(body)
-        if model_factory is None:
-            os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
-            os.environ["HF_HUB_OFFLINE"] = "1"
-            from faster_whisper import WhisperModel
-            model_factory = WhisperModel
-        model = model_factory(options["model"], device=options["device"],
-                              compute_type="int8" if options["device"] == "cpu" else "float16",
-                              cpu_threads=options["threads"], num_workers=1,
-                              download_root=str(root / "whisper-models"), local_files_only=True)
-        details = {"model": options["model"], "vad_filter": options["vad_filter"]}
+        if connection["backend"] == "server" and model_factory is None:
+            model = WhisperAPI(connection)
+            model_name = connection["api_model"]
+        else:
+            if model_factory is None:
+                os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+                os.environ["HF_HUB_OFFLINE"] = "1"
+                from faster_whisper import WhisperModel
+                model_factory = WhisperModel
+            model_name = connection["local_model"] or options["model"]
+            model = model_factory(model_name, device=options["device"],
+                                  compute_type="int8" if options["device"] == "cpu" else "float16",
+                                  cpu_threads=options["threads"], num_workers=1,
+                                  download_root=str(root / "whisper-models"), local_files_only=True)
+        details = {"model": model_name, "vad_filter": options["vad_filter"]}
         recognize(snapshot, group, model, options["language"], options["vad_filter"], details)
         return details
 
@@ -230,14 +250,18 @@ def worker(directory, options, models):
         atomic_write(directory / "caption-worker-metrics.json", json.dumps(metrics, separators=(",", ":")))
     try:
         status("loading")
-        os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
-        if not options["download_model"]:
-            os.environ["HF_HUB_OFFLINE"] = "1"
-        from faster_whisper import WhisperModel
-        model = WhisperModel(options["model"], device=options["device"],
-                             compute_type="int8" if options["device"] == "cpu" else "float16",
-                             cpu_threads=options["threads"], download_root=str(models),
-                             local_files_only=not options["download_model"], num_workers=1)
+        connection = {**WHISPER_DEFAULTS, **options.get("whisper", {})}
+        if connection["backend"] == "server":
+            model = WhisperAPI(connection)
+        else:
+            os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+            if not options["download_model"]:
+                os.environ["HF_HUB_OFFLINE"] = "1"
+            from faster_whisper import WhisperModel
+            model = WhisperModel(connection["local_model"] or options["model"], device=options["device"],
+                                 compute_type="int8" if options["device"] == "cpu" else "float16",
+                                 cpu_threads=options["threads"], download_root=str(models),
+                                 local_files_only=not options["download_model"], num_workers=1)
         status("listening")
     except Exception as exc:
         report({"stage": "model-error", "error_type": type(exc).__name__})
@@ -301,9 +325,14 @@ class AudienceCaptions:
         if start_worker:
             try:
                 self.process = subprocess.Popen([sys.executable, "-m", "relay.audience_captions",
-                                                 str(directory), json.dumps(options), str(models)],
-                                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                                 str(directory), str(models)],
+                                                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                                 stderr=subprocess.DEVNULL, start_new_session=True)
+                # Credentials travel over a private pipe, never process arguments.
+                try:
+                    self.process.stdin.write(json.dumps(options).encode())
+                finally:
+                    self.process.stdin.close()
             except OSError:
                 pass
 
@@ -405,4 +434,4 @@ class AudienceCaptions:
 
 
 if __name__ == "__main__":
-    worker(Path(sys.argv[1]), json.loads(sys.argv[2]), Path(sys.argv[3]))
+    worker(Path(sys.argv[1]), json.loads(sys.stdin.buffer.read(65536)), Path(sys.argv[2]))

@@ -81,6 +81,17 @@ class DeliveryDashboardTests(unittest.TestCase):
         self.assertTrue(settings["s3"]["enabled"])
         self.assertEqual(settings["s3"]["access_key"], "new-s3-id")
         self.assertEqual(settings["s3"]["secret_key"], "new-s3-secret")
-        self.assertEqual(set(settings), {"server", "ingest", "transcode", "recording", "mobile", "s3", "viewer", "database"})
+        self.assertEqual(set(settings), {"server", "ingest", "transcode", "audience_captions", "whisper", "recording", "mobile", "s3", "viewer", "database"})
         self.evaluate(context, "nodes['delivery-provider'].value='local';globalThis.localChanges=collectSettings();")
         self.assertEqual(json.loads(self.evaluate(context, "JSON.stringify(localChanges.s3)").to_string()), {"enabled": False})
+
+    def test_whisper_backend_model_and_key_removal_controls(self):
+        context = self.context()
+        self.assertTrue(self.evaluate(context, "nodes['whisper-model'].disabled").to_boolean())
+        self.evaluate(context, "nodes['whisper-backend'].value='server';nodes['whisper-backend'].onchange();nodes['whisper-model'].value='custom/server-model';nodes['whisper-clear-key'].checked=true;")
+        self.assertFalse(self.evaluate(context, "nodes['whisper-model'].disabled").to_boolean())
+        self.assertTrue(self.evaluate(context, "nodes['caption-model'].disabled").to_boolean())
+        result = json.loads(self.evaluate(context, "JSON.stringify(collectSettings().whisper)").to_string())
+        self.assertEqual(result["api_model"], "custom/server-model")
+        self.assertEqual(result["backend"], "server")
+        self.assertIsNone(result["api_key"])

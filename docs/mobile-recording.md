@@ -58,12 +58,16 @@ capture before changing recording or database settings.
 
 ## Live captions
 
-Install the optional desktop Whisper dependency with ./install.sh --captions.
+Choose local Whisper or an existing API server in **Settings → Whisper**.
+Local recognition needs the optional dependency installed with `./install.sh --captions`;
+server recognition needs its URL, optional API key and installed model ID instead.
 Choose Off, Selectable track, Burn into video, or SRT file. A separate bounded
 decoder receives the same mobile bytes and supplies 48 kHz PCM to the existing
-live caption recognizer, not the local microphone. Select model, language,
-CPU/CUDA and whether downloads are allowed. Cached models are required when
-downloads are disabled.
+live caption recognizer, not the local microphone. Select language and caption output
+here. For local recognition, choose the model in Whisper settings or keep the
+Mobile recording model; CPU/CUDA and download permission apply only to local
+recognition. Cached models are required when downloads are disabled. Server
+recognition sends mobile speech windows to the selected API endpoint.
 
 Recognition runs during capture; cues use the media timeline and are clipped
 to each step. Subtitle tracks or burn-in are finalized when the attempt ends.

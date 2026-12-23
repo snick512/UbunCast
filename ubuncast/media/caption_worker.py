@@ -6,6 +6,33 @@ import queue
 import os
 from pathlib import Path
 
+from ..config import local_caption_settings, validate_local_caption
+from ..whisper_api import WHISPER_DEFAULTS, WhisperAPI
+
+
+def create_model(settings, cache_directory):
+    connection = settings.get("whisper", WHISPER_DEFAULTS)
+    if connection["backend"] == "server":
+        return WhisperAPI(connection)
+    settings = local_caption_settings(settings, connection)
+    validate_local_caption(settings)
+    os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+    if not settings["allow_download"]:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+    if settings["model_path"] and not all((Path(settings["model_path"]) / name).is_file()
+                                            for name in ("model.bin", "config.json", "tokenizer.json")):
+        raise ValueError("Choose a converted Whisper model folder containing model.bin, config.json and tokenizer.json, or clear the local folder field.")
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise RuntimeError("Whisper is not installed. Run ./install.sh --captions (or pip install '.[captions]' in the UbunCast environment), then hide and show this source to retry.") from exc
+    return WhisperModel(
+        settings["model_path"] or settings["model"], device=settings["device"],
+        compute_type="int8" if settings["device"] == "cpu" else "float16",
+        cpu_threads=settings["cpu_threads"], num_workers=1,
+        download_root=cache_directory, local_files_only=not settings["allow_download"],
+    )
+
 
 def recognize(model, audio, settings):
     """Consume the lazy generator here, away from the mixer and Qt."""
@@ -32,22 +59,7 @@ def recognize(model, audio, settings):
 
 def run(settings, cache_directory, requests, results):
     try:
-        os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
-        if not settings["allow_download"]:
-            os.environ["HF_HUB_OFFLINE"] = "1"
-        if settings["model_path"] and not all((Path(settings["model_path"]) / name).is_file()
-                                                for name in ("model.bin", "config.json", "tokenizer.json")):
-            raise ValueError("Choose a converted Whisper model folder containing model.bin, config.json and tokenizer.json, or clear the local folder field.")
-        try:
-            from faster_whisper import WhisperModel
-        except ImportError as exc:
-            raise RuntimeError("Whisper is not installed. Run ./install.sh --captions (or pip install '.[captions]' in the UbunCast environment), then hide and show this source to retry.") from exc
-        model = WhisperModel(
-            settings["model_path"] or settings["model"], device=settings["device"],
-            compute_type="int8" if settings["device"] == "cpu" else "float16",
-            cpu_threads=settings["cpu_threads"], num_workers=1,
-            download_root=cache_directory, local_files_only=not settings["allow_download"],
-        )
+        model = create_model(settings, cache_directory)
         results.put(("ready", None), timeout=2)
         while True:
             job = requests.get()

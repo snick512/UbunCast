@@ -4,15 +4,36 @@ UbunCast 0.0.1.10-alpha adds **Live captions (Whisper)** to the existing Add sou
 
 ## Setup
 
-1. Run `./install.sh --captions` from the repository root. This installs the optional `faster-whisper` dependency in UbunCast's environment. You can combine `--captions`, `--desktop` and `--mysql`. Manual installation: `.venv/bin/python -m pip install -e '.[captions]'`.
+1. For local recognition, run `./install.sh --captions` from the repository root. This installs the optional `faster-whisper` dependency in UbunCast's environment. You can combine `--captions`, `--desktop` and `--mysql`. Manual installation: `.venv/bin/python -m pip install -e '.[captions]'`. To use an existing server, configure **Settings → Whisper** as described below; no local Whisper package or weights are needed.
 2. Add and configure your microphone, then select **Add source → Live captions (Whisper)**.
-3. On **Source**, choose the audio to recognize, Whisper model and spoken language. The default is **Microphones on Main**, `base.en`, English, CPU with INT8 and two recognition threads.
+3. On **Source**, choose the audio to recognize and spoken language. For local recognition, choose the model here or set a model for all desktop captions in **Settings → Whisper**. The default is **Microphones on Main**, `base.en`, English, CPU with INT8 and two recognition threads.
 4. On **Caption appearance**, select vertical position, horizontal alignment, font and styling. The sample preview updates while editing.
-5. Save and wait for **Captions → Listening to studio audio** before speaking. When enabled, first use downloads model weights into `whisper-models/` inside the private profile. No audio is sent to a transcription service.
+5. Save and wait for **Captions → Listening to studio audio** before speaking. For local recognition, first use downloads model weights into `whisper-models/` inside the private profile when downloads are allowed. Local recognition keeps speech on this computer. Server mode sends speech to the configured server.
 
 Use the source's visibility checkbox or **Captions → Hide captions** to stop recognition. Hiding or changing scenes clears the overlay immediately, then finishes queued speech in the background. Showing the source starts a new transcript session. Capture / model changes restart that caption source; appearance changes preserve its loaded model and session. Restarting UbunCast restores the saved visibility, so visible caption sources load automatically.
 
 Missing dependencies, unavailable CUDA, invalid model folders and other load / inference errors appear in the source status and Captions tab. After correcting the cause, hide and show the source to retry. Other studio sources and outputs continue running.
+
+## Whisper setup and model selection
+
+**Settings → Whisper** selects the backend for studio caption sources and mobile recording captions. Existing profiles keep local faster-whisper and their saved source models. Stop outputs before changing these settings; applying a backend, model or credential change restarts visible caption sources with a new transcript session.
+
+For **Local Whisper**, select a model such as `tiny.en`, `base.en`, `small`, `medium`, `large-v3` or `turbo`. **Use each source / recording model** preserves each source's model and custom folder, and the Mobile recording model. Selecting a model here overrides those model / folder choices for desktop captions; device, download permission, language and timing remain specific to the source or recording.
+
+For **Existing Whisper API server**, configure:
+
+| Setting | Example / behavior |
+| --- | --- |
+| Server API URL | `http://127.0.0.1:8000/v1` or `http://192.168.1.20:8000/v1`; an origin or complete `/audio/transcriptions` URL also works. Custom API base paths are retained. |
+| Server API key | Optional Bearer token. Blank permits an unauthenticated local server. The desktop field can be cleared to remove a saved key. |
+| Server model name | Choose a suggestion or type the exact installed model ID, such as `Systran/faster-whisper-small`. Suggestions do not install models. |
+| Server request timeout | 2–120 seconds; default 10. Caption queues and shutdown waiting remain bounded. |
+
+The server must support the OpenAI-compatible multipart audio transcription API with `response_format=verbose_json`. UbunCast sends 16 kHz mono WAV speech windows and requests word timestamps. Segment timestamps are also accepted; a JSON response containing only `text` is timed over the submitted speech window. Language detection omits the language field; a fixed language is sent as its code. English translation uses the matching `/audio/translations` endpoint, which the server must also support. Model support and available languages depend on the selected server model.
+
+Server mode ignores local model folders, downloads, CPU/CUDA and thread choices. It does not import faster-whisper or download local weights. No service is selected automatically, and server failure does not switch to a local or other hosted service. Authentication, connection, invalid-response and timeout errors appear in caption status; fix the server/settings and hide/show the source to retry. HTTP is suitable for a trusted local network; use HTTPS elsewhere. Requests do not follow redirects or use environment HTTP proxies. Keys stay in private settings, are masked in Settings and redacted from application error reporting.
+
+The [standalone Relay](../ubuncast-relay/README.md#live-audience-captions-optional) has independent settings under **Audience captions → Whisper setup**. A localhost URL there refers to the Relay computer. Its API key is never returned by the settings API or included in worker command arguments.
 
 ## Position and styling
 
@@ -44,7 +65,7 @@ CUDA / FP16 is optional and requires an NVIDIA GPU plus the CUDA and cuDNN libra
 
 The **Caption timing** page sets the maximum speech window (default 4 seconds), phrase-ending silence (600 ms), speech gate (-45 dBFS) and CPU threads. Silence can end a window early. A short pre-roll and overlap retain context around speech and window boundaries, and a speech detector checks each window before decoding. This is phrase-window recognition, not zero-delay word-by-word streaming; accuracy, accents, noise and latency need checking on your actual setup. Loading a model does not retain speech spoken before it is ready.
 
-Each visible caption source loads its own model, so start with one source per scene. The recognizer runs in a separate process. Raw audio, inference jobs, returned words, recent captions and live presentation queues are bounded. Slow recognition drops windows and leaves timestamp gaps instead of stalling the mixer; dropped duration and recognition backlog appear in Captions. Use a smaller model, fewer simultaneous caption sources or an appropriate GPU if recognition cannot keep up.
+Each visible local caption source loads its own model, so start with one source per scene. The recognizer or server client runs in a separate process. Raw audio, inference jobs, returned words, recent captions and live presentation queues are bounded. Slow recognition drops windows and leaves timestamp gaps instead of stalling the mixer; dropped duration and recognition backlog appear in Captions. Use a smaller model, fewer simultaneous caption sources or an appropriate GPU if recognition cannot keep up.
 
 ## Transcripts and subtitles
 

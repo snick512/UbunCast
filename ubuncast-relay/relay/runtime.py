@@ -70,7 +70,7 @@ class Job:
         self.reader = threading.Thread(target=self.drain, daemon=True, name="relay-encoder-errors")
         self.reader.start()
         if enabled:
-            self.captions = AudienceCaptions(self.directory, options, settings["transcode"],
+            self.captions = AudienceCaptions(self.directory, {**options, "whisper": settings.get("whisper", {})}, settings["transcode"],
                                               media_root.parent / "whisper-models")
 
     def drain(self):
