@@ -34,6 +34,7 @@ Each recording owns a private directory outside `media/`. Fragmented MP4 parts b
 | `media/text_overlay.py`, `media/now_playing.py`, `ui/now_playing.py` | Shared plain-text layout, current Playlist title policy, one-click placement presets and live overlay preview |
 | `captions.py` | Searchable SQL transcript sessions and paged atomic SRT / WebVTT export |
 | `media/output.py` | Independent encoders / muxers and bounded nonblocking input queues |
+| `media/audio_cable.py`, `ui/audio_cable.py` | Optional Main-mix virtual microphone, owned Linux audio modules, bounded worker I/O and dashboard controls |
 | `media/replay.py` | Completed segment tracking, oldest-first pruning, protected export snapshots |
 | `screen_capture.py` | Qt / PipeWire desktop picker on the GUI thread |
 | `console.py`, `security.py`, `web/` | HTTP remote, scrypt sessions, request protection, responsive controls |
@@ -46,6 +47,8 @@ Each recording owns a private directory outside `media/`. Fragmented MP4 parts b
 | `ui/mixing.py` | Six-track input assignment matrix, live mix meters and recording mode |
 
 ## Signal path
+
+The optional audio cable consumes the finished stereo Main / program PCM after routing, faders, mute, master gain and the safety ceiling. Its own control / I/O worker creates a PulseAudio-compatible null sink plus a remapped source described as `UbunCast`, then uses `pacat` to feed only that sink. The same API works with PipeWire's PulseAudio service. A five-block latest-audio queue and nonblocking pipe writes isolate its backpressure from the shared 20 ms mixer; one second without pipe progress fails only the cable. Generation changes cancel startup and streaming, and cleanup checks module identity before unloading owned modules in reverse order. The audio cable preference is private JSON; connection state and dropped-block counters are runtime snapshots. It neither depends on monitoring / encoders nor belongs to the capture-change guard, so it can be toggled while broadcasting.
 
 Audio Pad / Video Pad banks may also route to regular system playback independently of the global headphone-monitor switch. The mixer sends each local pad once at its normal post-fader / master level; only other monitor-routed inputs receive headphone gain. The combined local block has a safety ceiling and uses the existing bounded playback queue and one FFplay process. Source reconciliation and live checkbox changes reconcile that process outside the audio clock, serializing its lifecycle with global monitor changes. With neither route needed, or on shutdown, the device closes. This route does not change program, radio or recording-track membership.
 

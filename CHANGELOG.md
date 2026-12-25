@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Audio cable
+
+- Add an optional Linux virtual microphone named **UbunCast**, carrying the finished **Main** mix to Discord and other applications without starting a stream or recording.
+- Add **Studio settings → Audio cable**, a microphone toggle and live status beside the program meters, saved enable preferences and reconnect controls. Main routing, faders, mute, master gain and the safety ceiling apply independently of headphone monitoring.
+- Create PipeWire / PulseAudio virtual devices on a separate worker with bounded audio buffering; report missing utilities, conflicts, disconnections and dropped blocks. Remove only the cable's own modules on disable, startup failure and exit.
+- Add setup / routing documentation and audio cable lifecycle, mixer and desktop regression checks.
+
+Validation: **all 18 audio cable tests passed on the standalone feature changes, and all 30 focused desktop / accessibility checks passed in the project checkout**. Coverage includes PCM delivery through a real child-process pipe, Main routing / gain / mute / ceiling, startup cancellation, reconnect, stalled playback, module ownership, shutdown, persistence and accessible dashboard controls. Broader regression testing found one existing mobile-recording test blocked by this sandbox's socket restriction; the same error reproduces in the original checkout. Repository policy, shell syntax and CLI checks passed. Actual virtual-device registration and Discord input selection require a local desktop audio server.
+
 ## Unreleased — Mobile recording
 - Shared recording-session manager retains the existing studio encoder and adds a source-bound mobile stream recorder. Start both independently for dual recordings.
 - Add mobile-only automatic capture, phone-scoped start / stop requests, keyframe-aligned MKV / MP4 steps, reconnect attempts, disk reserve, searchable saved files and optional live Whisper subtitle track, burn-in or SRT finalization.

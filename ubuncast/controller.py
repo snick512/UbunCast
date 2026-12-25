@@ -188,6 +188,13 @@ class Controller:
             values = self.config.snapshot()
             values[identifier]["selected"] = args["value"]
             self.apply_settings(values)
+        elif action == "audio_cable.enable":
+            if type(args.get("value")) is not bool:
+                raise ValueError("Use true or false for the audio cable.")
+            values = self.config.snapshot()
+            values["audio_cable"]["enabled"] = args["value"]
+            self.apply_settings(values)
+            self.count("audio_cable_enable" if args["value"] else "audio_cable_disable")
         elif action == "replay.save":
             self.engine.save_replay()
         elif kind == "playlist":
@@ -346,7 +353,7 @@ class Controller:
         metadata = self.engine.metadata.reconcile(self.config.values, definitions, pads, sessions, playlist)
         state = {"outputs": output_states, "destinations": destinations, "scene_id": self.scene_id, "scenes": self.store.scenes(),
                  "sample_pads": pads, "metadata": metadata, "playlist": playlist,
-                 "captions": self.engine.captions.status(),
+                 "captions": self.engine.captions.status(), "audio_cable": self.engine.audio_cable.status(),
                  "sources": sources, "master": master,
                  "recording_tracks": [{"number": number, **level} for number, level in track_levels.items()],
                  "replay": self.engine.replay.status() if self.engine.replay else {"seconds": 0, "megabytes": 0, "segments": 0},
@@ -417,6 +424,8 @@ class Controller:
             self.engine.config = copy.deepcopy(candidate)
         self.engine.recordings.configure(candidate)
         self.engine.set_monitor(candidate["audio"]["monitor"])
+        if old["audio_cable"] != candidate["audio_cable"] or self.engine.audio_cable.status()["state"] == "failed":
+            self.engine.audio_cable.configure(candidate["audio_cable"]["enabled"])
         if changed_capture:
             self.refresh_sources()
         self.refresh_status()

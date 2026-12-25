@@ -51,6 +51,12 @@ This basic demo starts with all outputs stopped. See the [desktop setup guide](d
 
 For an audio-only show, enable **Record audio only** and **Audio-only replay** in **Studio settings → Recording & replay**, and **Send audio only** in each RTMP profile you use. Icecast uses the independent radio mix.
 
+## Use UbunCast in Discord and other apps
+
+Enable **Studio settings → Audio cable → UbunCast microphone**, then select **UbunCast** as the input device in Discord, voice calls or another recording application. The cable sends the finished **Main mix**, including source processing, Main routing, faders, mute and master level. It works while streams and recordings are stopped, independently of headphone monitoring.
+
+The microphone switch and connection status also appear beside the program meters. Linux requires PipeWire / PulseAudio and `pulseaudio-utils` (`pactl` / `pacat`). Disabling the cable or closing the studio removes its virtual devices. [Setup, routing and troubleshooting](docs/audio-cable.md)
+
 ## Now playing overlay
 
 Tell viewers what they are hearing with **Add source → Now playing (Playlist)**. The artist and song title update automatically as the Playlist player changes tracks, including shuffle, Next / Previous and rotation breaks.
