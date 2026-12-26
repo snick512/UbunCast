@@ -43,3 +43,18 @@ The relay optionally recognizes the selected broadcast audio locally using faste
 The earlier concept also considered desktop-produced cue forwarding, independently styled caption placement, optional scrollable transcript/searchable SQL history and configurable retention. Those optional follow-on ideas are not part of this first implementation and must not be represented as shipped. Live WebVTT files follow the existing bounded media retention and are not a permanent transcript archive. The desktop recording caption pipeline is unchanged.
 
 Validation uses real encoded fragmented MP4, a separate-process deterministic fixture recognizer on actual mobile video, local HLS and fake S3 delivery. The existing mobile-takeover start timestamp assertion also fails on the clean pre-feature snapshot (2.021029 seconds versus less than 2 seconds); it is unrelated and not changed here. Real faster-whisper models, actual microphone recognition accuracy and browser playback across target devices still require deployment validation.
+
+## UbunCast Audio Cable
+
+- **Status:** IMPLEMENTED (Linux first implementation)
+- **Branch:** `feature/audio-cable`
+- **Documented:** 2026-12-26
+- **Scope:** Expose the existing Main audio output as a virtual microphone named **UbunCast** for Discord, voice calls, recording applications and other system-microphone consumers.
+
+The cable carries the finished **48 kHz stereo Main mix**, also used by recording track 1, after source processing, Main routing, source faders / mute, master gain and the safety ceiling. Microphones, Playlist playback and pad soundtracks are included when assigned to Main. Inputs routed only to Radio or recording tracks 2–6 are excluded. The cable reuses the shared mixer without opening physical capture devices again or creating a separate encoder.
+
+The user enables it in **Studio settings → Audio cable** or with the **UbunCast microphone** switch beside the program meters, then selects **UbunCast** as the receiving application's input device. The preference is saved in the existing private JSON settings. Dashboard controls show connection state, errors and dropped blocks, with a reconnect action. Headphone monitoring, local playback, streaming and recording remain independent; the cable works while streams and recordings are stopped.
+
+The implementation uses PipeWire's PulseAudio service or PulseAudio directly, with `pactl` / `pacat` from `pulseaudio-utils`. A null sink and remapped source provide the virtual microphone. Device lifecycle and nonblocking playback run on a separate worker with bounded buffering so cable failures cannot stall Main. Disabling the cable or closing UbunCast removes its owned virtual devices. It does not issue commands to change system defaults or move other application streams. Keep the receiving application's playback out of Main to avoid feeding callers their own audio back.
+
+This implementation covers Linux audio only. Windows / macOS virtual audio drivers and a virtual camera are outside its scope. Automated checks cover PCM delivery, Main routing / gain / mute / ceiling, startup cancellation, reconnect, stalled playback, ownership, cleanup, settings persistence and accessible controls. Actual virtual-device registration and Discord input selection still require verification with a local desktop audio server. See the [audio cable setup guide](docs/audio-cable.md).

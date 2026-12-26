@@ -25,6 +25,7 @@ from .text_overlay import draw_overlay
 from .now_playing import now_playing_text
 from .isolation import isolation_plan
 from .output import Output
+from .audio_cable import AudioCable
 from .recording import RecordingSessions
 from .replay import ReplayRing
 from .sample_pad import SamplePad
@@ -45,6 +46,7 @@ class Engine:
         self.config, self.directory = copy.deepcopy(config), Path(directory)
         self.metadata = IcecastMetadata()
         self.captions = CaptionManager(directory)
+        self.audio_cable = AudioCable()
         self.audio_time = 0.0
         self.playlist = self.playlist_importer = None
         self.lock = threading.RLock()
@@ -84,6 +86,7 @@ class Engine:
             self.threads.append(thread)
             thread.start()
         self.set_monitor(self.config["audio"]["monitor"])
+        self.audio_cable.configure(self.config["audio_cable"]["enabled"])
 
     def set_sources(self, sources):
         definitions = copy.deepcopy(sources)
@@ -285,6 +288,7 @@ class Engine:
             self.audio_time += .020
             track_levels = {number: levels(tracks[number]) for number in RECORDING_TRACKS}
             program, radio = buses["program"].tobytes(), buses["radio"].tobytes()
+            self.audio_cable.offer_audio(program)
             multitrack = (np.concatenate([tracks[number] for number in RECORDING_TRACKS], axis=1).astype("<f4").tobytes()
                           if any(output.multitrack for output in outputs) else None)
             for output in outputs:
@@ -563,6 +567,7 @@ class Engine:
             return result
 
     def shutdown(self):
+        self.audio_cable.close()
         self.recordings.close()
         self.metadata.close()
         if self.playlist_importer:
