@@ -1,6 +1,6 @@
 # UbunCast
 
-### Your sound. Your audience. Your independence.
+### Cast your creativity. Free and open source.
 
 **The open-source, audio-first production studio for a decentralized world.**
 
