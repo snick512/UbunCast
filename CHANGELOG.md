@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Audio cable
+
+- Security audit (2026-12-27): require exact, unambiguous audio-device ownership during cleanup; reject malformed / duplicate ownership arguments and non-ASCII module IDs. Bound native control replies to 1 MiB combined output, enforce the child-I/O deadline and reap failed commands. Add 16 adversarial / authorization checks; record findings and validation limits in [AUDIT.md](AUDIT.md) and [SECURITY.md](SECURITY.md).
+- Add an optional Linux virtual microphone named **UbunCast**, carrying the finished **Main** mix to Discord and other applications without starting a stream or recording.
+- Add **Studio settings → Audio cable**, a microphone toggle and live status beside the program meters, saved enable preferences and reconnect controls. Main routing, faders, mute, master gain and the safety ceiling apply independently of headphone monitoring.
+- Create PipeWire / PulseAudio virtual devices on a separate worker with bounded audio buffering; report missing utilities, conflicts, disconnections and dropped blocks. Remove only the cable's own modules on disable, startup failure and exit.
+- Add setup / routing documentation and audio cable lifecycle, mixer and desktop regression checks.
+
+Validation: **all 18 audio cable tests passed on the standalone feature changes, and all 30 focused desktop / accessibility checks passed in the project checkout**. Coverage includes PCM delivery through a real child-process pipe, Main routing / gain / mute / ceiling, startup cancellation, reconnect, stalled playback, module ownership, shutdown, persistence and accessible dashboard controls. Broader regression testing found one existing mobile-recording test blocked by this sandbox's socket restriction; the same error reproduces in the original checkout. Repository policy, shell syntax and CLI checks passed. Actual virtual-device registration and Discord input selection require a local desktop audio server.
+
+Security validation (2026-12-27): **34 focused checks passed; 412 of 415 distinct desktop / Relay tests passed after JavaScript-runtime supplements**. One desktop socket test remains blocked and two Relay socket tests remain skipped. Bandit / fresh dependency-advisory checks could not run because their pinned tools were unavailable. The full release gate remains incomplete; see [AUDIT.md](AUDIT.md) and [JSON evidence](docs/security-audit.json).
+
 ## Unreleased — Whisper setup
 
 - Add **Settings → Whisper** with local faster-whisper (default) or an existing OpenAI-compatible Whisper server, API URL, masked optional API key, editable server model picker and request timeout.

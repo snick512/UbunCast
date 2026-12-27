@@ -23,6 +23,7 @@ from .mixing import MixingDialog
 from .pad_transport import PadTransport
 from .metadata import MetadataPage
 from .playlists import PlaylistWorkspace
+from .audio_cable import AudioCablePanel
 
 
 def label(text, name=None):
@@ -331,6 +332,8 @@ class Window(W.QMainWindow):
         layout.addWidget(self.right_meter)
         self.mixing_button = button("Mixing…", self.mixing, accessible_name="Mixing selections", description="Choose Main and recording tracks 2–6 for each input, view all six meters, and configure six-track recording.")
         layout.addWidget(self.mixing_button)
+        self.audio_cable = AudioCablePanel(self.command)
+        layout.addWidget(self.audio_cable)
         self.monitor = W.QCheckBox("Headphone monitor")
         self.monitor.setToolTip("Use headphones. Plays the monitor bus through your default system output.")
         self.monitor.toggled.connect(self.toggle_monitor)
@@ -636,6 +639,13 @@ class Window(W.QMainWindow):
             self.controller.tick()
             self.captures.sync()
             state = self.controller.status()
+            self.audio_cable.update_state(state["audio_cable"])
+            cable_phase = state["audio_cable"]["state"]
+            if cable_phase != getattr(self, "last_cable_phase", "off") and cable_phase == "failed":
+                detail = redact(state["audio_cable"]["error"], self.controller.config.values)
+                self.controller.store.event("audio_cable_error", detail)
+                self.show_notice("Audio cable: " + detail, error=True)
+            self.last_cable_phase = cable_phase
             self.destinations.update_state(state)
             for destination in state["destinations"]:
                 key, phase = destination["id"], destination["state"]

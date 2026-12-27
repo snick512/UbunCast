@@ -55,6 +55,7 @@ DEFAULTS = {
     "video": {"width": 1280, "height": 720, "fps": 30, "background": "#09090d"},
     "audio": {"sample_rate": 48000, "block_ms": 20, "master_gain_db": 0.0,
               "limiter_db": -1.0, "monitor": False, "monitor_gain_db": -12.0},
+    "audio_cable": {"enabled": False},
     "encoder": {"ffmpeg": "ffmpeg", "ffprobe": "ffprobe", "ffplay": "ffplay",
                 "preset": "veryfast", "video_kbps": 4500, "audio_kbps": 192,
                 "crf": 20, "keyframe_seconds": 2},

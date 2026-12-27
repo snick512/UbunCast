@@ -77,6 +77,7 @@ FIELD_HELP = {
     "audio.limiter_db": "The final sample-peak ceiling after sources are mixed. A negative value leaves headroom below 0 dBFS. This is separate from each source's look-ahead limiter and from file true-peak mastering.",
     "audio.monitor": "Plays the monitor bus through the system's default audio output. Use headphones to avoid feedback. This switch does not mute the broadcast.",
     "audio.monitor_gain_db": "Adjusts sources heard through the headphone monitor route. Pads with Play on system output enabled use their normal source / master level. Stream and recording volume is independent.",
+    "audio_cable.enabled": "Creates a virtual microphone named UbunCast for Discord and other applications. It receives the finished Main mix at 48 kHz stereo, including faders, mute and the master safety ceiling. Works independently of headphone monitoring, streaming and recording. Linux requires PipeWire / PulseAudio plus pulseaudio-utils. Disabling the cable or closing UbunCast removes its devices.",
     "encoder.ffmpeg": "The executable used for capture, audio processing and encoding. Leave as ffmpeg unless you need to select a particular installation.",
     "encoder.ffprobe": "The executable used to inspect media files. Leave as ffprobe unless you use a custom installation.",
     "encoder.ffplay": "The executable used for local pad playback and headphone monitoring. Leave as ffplay unless you use a custom installation.",

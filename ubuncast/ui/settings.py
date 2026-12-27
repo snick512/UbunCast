@@ -1,5 +1,5 @@
 from ..config import ACCENTS, NETWORK_OUTPUTS, SAMPLE_PAD_COUNT, CAPTION_MODELS
-from ..qt import QtGui, QtWidgets as W, Signal
+from ..qt import Qt, QtCore, QtGui, QtWidgets as W, Signal
 from ..security import hash_password, redact
 from .forms import CenteredDialog, Form
 from .help_text import FIELD_HELP
@@ -37,6 +37,14 @@ class SettingsDialog(CenteredDialog):
         buttons.button(W.QDialogButtonBox.StandardButton.Apply).clicked.connect(lambda: self.save(False))
         layout.addWidget(buttons)
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.audio_cable_timer.start(400)
+
+    def hideEvent(self, event):
+        self.audio_cable_timer.stop()
+        super().hideEvent(event)
+
     def build(self):
         f, tabs = self.form, self.tabs
         form = f.page(tabs, "Appearance", "Make the studio your own. Blank custom colors follow the selected mode and accent.")
@@ -65,6 +73,28 @@ class SettingsDialog(CenteredDialog):
         f.add(form, "audio.monitor_gain_db", "Headphone gain", "float", -60, 6, suffix=" dB")
         for binary in ("ffmpeg", "ffprobe", "ffplay"):
             f.add(form, f"encoder.{binary}", f"{binary} executable", "text")
+
+        form = f.page(tabs, "Audio cable", "Use your Main mix as a microphone in Discord, voice calls and other applications. Enable the cable, apply these settings, then choose UbunCast as the other application's input device. The cable works while the studio is open, including when streams and recordings are stopped.")
+        f.add(form, "audio_cable.enabled", "Enable UbunCast microphone", "bool")
+        device = W.QLabel("UbunCast")
+        form.addRow("Input device", device)
+        self.audio_cable_status = W.QLabel()
+        self.audio_cable_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.audio_cable_status.setWordWrap(True)
+        form.addRow("Current status", self.audio_cable_status)
+        note = W.QLabel("Main routing, source faders, mute, master gain and the safety ceiling apply. Headphone monitoring has its own switch. On Linux, PipeWire / PulseAudio and pulseaudio-utils are required. If the cable disconnects, Apply retries the connection. Keep the call application's sound out of Main to avoid sending it back into the call.")
+        note.setWordWrap(True)
+        note.setObjectName("muted")
+        form.addRow(note)
+        from .audio_cable import cable_status_text
+        def update_cable_status():
+            text = cable_status_text(self.controller.engine.audio_cable.status())
+            self.audio_cable_status.setText(text)
+            self.audio_cable_status.setAccessibleName("Audio cable status: " + text)
+        self.audio_cable_timer = QtCore.QTimer(self)
+        self.audio_cable_timer.timeout.connect(update_cable_status)
+        self.finished.connect(self.audio_cable_timer.stop)
+        update_cable_status()
 
         for kind in ("rtmp", "icecast"):
             server_tabs = W.QTabWidget()

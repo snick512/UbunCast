@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-17T01:06:15+00:00",
+  "timestamp_utc": "2026-12-27T13:10:48+00:00",
   "selected_checks_passed": true,
   "regression_suites": "not run",
   "external_scans": "not run; use --external before release",
@@ -16,8 +16,8 @@
     {
       "name": "offline-repository-policy",
       "status": "pass",
-      "files": 161,
-      "python_sources": 57,
+      "files": 255,
+      "python_sources": 86,
       "findings": []
     }
   ],
