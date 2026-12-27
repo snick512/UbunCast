@@ -1,5 +1,40 @@
 # Security policy and audit
 
+## December 27, 2026 — audio cable branch security audit (unreleased)
+
+Reviewed `feature/audio-cable` at base commit
+`9279a4b0da3b2c2db82be03af244394886c7fee0`, with the working-tree fixes
+documented in [AUDIT.md](AUDIT.md). Scope: virtual-device ownership and cleanup,
+native control processes, Main routing, settings persistence, authenticated
+console commands, repository policy / bundled assets, and the inherited
+desktop and Relay regressions. No production endpoint, saved user profile,
+microphone, publishing credential or bucket configuration was used.
+
+| Assessment | Finding and remediation |
+| --- | --- |
+| Low — fixed | **Ambiguous ownership matching:** cleanup accepted an ownership-tag substring anywhere in module arguments. Controlled replies containing a different owner with the same prefix, or the tag inside another property, incorrectly authorized cleanup. Parse the quoted arguments and properties; require one exact device name and one exact ownership property. Refuse duplicate / malformed identities and non-ASCII module IDs. This is local resource-ownership hardening, not a demonstrated remote privilege escalation. |
+| Low — fixed | **Unbounded control-output capture:** the three-second `pactl` timeout did not bound captured stdout / stderr. Replace whole-response capture with a combined 1 MiB budget, bounded reads, explicit UTF-8 replacement, closed stdin, a child-I/O deadline and child cleanup on timeout / overflow. This bounds retained response data, not the audio server's or child process's total memory. |
+
+Validation: **34 audio cable / security tests passed**, including 16 new
+adversarial checks. Complete discovery covered **258 desktop and 157 Relay
+tests**. Supplementary runs with the installed system JavaScriptCore and bundled
+Node runtimes recovered every optional JavaScript skip: **412 of 415 distinct
+tests passed**, two Relay TCP integration tests remain skipped, and one desktop
+mobile-recording test is blocked by the socket sandbox. That same desktop
+`PermissionError` was reproduced on an unchanged snapshot of the reviewed base.
+Repository policy / bundled asset integrity, Python compilation, shell syntax
+and CLI checks passed. Full counts and test IDs are in
+[docs/security-audit.json](docs/security-audit.json).
+
+**The full release gate has not passed.** Bandit and pip-audit are unavailable;
+isolated installation attempts could not resolve their pinned versions from the
+available package index. No fresh dependency-advisory, native CVE, live TLS,
+physical-device or Discord registration clearance is claimed. Run
+`make security-full` on a host with the required tools and socket / audio-server
+access. The ownership marker is resource attribution within a trusted audio
+session, not authentication against another process sharing that account or a
+malicious audio server. The historical reviews below retain their original scope.
+
 ## December 22, 2026 — follow-up live publishing and captions audit (unreleased)
 
 Reviewed the feature branch at `38eb679b751d18430e29a7f679eef36b0b923ecf`

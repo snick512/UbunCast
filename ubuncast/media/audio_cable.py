@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import deque
 import os
 import select
+import shlex
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,49 @@ SINK_NAME = "ubuncast_main"
 SOURCE_NAME = "ubuncast"
 DEVICE_NAME = "UbunCast"
 BLOCK_BYTES = 960 * 2 * 4  # The shared 20 ms, stereo float32 mixer clock.
+CONTROL_OUTPUT_LIMIT = 1024 * 1024  # Combined stdout / stderr for one pactl call.
+
+
+def _run_control(command, *, timeout=3, env=None, output_limit=CONTROL_OUTPUT_LIMIT):
+    """Read a native control response with both a time and a byte budget."""
+    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, env=env, bufsize=0)
+    output = {process.stdout.fileno(): bytearray(), process.stderr.fileno(): bytearray()}
+    readers = list(output)
+    deadline, size = time.monotonic() + timeout, 0
+    try:
+        while readers:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(command, timeout)
+            ready, _, _ = select.select(readers, [], [], min(.1, remaining))
+            for descriptor in ready:
+                chunk = os.read(descriptor, min(65536, output_limit - size + 1))
+                if not chunk:
+                    readers.remove(descriptor)
+                    continue
+                size += len(chunk)
+                if size > output_limit:
+                    raise RuntimeError("Audio cable control output exceeded its safety limit.")
+                output[descriptor].extend(chunk)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 and process.poll() is None:
+            raise subprocess.TimeoutExpired(command, timeout)
+        result = process.wait(timeout=max(.01, remaining))
+        return subprocess.CompletedProcess(command, result,
+            output[process.stdout.fileno()].decode("utf-8", errors="replace"),
+            output[process.stderr.fileno()].decode("utf-8", errors="replace"))
+    finally:
+        try:
+            if process.poll() is None:
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass
+                process.wait(timeout=1)
+        finally:
+            process.stdout.close()
+            process.stderr.close()
 
 
 class _Cancelled(Exception):
@@ -85,8 +129,8 @@ class AudioCable:
     @staticmethod
     def _pactl(*arguments):
         try:
-            result = subprocess.run(["pactl", *arguments], capture_output=True, text=True,
-                                    timeout=3, env={**os.environ, "LC_ALL": "C"})
+            result = _run_control(["pactl", *arguments], timeout=3,
+                                  env={**os.environ, "LC_ALL": "C"})
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError("The audio server did not respond. Check PipeWire / PulseAudio and try again.") from exc
         if result.returncode:
@@ -96,7 +140,7 @@ class AudioCable:
 
     def _load(self, modules, module, marker, *arguments):
         identifier = self._pactl("load-module", module, marker, *arguments)
-        if not identifier.isdecimal():
+        if not identifier.isascii() or not identifier.isdecimal():
             raise RuntimeError("The audio server did not return a module identifier.")
         modules.append((identifier, module, marker))
 
@@ -163,6 +207,24 @@ class AudioCable:
             if pending and time.monotonic() - blocked_since > 1:
                 raise RuntimeError("Audio cable stopped accepting sound. Check the audio server and try again.")
 
+    def _owns_arguments(self, arguments, marker):
+        """Require an exact, unambiguous device name and ownership property."""
+        try:
+            values = shlex.split(arguments)
+            key = marker.split("=", 1)[0]
+            if key not in {"sink_name", "source_name"}:
+                return False
+            if [item for item in values if item.startswith(key + "=")] != [marker]:
+                return False
+            property_key = "sink_properties=" if key == "sink_name" else "source_properties="
+            properties = [item[len(property_key):] for item in values if item.startswith(property_key)]
+            if len(properties) != 1:
+                return False
+            owners = [item for item in shlex.split(properties[0]) if item.startswith("ubuncast.owner=")]
+            return owners == [self._owner]
+        except ValueError:
+            return False
+
     def _cleanup(self, process, modules):
         problems = []
         if process:
@@ -190,7 +252,7 @@ class AudioCable:
                         current[fields[0]] = (fields[1], fields[2])
                 for identifier, module, marker in reversed(modules):
                     actual = current.get(identifier)
-                    if actual and actual[0] == module and marker in actual[1].split() and self._owner in actual[1]:
+                    if actual and actual[0] == module and self._owns_arguments(actual[1], marker):
                         try:
                             self._pactl("unload-module", identifier)
                         except (RuntimeError, OSError) as exc:

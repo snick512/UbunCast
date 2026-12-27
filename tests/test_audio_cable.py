@@ -61,7 +61,7 @@ class CableTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.path = Path(self.temporary.name) / "main.pcm"
         self.server, self.cable, self.processes = AudioServer(), AudioCable(), []
-        self.native = patch("ubuncast.media.audio_cable.subprocess.run", side_effect=self.server.run)
+        self.native = patch("ubuncast.media.audio_cable._run_control", side_effect=self.server.run)
         self.which = patch("ubuncast.media.audio_cable.shutil.which", side_effect=lambda name: "/usr/bin/" + name)
         self.platform = patch("ubuncast.media.audio_cable.sys.platform", "linux")
         self.player = patch.object(self.cable, "_start_process", side_effect=self.start_receiver)
@@ -216,7 +216,7 @@ class CableTests(unittest.TestCase):
         self.assertEqual(self.server.modules, {})
 
     def test_native_control_timeout_has_actionable_failure(self):
-        with patch("ubuncast.media.audio_cable.subprocess.run", side_effect=subprocess.TimeoutExpired("pactl", 3)):
+        with patch("ubuncast.media.audio_cable._run_control", side_effect=subprocess.TimeoutExpired("pactl", 3)):
             self.cable.configure(True)
             self.wait_for(lambda: self.cable.status()["state"] == "failed")
         self.assertIn("did not respond", self.cable.status()["error"])

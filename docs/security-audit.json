@@ -1,8 +1,24 @@
 {
-  "timestamp_utc": "2026-12-17T01:03:31+00:00",
-  "selected_checks_passed": true,
-  "regression_suites": "requested",
-  "external_scans": "not run; use --external before release",
+  "timestamp_utc": "2026-12-27T13:14:09+00:00",
+  "review_date": "2026-12-27",
+  "review_timezone": "America/New_York",
+  "source": {
+    "branch": "feature/audio-cable",
+    "reviewed_base_commit": "9279a4b0da3b2c2db82be03af244394886c7fee0",
+    "working_tree_security_fixes": true,
+    "source_sha256": {
+      "ubuncast/media/audio_cable.py": "5b1f954d0d3fb5fe59136adfcb523dd8cafe454e3ec39de3888db58faf2d8be2",
+      "tests/test_audio_cable.py": "24d9d674f65122ef868e5fce882b2c6fffe2e537cbd67a05ab0c0567230d58f2",
+      "tests/test_audio_cable_security.py": "f87e1aa2bebbd978b311845754290a17f1cd6c76b0daeaf8f73d4108b3a82ed9"
+    },
+    "runtime_dependencies_changed": false,
+    "main_branch_modified": false
+  },
+  "selected_checks_passed": false,
+  "release_gate_passed": false,
+  "regression_suites": "requested; complete discovery executed in isolated unittest batches with supplementary JavaScript runtimes",
+  "runner": "unittest.TextTestRunner; all executed modules and supplemental test IDs are recorded below",
+  "external_scans": "requested; Bandit and pip-audit unavailable; independent pinned-tool installation attempts failed",
   "python": "3.14.4",
   "installed_package_inventory": {
     "PySide6": "6.12.1",
@@ -12,24 +28,585 @@
     "numpy": "2.5.5",
     "PyMySQL": "not installed"
   },
+  "optional_package_inventory": {
+    "faster-whisper": "1.2.1",
+    "ctranslate2": "4.9.4",
+    "tokenizers": "0.23.3",
+    "onnxruntime": "1.32.0",
+    "av": "19.1.0",
+    "requests": "not installed",
+    "pip": "25.1.1"
+  },
+  "native_tools": {
+    "ffmpeg": "8.0.1-3ubuntu2",
+    "pactl": "17.0",
+    "pacat": "17.0",
+    "supplemental_node": "v24.22.3"
+  },
+  "summary": {
+    "scope": "Audio cable branch security / resource-ownership controls and inherited repository regression boundaries",
+    "findings_fixed": 2,
+    "finding_severity": "low",
+    "audio_focused_tests": 34,
+    "distinct_tests_discovered": 415,
+    "distinct_tests_verified_passing": 412,
+    "blocked_desktop_socket_checks": 1,
+    "skipped_relay_socket_checks": 2,
+    "all_optional_javascript_skips_rechecked": true,
+    "fresh_dependency_advisories_verified": false
+  },
+  "findings": [
+    {
+      "id": "AC-2026-01",
+      "severity": "low",
+      "status": "fixed_in_working_tree",
+      "path": "ubuncast/media/audio_cable.py",
+      "function": "AudioCable._owns_arguments / AudioCable._cleanup",
+      "title": "Ambiguous local audio-module ownership matching",
+      "before_fix_reproduced": true,
+      "reproduction": "Controlled module-list replies accepted a foreign owner prefix and ownership text inside another property; no real audio device was affected.",
+      "remediation": "Parse quoted module arguments / properties; require unique exact device names and ownership properties; reject malformed identities and non-ASCII module identifiers.",
+      "trust_scope": "Trusted local audio-server session; no remote privilege escalation demonstrated."
+    },
+    {
+      "id": "AC-2026-02",
+      "severity": "low",
+      "status": "fixed_in_working_tree",
+      "path": "ubuncast/media/audio_cable.py",
+      "function": "_run_control / AudioCable._pactl",
+      "title": "Unbounded native control-response capture",
+      "before_fix_reproduced": true,
+      "reproduction": "The unchanged base accepted a controlled response exceeding 1 MiB. A real child-process fixture now verifies overflow rejection and process cleanup.",
+      "remediation": "Combined 1 MiB stdout/stderr budget, three-second child-I/O deadline, closed stdin, replacement UTF-8 decoding, kill/reap and pipe cleanup on failures.",
+      "trust_scope": "Defensive resource hardening against a noisy/malformed trusted executable or audio-server response; not an OS process-memory sandbox."
+    }
+  ],
   "checks": [
     {
       "name": "offline-repository-policy",
       "status": "pass",
-      "files": 161,
-      "python_sources": 57,
+      "files": 255,
+      "python_sources": 86,
       "findings": []
     },
     {
-      "name": "desktop-regressions",
+      "name": "audio-cable-security-regressions",
       "status": "pass",
-      "detail": "This plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\nThis plugin does not support propagateSizeHints()\n----------------------------------------------------------------------\nRan 162 tests in 286.296s\n\nOK (skipped=1)\n"
+      "subset_of": "desktop-regressions",
+      "tests_run": 34,
+      "passed": 34,
+      "failed": 0,
+      "test_ids": [
+        "tests.test_audio_cable.CableConfigTests.test_opt_in_preference_round_trip_and_strict_type",
+        "tests.test_audio_cable.CableDesktopTests.test_dashboard_and_settings_persist_preference_without_restart_of_outputs",
+        "tests.test_audio_cable.CableDesktopTests.test_engine_start_restores_enabled_cable_and_shutdown_closes_it",
+        "tests.test_audio_cable.CableDesktopTests.test_finished_main_mix_obeys_routes_gain_mute_and_master_ceiling",
+        "tests.test_audio_cable.CableTests.test_blocked_playback_cannot_hold_up_mixer_or_shutdown",
+        "tests.test_audio_cable.CableTests.test_disable_during_startup_cancels_without_creating_source",
+        "tests.test_audio_cable.CableTests.test_disabled_cable_does_not_touch_audio_server",
+        "tests.test_audio_cable.CableTests.test_existing_source_is_never_reused_or_unloaded",
+        "tests.test_audio_cable.CableTests.test_missing_utilities_fail_only_cable_without_native_calls",
+        "tests.test_audio_cable.CableTests.test_named_source_receives_exact_main_pcm_and_disable_removes_owned_modules",
+        "tests.test_audio_cable.CableTests.test_native_control_timeout_has_actionable_failure",
+        "tests.test_audio_cable.CableTests.test_non_linux_has_actionable_error",
+        "tests.test_audio_cable.CableTests.test_partial_startup_failure_cleans_sink_and_can_retry",
+        "tests.test_audio_cable.CableTests.test_playback_command_targets_only_cable_with_shared_pcm_format",
+        "tests.test_audio_cable.CableTests.test_playback_disconnect_reports_error_and_removes_devices",
+        "tests.test_audio_cable.CableTests.test_queue_is_bounded_and_retains_latest_blocks",
+        "tests.test_audio_cable.CableTests.test_recycled_module_ids_and_other_instance_ownership_are_not_unloaded",
+        "tests.test_audio_cable.CableTests.test_reenable_during_shutdown_replaces_devices_and_close_removes_them",
+        "tests.test_audio_cable_security.CableConsoleSecurityTests.test_audio_cable_action_requires_authentication_and_csrf",
+        "tests.test_audio_cable_security.CableConsoleSecurityTests.test_authorized_control_works_and_revocation_blocks_subsequent_changes",
+        "tests.test_audio_cable_security.CableConsoleSecurityTests.test_cross_origin_requests_cannot_enable_the_virtual_microphone",
+        "tests.test_audio_cable_security.CableControlSecurityTests.test_child_cannot_read_the_applications_stdin",
+        "tests.test_audio_cable_security.CableControlSecurityTests.test_malformed_utf8_is_decoded_without_crashing_the_worker",
+        "tests.test_audio_cable_security.CableControlSecurityTests.test_output_budget_is_combined_across_both_pipes",
+        "tests.test_audio_cable_security.CableControlSecurityTests.test_stdout_and_stderr_floods_are_rejected_and_children_reaped",
+        "tests.test_audio_cable_security.CableControlSecurityTests.test_stdout_stderr_and_literal_arguments_are_preserved",
+        "tests.test_audio_cable_security.CableControlSecurityTests.test_unterminated_or_silent_commands_time_out_and_are_reaped",
+        "tests.test_audio_cable_security.CableOwnershipSecurityTests.test_duplicate_or_embedded_device_names_are_refused",
+        "tests.test_audio_cable_security.CableOwnershipSecurityTests.test_duplicate_owners_and_property_groups_are_refused",
+        "tests.test_audio_cable_security.CableOwnershipSecurityTests.test_exact_owned_sink_and_source_can_be_removed",
+        "tests.test_audio_cable_security.CableOwnershipSecurityTests.test_malformed_quoting_and_wrong_property_kind_fail_closed",
+        "tests.test_audio_cable_security.CableOwnershipSecurityTests.test_non_ascii_module_identifiers_are_refused",
+        "tests.test_audio_cable_security.CableOwnershipSecurityTests.test_owner_prefix_or_suffix_does_not_authorize_cleanup",
+        "tests.test_audio_cable_security.CableOwnershipSecurityTests.test_owner_text_inside_another_property_does_not_authorize_cleanup"
+      ]
+    },
+    {
+      "name": "desktop-regressions",
+      "status": "blocked",
+      "primary_counts": {
+        "tests_run": 258,
+        "passed_tests": 256,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 1
+      },
+      "effective_counts": {
+        "tests_run": 258,
+        "passed_tests": 257,
+        "failures": 0,
+        "blocked": 1,
+        "skipped": 0
+      },
+      "batches": [
+        {
+          "group": "capture",
+          "modules": [
+            "test_destinations",
+            "test_media",
+            "test_multitrack",
+            "test_network_buffer",
+            "test_network_startup",
+            "test_remote_recording",
+            "test_remote_recording_security",
+            "test_replay"
+          ],
+          "tests_run": 47,
+          "passed": false,
+          "passed_tests": 46,
+          "failures": 0,
+          "errors": 1,
+          "skipped": 0,
+          "expected_failures": 0,
+          "unexpected_successes": 0,
+          "problems": [
+            {
+              "test": "tests.test_remote_recording.RelayIntegrationTests.test_mobile_only_capture_and_phone_stop",
+              "kind": "error",
+              "exception": "PermissionError"
+            }
+          ],
+          "skip_details": []
+        },
+        {
+          "group": "captions",
+          "modules": [
+            "test_captions",
+            "test_metadata",
+            "test_now_playing",
+            "test_whisper_api"
+          ],
+          "tests_run": 49,
+          "passed": true,
+          "passed_tests": 49,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "expected_failures": 0,
+          "unexpected_successes": 0,
+          "problems": [],
+          "skip_details": []
+        },
+        {
+          "group": "studio",
+          "modules": [
+            "test_accessibility",
+            "test_audio_cable",
+            "test_audio_cable_security",
+            "test_config_storage",
+            "test_console_accessibility",
+            "test_desktop",
+            "test_migration",
+            "test_pad_loop",
+            "test_pad_transport",
+            "test_playlist_actions",
+            "test_playlist_workspace",
+            "test_playlists",
+            "test_sample_pad",
+            "test_security_audit_tool",
+            "test_security_checkpoints",
+            "test_security_console",
+            "test_security_transport",
+            "test_starter_sounds",
+            "test_video_pad",
+            "test_voice_isolation"
+          ],
+          "tests_run": 162,
+          "passed": true,
+          "passed_tests": 161,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 1,
+          "expected_failures": 0,
+          "unexpected_successes": 0,
+          "problems": [],
+          "skip_details": [
+            {
+              "test": "tests.test_console_accessibility.ConsoleAccessibilityTests.test_actual_console_script_preserves_focus_and_exposes_actions_and_meter_values",
+              "reason": "JavaScriptCore test runtime is not installed"
+            }
+          ]
+        }
+      ],
+      "supplemental_run": {
+        "tests": [
+          "tests.test_console_accessibility.ConsoleAccessibilityTests.test_actual_console_script_preserves_focus_and_exposes_actions_and_meter_values",
+          "tests.test_console_accessibility.ConsoleAccessibilityTests.test_live_regions_and_tab_relations_exist_before_updates"
+        ],
+        "tests_run": 2,
+        "passed_tests": 2,
+        "exit_code": 0,
+        "runtime": "system Python / JavaScriptCore 4.1",
+        "command": "python3 -m unittest tests.test_console_accessibility -v"
+      },
+      "recovered_skips": [
+        "tests.test_console_accessibility.ConsoleAccessibilityTests.test_actual_console_script_preserves_focus_and_exposes_actions_and_meter_values"
+      ],
+      "baseline_reproduction": {
+        "source_commit": "9279a4b0da3b2c2db82be03af244394886c7fee0",
+        "test": "tests.test_remote_recording.RelayIntegrationTests.test_mobile_only_capture_and_phone_stop",
+        "exit_code": 1,
+        "same_socket_permission_error": true
+      },
+      "detail": "The one remaining error is socket creation denied by the sandbox; reproduced on an unchanged base snapshot."
     },
     {
       "name": "relay-regressions",
       "status": "pass",
-      "detail": "/usr/lib/python3.14/re/_parser.py:113: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fdc5e25b790>\n  def __init__(self, state, data=None):\nResourceWarning: Enable tracemalloc to get the object allocation traceback\n----------------------------------------------------------------------\nRan 53 tests in 3.375s\n\nOK (skipped=8)\n"
+      "primary_counts": {
+        "tests_run": 157,
+        "passed_tests": 125,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 32
+      },
+      "effective_counts": {
+        "tests_run": 157,
+        "passed_tests": 155,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 2
+      },
+      "primary_batch": {
+        "group": "relay",
+        "modules": [
+          "test_audience_captions",
+          "test_audit_regressions",
+          "test_config_security",
+          "test_database_migration",
+          "test_delivery",
+          "test_delivery_dashboard",
+          "test_http_viewer",
+          "test_mobile_access",
+          "test_mobile_browser_ingest",
+          "test_mobile_dashboard",
+          "test_mobile_frontend",
+          "test_mobile_stacking",
+          "test_mobile_websocket",
+          "test_recording",
+          "test_recording_dashboard",
+          "test_rtmp_media",
+          "test_runtime_cli",
+          "test_s3",
+          "test_security_checkpoints",
+          "test_viewer_script",
+          "test_whisper_api"
+        ],
+        "tests_run": 157,
+        "passed": true,
+        "passed_tests": 125,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 32,
+        "expected_failures": 0,
+        "unexpected_successes": 0,
+        "problems": [],
+        "skip_details": [
+          {
+            "test": "tests.test_delivery_dashboard.DeliveryDashboardTests.test_s3_settings_save_and_local_playback_preserves_saved_credentials",
+            "reason": "JavaScriptCore is optional for dashboard behavior tests"
+          },
+          {
+            "test": "tests.test_delivery_dashboard.DeliveryDashboardTests.test_selector_preserves_s3_choice_and_can_switch_to_local_playback",
+            "reason": "JavaScriptCore is optional for dashboard behavior tests"
+          },
+          {
+            "test": "tests.test_delivery_dashboard.DeliveryDashboardTests.test_whisper_backend_model_and_key_removal_controls",
+            "reason": "JavaScriptCore is optional for dashboard behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_dashboard.MobileDashboardTests.test_access_settings_use_scoped_action_and_do_not_change_desktop_settings",
+            "reason": "JavaScriptCore is optional for dashboard behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_dashboard.MobileDashboardTests.test_mobile_tab_enter_key_saves_only_mobile_policy",
+            "reason": "JavaScriptCore is optional for dashboard behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileFrontendTests.test_android_webm_audio_only_and_mute_controls",
+            "reason": "JavaScriptCore is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileFrontendTests.test_camera_switch_preserves_microphone_mute",
+            "reason": "JavaScriptCore is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileFrontendTests.test_camera_switch_reconnects_and_stops_old_capture",
+            "reason": "JavaScriptCore is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileFrontendTests.test_connection_failure_surfaces_current_publishing_policy_error",
+            "reason": "JavaScriptCore is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileFrontendTests.test_encoder_setup_rejection_is_not_overwritten_by_socket_close",
+            "reason": "JavaScriptCore is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileFrontendTests.test_password_is_not_saved_in_browser_storage",
+            "reason": "JavaScriptCore is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileFrontendTests.test_quality_presets_honor_the_relay_limits",
+            "reason": "JavaScriptCore is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileFrontendTests.test_safari_uses_mp4_without_requesting_camera_until_user_action",
+            "reason": "JavaScriptCore is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileFrontendTests.test_socket_error_and_close_preserve_actionable_proxy_diagnosis",
+            "reason": "JavaScriptCore is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileFrontendTests.test_stop_during_camera_permission_cannot_start_a_late_broadcast",
+            "reason": "JavaScriptCore is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileFrontendTests.test_upload_backlog_and_insecure_context_stop_cleanly",
+            "reason": "JavaScriptCore is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileViewfinderTests.test_capture_modes_and_socket_start_match_the_selected_orientation",
+            "reason": "Node is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileViewfinderTests.test_immersive_fallback_preserves_capture_and_exits_on_stop",
+            "reason": "Node is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileViewfinderTests.test_landscape_falls_back_to_native_camera_and_avoids_level_3_h264",
+            "reason": "Node is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_mobile_frontend.MobileViewfinderTests.test_native_fullscreen_external_exit_and_rejected_request_fallback",
+            "reason": "Node is optional for browser behavior tests"
+          },
+          {
+            "test": "tests.test_recording_dashboard.RecordingDashboardTests.test_complete_archive_has_private_mp4_download_and_interrupted_archive_has_retry",
+            "reason": "JavaScriptCore is optional for dashboard behavior tests"
+          },
+          {
+            "test": "tests.test_recording_dashboard.RecordingDashboardTests.test_recording_preferences_and_live_controls_use_saved_settings",
+            "reason": "JavaScriptCore is optional for dashboard behavior tests"
+          },
+          {
+            "test": "tests.test_rtmp_media.NetworkTests.test_real_ffmpeg_publisher_and_wrong_key",
+            "reason": "Real TCP publishing requires local socket permission and FFmpeg"
+          },
+          {
+            "test": "tests.test_runtime_cli.HTTPNetworkTests.test_real_http_listener_and_login",
+            "reason": "Real HTTP serving requires local socket permission"
+          },
+          {
+            "test": "tests.test_viewer_script.ViewerControlTests.test_caption_toggle_syncs_with_track_list_and_native_menu",
+            "reason": "Node is optional for JavaScript behavior tests"
+          },
+          {
+            "test": "tests.test_viewer_script.ViewerControlTests.test_picture_in_picture_native_events_error_and_offline",
+            "reason": "Node is optional for JavaScript behavior tests"
+          },
+          {
+            "test": "tests.test_viewer_script.ViewerControlTests.test_session_master_switches_aspect_and_retains_caption_choice",
+            "reason": "Node is optional for JavaScript behavior tests"
+          },
+          {
+            "test": "tests.test_viewer_script.ViewerControlTests.test_webkit_fallback_unsupported_and_audio_only",
+            "reason": "Node is optional for JavaScript behavior tests"
+          },
+          {
+            "test": "tests.test_viewer_script.ViewerScriptTests.test_all_shipped_javascript_parses",
+            "reason": "JavaScriptCore is optional for JavaScript behavior tests"
+          },
+          {
+            "test": "tests.test_viewer_script.ViewerScriptTests.test_bucket_only_playback_reconnects_without_any_relay_requests",
+            "reason": "JavaScriptCore is optional for JavaScript behavior tests"
+          },
+          {
+            "test": "tests.test_viewer_script.ViewerScriptTests.test_https_viewer_explains_mixed_content_configuration",
+            "reason": "JavaScriptCore is optional for JavaScript behavior tests"
+          },
+          {
+            "test": "tests.test_viewer_script.ViewerScriptTests.test_stale_cached_online_status_does_not_claim_a_live_broadcast",
+            "reason": "JavaScriptCore is optional for JavaScript behavior tests"
+          }
+        ]
+      },
+      "supplemental_runs": [
+        {
+          "tests": [
+            "tests.test_delivery_dashboard.DeliveryDashboardTests.test_s3_settings_save_and_local_playback_preserves_saved_credentials",
+            "tests.test_delivery_dashboard.DeliveryDashboardTests.test_selector_preserves_s3_choice_and_can_switch_to_local_playback",
+            "tests.test_delivery_dashboard.DeliveryDashboardTests.test_whisper_backend_model_and_key_removal_controls",
+            "tests.test_mobile_dashboard.MobileDashboardTests.test_access_settings_use_scoped_action_and_do_not_change_desktop_settings",
+            "tests.test_mobile_dashboard.MobileDashboardTests.test_mobile_tab_enter_key_saves_only_mobile_policy",
+            "tests.test_mobile_frontend.MobileFrontendTests.test_android_webm_audio_only_and_mute_controls",
+            "tests.test_mobile_frontend.MobileFrontendTests.test_camera_switch_preserves_microphone_mute",
+            "tests.test_mobile_frontend.MobileFrontendTests.test_camera_switch_reconnects_and_stops_old_capture",
+            "tests.test_mobile_frontend.MobileFrontendTests.test_connection_failure_surfaces_current_publishing_policy_error",
+            "tests.test_mobile_frontend.MobileFrontendTests.test_encoder_setup_rejection_is_not_overwritten_by_socket_close",
+            "tests.test_mobile_frontend.MobileFrontendTests.test_password_is_not_saved_in_browser_storage",
+            "tests.test_mobile_frontend.MobileFrontendTests.test_quality_presets_honor_the_relay_limits",
+            "tests.test_mobile_frontend.MobileFrontendTests.test_safari_uses_mp4_without_requesting_camera_until_user_action",
+            "tests.test_mobile_frontend.MobileFrontendTests.test_socket_error_and_close_preserve_actionable_proxy_diagnosis",
+            "tests.test_mobile_frontend.MobileFrontendTests.test_stop_during_camera_permission_cannot_start_a_late_broadcast",
+            "tests.test_mobile_frontend.MobileFrontendTests.test_upload_backlog_and_insecure_context_stop_cleanly",
+            "tests.test_recording_dashboard.RecordingDashboardTests.test_complete_archive_has_private_mp4_download_and_interrupted_archive_has_retry",
+            "tests.test_recording_dashboard.RecordingDashboardTests.test_recording_preferences_and_live_controls_use_saved_settings",
+            "tests.test_viewer_script.ViewerScriptTests.test_all_shipped_javascript_parses",
+            "tests.test_viewer_script.ViewerScriptTests.test_bucket_only_playback_reconnects_without_any_relay_requests",
+            "tests.test_viewer_script.ViewerScriptTests.test_https_viewer_explains_mixed_content_configuration",
+            "tests.test_viewer_script.ViewerScriptTests.test_stale_cached_online_status_does_not_claim_a_live_broadcast"
+          ],
+          "tests_run": 22,
+          "exit_code": 0,
+          "interpreter": "system Python",
+          "runtime": "JavaScriptCore 4.1"
+        },
+        {
+          "tests": [
+            "tests.test_mobile_frontend.MobileViewfinderTests.test_capture_modes_and_socket_start_match_the_selected_orientation",
+            "tests.test_mobile_frontend.MobileViewfinderTests.test_immersive_fallback_preserves_capture_and_exits_on_stop",
+            "tests.test_mobile_frontend.MobileViewfinderTests.test_landscape_falls_back_to_native_camera_and_avoids_level_3_h264",
+            "tests.test_mobile_frontend.MobileViewfinderTests.test_native_fullscreen_external_exit_and_rejected_request_fallback",
+            "tests.test_viewer_script.ViewerControlTests.test_caption_toggle_syncs_with_track_list_and_native_menu",
+            "tests.test_viewer_script.ViewerControlTests.test_picture_in_picture_native_events_error_and_offline",
+            "tests.test_viewer_script.ViewerControlTests.test_session_master_switches_aspect_and_retains_caption_choice",
+            "tests.test_viewer_script.ViewerControlTests.test_webkit_fallback_unsupported_and_audio_only"
+          ],
+          "tests_run": 8,
+          "exit_code": 0,
+          "interpreter": "system Python",
+          "runtime": "bundled Node v24.22.3"
+        }
+      ],
+      "recovered_skips": [
+        "tests.test_delivery_dashboard.DeliveryDashboardTests.test_s3_settings_save_and_local_playback_preserves_saved_credentials",
+        "tests.test_delivery_dashboard.DeliveryDashboardTests.test_selector_preserves_s3_choice_and_can_switch_to_local_playback",
+        "tests.test_delivery_dashboard.DeliveryDashboardTests.test_whisper_backend_model_and_key_removal_controls",
+        "tests.test_mobile_dashboard.MobileDashboardTests.test_access_settings_use_scoped_action_and_do_not_change_desktop_settings",
+        "tests.test_mobile_dashboard.MobileDashboardTests.test_mobile_tab_enter_key_saves_only_mobile_policy",
+        "tests.test_mobile_frontend.MobileFrontendTests.test_android_webm_audio_only_and_mute_controls",
+        "tests.test_mobile_frontend.MobileFrontendTests.test_camera_switch_preserves_microphone_mute",
+        "tests.test_mobile_frontend.MobileFrontendTests.test_camera_switch_reconnects_and_stops_old_capture",
+        "tests.test_mobile_frontend.MobileFrontendTests.test_connection_failure_surfaces_current_publishing_policy_error",
+        "tests.test_mobile_frontend.MobileFrontendTests.test_encoder_setup_rejection_is_not_overwritten_by_socket_close",
+        "tests.test_mobile_frontend.MobileFrontendTests.test_password_is_not_saved_in_browser_storage",
+        "tests.test_mobile_frontend.MobileFrontendTests.test_quality_presets_honor_the_relay_limits",
+        "tests.test_mobile_frontend.MobileFrontendTests.test_safari_uses_mp4_without_requesting_camera_until_user_action",
+        "tests.test_mobile_frontend.MobileFrontendTests.test_socket_error_and_close_preserve_actionable_proxy_diagnosis",
+        "tests.test_mobile_frontend.MobileFrontendTests.test_stop_during_camera_permission_cannot_start_a_late_broadcast",
+        "tests.test_mobile_frontend.MobileFrontendTests.test_upload_backlog_and_insecure_context_stop_cleanly",
+        "tests.test_mobile_frontend.MobileViewfinderTests.test_capture_modes_and_socket_start_match_the_selected_orientation",
+        "tests.test_mobile_frontend.MobileViewfinderTests.test_immersive_fallback_preserves_capture_and_exits_on_stop",
+        "tests.test_mobile_frontend.MobileViewfinderTests.test_landscape_falls_back_to_native_camera_and_avoids_level_3_h264",
+        "tests.test_mobile_frontend.MobileViewfinderTests.test_native_fullscreen_external_exit_and_rejected_request_fallback",
+        "tests.test_recording_dashboard.RecordingDashboardTests.test_complete_archive_has_private_mp4_download_and_interrupted_archive_has_retry",
+        "tests.test_recording_dashboard.RecordingDashboardTests.test_recording_preferences_and_live_controls_use_saved_settings",
+        "tests.test_viewer_script.ViewerControlTests.test_caption_toggle_syncs_with_track_list_and_native_menu",
+        "tests.test_viewer_script.ViewerControlTests.test_picture_in_picture_native_events_error_and_offline",
+        "tests.test_viewer_script.ViewerControlTests.test_session_master_switches_aspect_and_retains_caption_choice",
+        "tests.test_viewer_script.ViewerControlTests.test_webkit_fallback_unsupported_and_audio_only",
+        "tests.test_viewer_script.ViewerScriptTests.test_all_shipped_javascript_parses",
+        "tests.test_viewer_script.ViewerScriptTests.test_bucket_only_playback_reconnects_without_any_relay_requests",
+        "tests.test_viewer_script.ViewerScriptTests.test_https_viewer_explains_mixed_content_configuration",
+        "tests.test_viewer_script.ViewerScriptTests.test_stale_cached_online_status_does_not_claim_a_live_broadcast"
+      ],
+      "remaining_skips": [
+        {
+          "test": "tests.test_rtmp_media.NetworkTests.test_real_ffmpeg_publisher_and_wrong_key",
+          "reason": "Real TCP publishing requires local socket permission and FFmpeg"
+        },
+        {
+          "test": "tests.test_runtime_cli.HTTPNetworkTests.test_real_http_listener_and_login",
+          "reason": "Real HTTP serving requires local socket permission"
+        }
+      ]
+    },
+    {
+      "name": "environment-dependency-consistency",
+      "status": "pass",
+      "command": ".venv/bin/python -m pip check",
+      "detail": "No broken requirements found. This is dependency consistency, not a vulnerability-advisory assessment."
+    },
+    {
+      "name": "syntax-and-cli",
+      "status": "pass",
+      "commands": [
+        ".venv/bin/python -m compileall -q ubuncast ubuncast-relay/relay",
+        "bash -n install.sh run.sh",
+        "git diff --check",
+        ".venv/bin/python -m ubuncast --version",
+        ".venv/bin/python -m ubuncast --data-dir <isolated-empty-profile> --diagnose"
+      ],
+      "diagnostics": {
+        "exit_code": 0,
+        "profile": "isolated empty profile",
+        "version": "0.0.1.11-alpha",
+        "native_binaries": {
+          "ffmpeg": true,
+          "ffprobe": true,
+          "ffplay": true,
+          "pulse": true,
+          "alsa": true
+        }
+      }
+    },
+    {
+      "name": "release-prerequisites",
+      "status": "pass",
+      "detail": "Checks native TLS option availability only; a real certificate handshake still needs validation."
+    },
+    {
+      "name": "bandit",
+      "status": "fail",
+      "detail": "Required audit tool is not installed. See requirements-security.txt."
+    },
+    {
+      "name": "python-dependency-advisories",
+      "status": "fail",
+      "detail": "Required audit tool is not installed. See requirements-security.txt."
     }
   ],
-  "limits": "Policy scan is not a complete SAST, Git-history secret scan, native/JavaScript CVE scan, penetration test, or compliance certification."
+  "tool_installation_attempts": [
+    {
+      "package": "bandit",
+      "requested_version": "1.8.6",
+      "installed": false,
+      "exit_code": 1,
+      "reason": "The available package index returned no matching distribution for the pinned tool."
+    },
+    {
+      "package": "pip-audit",
+      "requested_version": "2.10.1",
+      "installed": false,
+      "exit_code": 1,
+      "reason": "The available package index returned no matching distribution for the pinned tool."
+    }
+  ],
+  "baseline_findings_reproduction": {
+    "owner_prefix": true,
+    "owner_in_other_property": true,
+    "oversized_control_reply_accepted": true
+  },
+  "limits": [
+    "No fresh third-party dependency advisory or independent Bandit result is available.",
+    "Three real socket integration checks remain unverified; the desktop error reproduces on the unchanged base.",
+    "Virtual microphone registration, Discord selection, production TLS/proxies, hardware devices, GPU/model accuracy, MySQL and native-library CVEs are not certified.",
+    "Audio-server ownership properties are local resource attribution, not authentication against processes sharing the session or a malicious server.",
+    "Control-output limits bound retained replies; they do not sandbox child/server total memory or bound process creation.",
+    "Raw fixture / installation logs remain in private scratch; no saved user profile, production credentials or live service was used."
+  ]
 }

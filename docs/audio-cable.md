@@ -22,7 +22,9 @@ The cable receives the same **48 kHz stereo float PCM Main mix** used by program
 
 Headphone monitoring and **Play on system output** control what you hear locally; they do not enable the cable or determine its contents. The cable works with streams, recording and replay stopped. It adds no encoder, opens no physical capture device and uses a bounded queue on its own worker so a slow or disconnected audio server cannot block the Main mixer.
 
-The enable preference is saved in the existing private JSON settings and restored at the next launch. Disabling the cable or closing the studio stops its playback process and removes the two virtual devices created by that instance. The cable does not issue commands to change system defaults, move existing application streams or edit audio service configuration files. It never unloads pre-existing devices. The studio must remain open while other applications use the cable.
+The enable preference is saved in the existing private JSON settings and restored at the next launch. Disabling the cable or closing the studio stops its playback process and removes the two virtual devices created by that instance. The cable does not issue commands to change system defaults, move existing application streams or edit audio service configuration files. Cleanup checks the saved module ID, module type, exact device name and exact ownership property before unloading. The studio must remain open while other applications use the cable.
+
+Audio-server control replies have a combined 1 MiB stdout / stderr budget and a three-second child-I/O deadline. A noisy or stalled command fails the cable without blocking Main. These limits do not sandbox the audio server or bound all of its memory. The ownership tag is resource attribution within a trusted audio session, not authentication against another process sharing that session. See the [security audit](../AUDIT.md) for scope and remaining checks.
 
 ## Status and troubleshooting
 
