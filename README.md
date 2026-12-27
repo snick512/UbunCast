@@ -1,32 +1,373 @@
 # UbunCast
 
-**[Project website](https://snick512.github.io/UbunCast/) · [Relay guide](ubuncast-relay/README.md) · [Install](#install) · [Quick guide](#quick-guide)**
+### Your sound. Your audience. Your independence.
 
-**Your voice. Your broadcast.**
+**The open-source, audio-first production studio for a decentralized world.**
 
-UbunCast is a Linux desktop studio for internet radio, live talk shows, interviews, and recorded audio casts. Shape your microphone sound, cue music and jingles, stream to several destinations, and keep recordings of the same show. Bring the broadcast-ready sound you shape for RTMP broadcasts and Icecast streams into conversations with peers, friends and family. Use **UbunCast** as an input in other applications where possible, sharing the finished Main mix as a virtual microphone. Broadcast from your phone through Relay and record its original feed on your desktop, independently of your studio recording. Add artwork, titles, a camera, or screen sharing when your audio needs a visual presentation.
+Create the sound you want. Broadcast it wherever you want. Record it, share it, and bring it into everyday conversations.
 
-**Desktop 0.0.2-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+UbunCast brings internet radio, live podcasting, audio production, video broadcasting, and your everyday microphone into one Linux desktop application.
 
-[Studio](#studio) · [Audio cable](#use-ubuncast-as-an-input-in-other-applications) · [Mobile recording](#record-your-mobile-broadcast-on-the-desktop) · [Now playing](#now-playing-overlay) · [Captions](#live-captions) · [Playlists](#playlists-and-real-shuffle) · [Pads](#audio-pad-and-video-pad) · [Voice](#radio-ready-production) · [Mixing](#six-track-mixing) · [Recording](#recording-and-replay) · [Broadcasting](#broadcast-destinations) · [Technical guide](docs/desktop-guide.md)
+**Free and open source · MIT licensed · Linux · Version 0.0.2-alpha**
 
-## What's new in 0.0.2-alpha
+[Explore UbunCast](https://tyclifford.com/UbunCast/) · [Get started](docs/desktop-guide.md) · [Performance results](https://tyclifford.com/UbunCast/performance/)
 
-- **Your studio becomes a microphone.** The optional Linux audio cable exposes **UbunCast** as a microphone input for compatible voice and video calls, meetings and recording applications, using the processed Main mix while streaming and recording can remain stopped.
-- **Keep the phone feed and studio separately.** Record mobile broadcasts automatically or manually on the desktop, allow optional phone start / stop requests, and save MKV / MP4 parts with optional selectable captions, burned-in captions or SRT.
-- **Choose your Whisper setup.** Use local recognition or an existing compatible API server, with model selection shared by studio and mobile recording captions.
-
-See the [release notes](CHANGELOG.md#desktop-002-alpha--2026-12-27) for the full changes, security review and validation limits. Update Desktop and Relay from the same repository revision for mobile recording and Whisper server support.
-
-## Studio
-
-Build a show with scenes and sources on the left, a program preview and audio mixer in the center, and output controls and stereo meters on the right. Keep your voice, music, and jingles on separate faders. Program, Radio, and Monitor routes let you choose what goes to RTMP, Icecast, and your headphones.
+[Install](#install) · [Quick guide](#quick-guide) · [Feature walkthrough](#feature-walkthrough) · [Relay guide](ubuncast-relay/README.md) · [Technical glossary](#technical-glossary)
 
 ![UbunCast Studio running the Night Shift demo with a looping Audio Pad, live mixer meters, six-track recording, and an active replay buffer](docs/screenshots/studio.png)
 
-*The Studio in action: original demo artwork, real audio playback, six-track local recording, and a rolling replay buffer.*
+*UbunCast in action. The screenshots throughout this README are actual application captures from an isolated demo profile with bundled sounds and synthetic media. Broadcast destinations remain stopped.*
 
-The screenshots throughout this guide come from the running application in an isolated demo profile, using bundled sounds and synthetic media. The broadcast servers remain stopped; the microphone menus show setup options without opening a physical microphone.
+---
+
+## Stop building your studio around a platform. Build it around yourself.
+
+Your creativity shouldn't depend on where you broadcast, which application you use to communicate, or whether a platform changes its rules tomorrow.
+
+UbunCast gives you the freedom to create locally, broadcast independently, and choose the infrastructure that delivers your content.
+
+Stream to established platforms. Operate an internet radio station. Host a live show on your own website. Record a podcast without going live at all.
+
+**The studio is yours. The destination is your decision.**
+
+## Meet your audience wherever they are.
+
+Some people want to watch. Others simply want to listen. Some want to join the conversation themselves.
+
+UbunCast lets you manage these experiences from the same studio, with independently controlled audio, video, and recording outputs.
+
+| Your audience | Their experience |
+|---|---|
+| Watching on your website | Live video and program audio through UbunCast Relay |
+| Listening to internet radio | An independently mixed Icecast audio stream |
+| Watching on social platforms | RTMP broadcasts to compatible services |
+| Catching up afterward | Recorded audio, video, and exported replay clips |
+| Speaking with you directly | Your processed UbunCast microphone in compatible applications |
+
+**One studio. Multiple ways to connect.**
+
+## Your best microphone is no longer just for broadcasting.
+
+### Sound like yourself, only better.
+
+The voice you carefully prepare for a podcast, radio show, or live broadcast is the same voice you might want to share with your friends, family, colleagues, and communities.
+
+With the UbunCast audio cable, your entire processed Main mix becomes a virtual microphone.
+
+- Bring your voice processing into meetings and everyday conversations.
+- Share music, sound effects, and audio cues where appropriate.
+- Control your microphone with real-time faders and mute controls.
+- Create a consistent sound across compatible applications.
+
+You don't even need to start a broadcast. Enable the audio cable and select **UbunCast** as your microphone input wherever supported.
+
+Whether you're interviewing someone, playing an online game with friends, teaching a class, or catching up with family, your studio can come along.
+
+*Requires compatible Linux audio infrastructure. Receiving applications may apply their own audio processing or microphone limitations.*
+
+[Discover the UbunCast microphone](docs/audio-cable.md)
+
+---
+
+## Give your voice the production it deserves.
+
+### Radio Ready Production
+
+You shouldn't need a complicated collection of equipment and independent audio applications just to sound clear.
+
+UbunCast includes a configurable voice-production chain designed to help you reduce distracting background noise, improve speech clarity, and control uneven volume.
+
+**Find your sound:**
+
+- **Voice isolation:** Reduce unwanted background noise with local RNNoise processing.
+- **Presence:** Bring speech clarity forward.
+- **Body:** Add warmth and fullness.
+- **Compression:** Manage changes in vocal intensity.
+- **Limiting:** Control peaks and reduce the risk of digital clipping.
+
+Choose how much processing you want. Keep your voice natural, or shape it toward a more polished broadcasting sound.
+
+The processing happens on your computer, without requiring an external voice-processing subscription.
+
+![Microphone Voice isolation settings showing the Balanced RNNoise mode, suppression strength, and inline explanations](docs/screenshots/voice-isolation.png)
+
+![Production tone menu with voice EQ, Presence, Body, EQ width, and second-compressor settings explained inline](docs/screenshots/production-tone.png)
+
+## Your music. Not an algorithm's idea of your music.
+
+### Introducing Real Shuffle
+
+Rediscover the songs you already love.
+
+Real Shuffle is designed to play every available track in your selected playlist before beginning another shuffle cycle. It remembers playback history and gives you control over your listening experience.
+
+Create music rotations, schedule station identifications, insert promotional announcements, or organize your own commercial breaks.
+
+- Search and organize your local music library.
+- Automatically rotate between music and secondary playlists.
+- Display the currently playing artist and song title.
+- Keep your music playing while you work elsewhere in the studio.
+
+A radio station doesn't need to sound repetitive. Neither should your playlist.
+
+![Playlists workspace playing tagged demo music with Real Shuffle, a secondary station-ID playlist, and configurable 30–45 minute rotation breaks](docs/screenshots/playlists.png)
+
+## Turn moments into productions.
+
+Some moments are planned. Others happen live.
+
+UbunCast's **Audio Pads and Video Pads** give you immediate access to the sounds and visuals that shape your show.
+
+Trigger an introduction. Add a subtle background bed. Play a station identification. Introduce a video segment.
+
+Pause, resume, loop, or stop whenever the moment calls for it.
+
+Give your show a recognizable identity without interrupting your workflow.
+
+![Video Pad playing the Station Break demo clip in the program preview while audio mixing, recording, and replay continue](docs/screenshots/video-pad.png)
+
+## Go live wherever life happens.
+
+Your studio doesn't have to remain behind a desk.
+
+UbunCast Relay allows you to broadcast directly from a compatible iPhone or Android browser using its camera and microphone.
+
+Go from your desktop studio to an event, a conversation outdoors, a remote location, or wherever inspiration takes you.
+
+When mobile priority is enabled, your phone can temporarily take over the audience broadcast while the desktop remains connected. Return to the studio when you're ready.
+
+### Keep both perspectives.
+
+Record the original mobile broadcast on your desktop while independently recording your studio production.
+
+Preserve separate material for editing, interviews, documentaries, event coverage, and future publication.
+
+No need to treat everything as one finished recording.
+
+## Make every word more accessible.
+
+### Real-time captions, powered by Whisper.
+
+Content should be accessible to more people, in more environments.
+
+Add live captions to your production, including for audiences watching without sound.
+
+- Choose local Whisper recognition or connect to your own compatible Whisper server.
+- Position captions wherever they fit your presentation.
+- Customize typography, size, colors, and appearance.
+- Search saved transcripts and export subtitles.
+- Include captions in your recordings.
+
+UbunCast Relay also supports optional audience captions for its compatible public viewer.
+
+Local speech recognition keeps the recognition process on your own computer. Accuracy and latency depend on your model, hardware, and audio quality.
+
+**AI that assists your creativity, rather than replacing it.**
+
+## Now playing. Always relevant.
+
+Automatically display the current artist and song title during playlist playback.
+
+Give listeners a way to discover the music they hear, while making your production feel more complete without constantly updating text overlays yourself.
+
+## Record today. Create tomorrow.
+
+Your live production is only the beginning.
+
+UbunCast lets you record independently of broadcasting, preserve six stereo tracks, and save recent material using its replay buffer.
+
+Record your microphone, music, sound effects, and other sources separately. When it's time to edit, you're working with more than a single mixed soundtrack.
+
+**Create once, then reuse your material:**
+
+- Podcast episodes
+- Interviews
+- Radio archives
+- Social media clips
+- Highlight reels
+- Documentary material
+
+Finished recordings are available locally, and you can create a separate publishing copy with loudness normalization.
+
+Your content remains yours to work with.
+
+![Mixing selections with six live meters and independent track assignments for jingles, a video bank, the demo voice signal, and playlist music](docs/screenshots/mixing.png)
+
+## Decentralize your broadcast.
+
+### Introducing UbunCast Relay.
+
+What if your own website could become a broadcasting platform?
+
+UbunCast Relay is an optional, independently hosted server that turns your broadcast into a browser-playable experience.
+
+| Component | What it does |
+|---|---|
+| **UbunCast Studio** | Creates, mixes, records, and broadcasts your production |
+| **UbunCast Relay** | Receives your broadcast, transcodes it, and delivers live media |
+| **Your website** | Gives your audience somewhere independent to watch or listen |
+| **Your Icecast server** | Delivers your separately mixed radio experience |
+
+Use local server storage or compatible object storage and CDN infrastructure to deliver your stream.
+
+Continue broadcasting to established platforms if you want their reach, while developing a direct relationship with your audience through your own domain.
+
+You don't have to abandon the platforms you use today to begin building something independent.
+
+[Explore UbunCast Relay](ubuncast-relay/README.md) · [Explore performance benchmarks](https://tyclifford.com/UbunCast/performance/)
+
+## Where does UbunCast fit?
+
+UbunCast isn't trying to replace every production application. It's designed around a particular philosophy: **audio comes first, creativity comes second to nothing, and distribution remains your choice.**
+
+| Traditional workflow | UbunCast approach |
+|---|---|
+| Video-first streaming software | Audio-first production with optional video |
+| Dedicated internet radio automation | Music management combined with live production |
+| Separate virtual microphone utilities | A virtual microphone connected to your finished studio mix |
+| Standalone recording applications | Local recording and replay integrated into broadcasting |
+| Hosted broadcasting platforms | Optional self-hosted distribution |
+| Cloud-dependent speech recognition | Local or independently configured Whisper recognition |
+| Multiple disconnected tools | An integrated production environment |
+
+For elaborate video effects, GPU encoding, advanced transitions, or comprehensive multitrack editing, specialized applications may still be the better choice.
+
+UbunCast is about bringing essential production tools together without making the workflow unnecessarily complicated.
+
+## Built for people, not just screens.
+
+Technology should adapt to the person using it.
+
+UbunCast includes customizable fonts, adjustable interface sizes, dark and light themes, keyboard navigation, accessible control labels, readable audio meter values, and expandable explanations of production settings.
+
+Accessibility is an ongoing development priority, with automated checks and manual screen-reader validation guiding future improvements.
+
+[Read the accessibility audit](docs/accessibility-and-destinations.md)
+
+## Open source is the way.
+
+No mandatory cloud account. No software subscription. No exclusive broadcasting destination.
+
+UbunCast is released under the MIT license, giving you the freedom to inspect, modify, and build upon the application.
+
+Run it on your own computer. Host the Relay on your own infrastructure. Choose your own services and decide how much of the experience you want to manage yourself.
+
+Hosting, bandwidth, storage, and third-party services may carry their own costs.
+
+---
+
+## Start creating.
+
+Whether you're a broadcaster, musician, podcaster, educator, independent journalist, community organizer, or someone who simply enjoys experimenting with audio:
+
+**Make something worth listening to.**
+
+[Get UbunCast](https://github.com/snick512/UbunCast) · [Visit the website](https://tyclifford.com/UbunCast/) · [Read the installation guide](docs/desktop-guide.md#install-and-launch)
+
+*Your creativity deserves its own frequency.*
+
+---
+
+## Feature walkthrough
+
+A practical look at the tools behind the experience. For detailed settings, troubleshooting and examples, see the [complete desktop guide](docs/desktop-guide.md).
+
+[Studio](#studio) · [Voice isolation](#voice-isolation) · [Production tone](#production-tone) · [Audio cable](#use-ubuncast-as-an-input-in-other-applications) · [Playlists](#playlists-and-real-shuffle) · [Pads](#audio-pad-and-video-pad) · [Captions](#live-captions) · [Now playing](#now-playing-overlay) · [Mixing](#six-track-mixing) · [Recording](#recording-and-replay) · [Destinations](#broadcast-destinations) · [Relay](#relay-broadcast-on-your-own-website)
+
+### What's new in 0.0.2-alpha
+
+The audio cable exposes the Main mix to compatible applications, mobile recording can capture the phone feed independently of the studio, and Whisper supports local model selection or a compatible API server. Update Desktop and Relay from the same repository revision for these shared features. [Release notes](CHANGELOG.md#desktop-002-alpha--2026-12-27)
+
+### Studio
+
+Scenes, sources, preview, faders and stereo meters form the production workspace. Add microphones, audio, images, camera, screen capture, and text. Independently route sources to Program (Main), Radio (Icecast), and Monitor (headphones). [Sources and scenes](docs/desktop-guide.md#sources-and-scenes) · [Audio routes](docs/desktop-guide.md#independent-audio-routes)
+
+### Voice isolation
+
+The Radio Ready Production preset helps shape new microphone sources. Choose Economy, Balanced (bundled RNNoise on CPU), or Increased processing power; adjust suppression to balance noise reduction and natural speech. Filtering and a gentle gate manage unwanted frequencies and quiet passages. Effects are processed once per source and shared across routed outputs.
+
+### Production tone
+
+Presence emphasizes speech clarity; Body shapes warmth and fullness. EQ width adjusts how broadly those controls affect nearby frequencies. Compression evens out loud and quiet passages; limiting controls peaks. Each stage can be toggled and has inline explanations. Set hardware input gain carefully: processing cannot repair a clipped input.
+
+[Radio Ready Production controls and signal path](docs/desktop-guide.md#radio-ready-production)
+
+<a id="use-ubuncast-in-discord-and-other-apps"></a>
+
+### Use UbunCast as an input in other applications
+
+Enable **Settings → Audio cable → UbunCast microphone** and choose UbunCast as the input in a compatible application. It carries the processed Main mix, including faders, mute and master level, even when broadcasts are stopped. Radio-only sources are excluded unless also routed to Main. Requires PipeWire/PulseAudio and `pulseaudio-utils`. [Setup and troubleshooting](docs/audio-cable.md)
+
+### Playlists and Real Shuffle
+
+Import files and folders into the searchable Playlists workspace. Shuffle through available tracks before repeating a cycle; history persists and supports Previous/Next. Rotate a secondary playlist of station IDs, announcements or commercials (default: 1–3 tracks after 30–45 minutes of music, configurable). Playback remains active when returning to Studio, with an independent mixer input. [Playlist setup](docs/desktop-guide.md#play-music-and-rotate-commercials-in-a-separate-workspace)
+
+### Audio Pad and Video Pad
+
+Each bank supports up to ten slots, with play/pause/resume, stop, loop, seek and optional system-output monitoring. Audio Pad sounds may overlap; a Video Pad plays one clip at a time, replacing picture and sound together. Four original starter sounds are included for intros, segues, outros and thinking beds. [Pad setup and shortcuts](docs/desktop-guide.md#audio-pad-and-video-pad-setup)
+
+### Live captions
+
+Add **Live captions (Whisper)** as a source. Choose an audio input, alignment, font, color, background, margin and model. Install the optional local recognizer with `./install.sh --captions` or configure your own compatible Whisper API server and model under Settings. Local model weights may require an initial download; server mode transmits speech to the configured endpoint. Studio captions are burned into video; saved transcripts export to SRT/WebVTT. Relay has separate optional audience captions. [Caption setup](docs/captions.md)
+
+### Now playing overlay
+
+Add **Now playing (Playlist)** and position it in the nine-point placement grid. Customize the font, color, background, artist, idle message, paused behavior and rotation-track visibility. The overlay updates automatically with playlist playback. [Now playing guide](docs/now-playing.md)
+
+### Six-track mixing
+
+Assign each source to Main and/or Tracks 2–6 using **Mixing…**. Main feeds the live program by default; separate Radio and Monitor routes remain available. Enable six stereo recording tracks to preserve independently assigned mixes for future editing. [Track assignment guide](docs/desktop-guide.md#six-track-recording-and-mixing-selections)
+
+### Recording and replay
+
+Record audio to FLAC, WAV or MP3, six-track lossless audio to MKA, or H.264 video to MKV/MP4 with one or six AAC tracks. Set recording/replay options and disk/time limits; **F9** saves completed recent replay segments. From Recordings, create a separate two-pass loudness-normalized publishing copy. [Recording formats and replay](docs/desktop-guide.md#recording-and-replay)
+
+<details>
+<summary>Recording and mastering screenshots</summary>
+
+![Recording and replay settings with audio-only recording, six stereo tracks, audio-only replay, and time and disk limits](docs/screenshots/recording-settings.png)
+
+![Radio Ready Production copy dialog with a completed demo recording, two-pass normalization, integrated loudness, and true-peak targets](docs/screenshots/production-copy.png)
+
+</details>
+
+### Record your mobile broadcast on the desktop
+
+Pair Relay and Desktop using a dedicated recording key. Capture mobile media automatically or manually while the studio records separately; optional authenticated phone start/stop requests control its own session. Save MKV/MP4 parts, with optional selectable subtitles, burned-in captions or separate SRT. Relay recording remains independent. Desktop must stay connected; missing/disconnected media cannot be recovered. [Mobile recording guide](docs/mobile-recording.md)
+
+### Icecast song titles
+
+Set manual titles or automatically follow the Playlist, Audio Pad and Video Pad metadata. Choose either or both servers and a fallback show title. Live mount metadata updates support MP3/AAC; Ogg/Opus requires in-stream metadata. [Icecast metadata setup](docs/desktop-guide.md#icecast-current-song-metadata)
+
+<details>
+<summary>Icecast metadata screenshot</summary>
+
+![Icecast Metadata controls following playlists and pads, with a resolved bundled-track title and both servers waiting for a stream](docs/screenshots/metadata.png)
+
+</details>
+
+### Broadcast destinations
+
+Stream simultaneously to two RTMP and two Icecast destinations, with independent profiles, start/stop, timeouts, status and bounded stream buffers. RTMP supports audio-only or basic video presentation; Icecast uses an independent radio mix. Recording and replay can run concurrently. [Broadcast configuration](docs/desktop-guide.md#multiple-broadcast-destinations)
+
+![Broadcast destinations menu with separate RTMP and Icecast pages and independent Configure and Start controls for two Icecast servers](docs/screenshots/destinations.png)
+
+### Appearance, access, and remote control
+
+Use dark/light modes, adjustable fonts, neon accents, custom colors, module visibility and keyboard shortcuts. Accessible control labels, readable meter values and inline help support keyboard and screen-reader use. Enable the password-protected desktop mobile web console to control scenes, destinations, mute, recording and replay on a trusted network. [Accessibility notes](docs/accessibility-and-destinations.md) · [Mobile web console](docs/desktop-guide.md#mobile-web-console)
+
+<details>
+<summary>Appearance and light mode screenshots</summary>
+
+![Appearance settings with dark and light modes, neon accents, font controls, custom colors, and preview visibility](docs/screenshots/appearance.png)
+
+![UbunCast Studio in light mode with active playlist and Audio Pad playback and live audio meters](docs/screenshots/studio-light.png)
+
+</details>
+
+### Relay: broadcast on your own website
+
+The independently installed Relay receives RTMP, transcodes live HLS, optionally publishes to S3-compatible storage, and exports a Video.js viewer for your website. Its administrator dashboard configures publishing, recordings, retention, captions, branding, and mobile priority. The mobile browser broadcaster at `/broadcast/` can temporarily take priority over a connected desktop. [Relay guide](ubuncast-relay/README.md) · [Mobile broadcaster](ubuncast-relay/relay/broadcaster/README.md)
 
 ## Install
 
@@ -38,222 +379,62 @@ sudo apt install python3 python3-venv ffmpeg libegl1 libopengl0 libxcb-cursor0 l
 ./run.sh
 ```
 
-The installer creates the Python environment; `--desktop` also installs a launcher and icon for the current user. The desktop needs **Python 3.11+**, **FFmpeg / ffprobe**, and **Qt 6**. PySide6 and NumPy are installed by the project. SQLite works out of the box.
-
-To try a separate profile with a title, background, and quiet test tone:
-
-```bash
-./run.sh --data-dir /tmp/ubuncast-demo --demo
-```
-
-This basic demo starts with all outputs stopped. See the [desktop setup guide](docs/desktop-guide.md#install-and-launch) for manual installation, diagnostics, and other options.
-
-## Performance and hardware
-
-The [December 23 capacity assessment](docs/performance/UbunCast-Capacity-Assessment-2026-12-23.md) includes measured desktop / Relay processing costs, suggested hardware, bandwidth estimates and theoretical viewer limits. The [raw benchmark results](docs/performance/UbunCast-Benchmark-Results-2026-12-23.json) contain commands, timings and validation records. Tests used commit `270691d`; viewer counts are bandwidth estimates, and the new Whisper server mode was not part of those benchmarks.
+Python 3.11+, FFmpeg/ffprobe and Qt 6 are required; Python dependencies are installed by the project. SQLite works out of the box. Try an isolated demo with `./run.sh --data-dir /tmp/ubuncast-demo --demo` (outputs stopped). [Installation details](docs/desktop-guide.md#install-and-launch)
 
 ## Quick guide
 
-1. **Add your microphone.** In **Studio**, select **Add source → USB / system microphone** and choose your device. Double-click a source to edit it later.
-2. **Set your voice sound.** New microphones start with **Radio Ready Production**. Check the meters as you speak and adjust Voice isolation and Production tone. Set physical input gain to avoid clipping.
-3. **Add music and cues.** Use **Playlists / Alt+2** to import files or folders, choose a primary playlist, and start playback. Add an **Audio Pad** for jingles and a **Video Pad** for presentation clips. **Studio / Alt+1** returns to your mix while playlists continue playing.
-4. **Choose your mix.** Adjust faders, mute, and Program / Radio / Monitor routes. Select **Mixing…** below the program meters to assign inputs to Main and recording tracks 2–6.
-5. **Connect and broadcast.** Open **Broadcast destinations → Configure…**, enter your RTMP or Icecast server details, and select the destinations you want. Use the output Start buttons or control each server independently.
-6. **Keep your show.** Start local recording, the replay buffer, or both. **Save replay / F9** exports the recent completed buffer segments. Find finished files under **Recordings**.
-
-For an audio-only show, enable **Record audio only** and **Audio-only replay** in **Studio settings → Recording & replay**, and **Send audio only** in each RTMP profile you use. Icecast uses the independent radio mix.
-
-<a id="use-ubuncast-in-discord-and-other-apps"></a>
-
-## Use UbunCast as an input in other applications
-
-Take the sound you prepare for your broadcasts into everyday conversations, voice or video calls, meetings and recordings. Enable **Studio settings → Audio cable → UbunCast microphone**, then select **UbunCast** as the microphone / input device in any application that supports it. The cable sends the finished **Main mix**, including source processing, Main routing, faders, mute and master level. It works while streams and recordings are stopped, independently of headphone monitoring.
-
-The virtual microphone carries the same Main audio as program outputs. If you use a separate Icecast Radio mix, route the desired sources to Main as well. Radio-only sources remain excluded; receiving applications may apply their own audio processing.
-
-The microphone switch and connection status also appear beside the program meters. Linux requires PipeWire / PulseAudio and `pulseaudio-utils` (`pactl` / `pacat`). Disabling the cable or closing the studio removes its virtual devices. [Setup, routing and troubleshooting](docs/audio-cable.md)
-
-## Now playing overlay
-
-Tell viewers what they are hearing with **Add source → Now playing (Playlist)**. The artist and song title update automatically as the Playlist player changes tracks, including shuffle, Next / Previous and rotation breaks.
-
-Click a position in the **nine-button placement grid**: top, center or bottom with left, centered or right alignment. Adjust the font, size, bold / italic, text color, background, transparency and safe margin, with a live layout preview. The source starts at the top left and appears in the program preview, video streams, recordings and replay. It uses the existing Playlist player and needs no extra dependency.
-
-Customize the label, show or hide the artist, keep or hide the title while paused, include or hide rotation tracks, and set an optional idle message. By default it clears when playback stops. [Placement and setup guide](docs/now-playing.md)
-
-## Live captions
-
-Put your words on the picture with **Add source → Live captions (Whisper)**. Choose **top, center, or bottom**, then **left, centered, or right** alignment. Adjust the font, size, bold / italic styling, text color, background, transparency, safe margins and line limits in the source editor, with a sample preview.
-
-For local recognition, install the optional engine once:
-
-```bash
-./install.sh --captions
-```
-
-Show the source to start Whisper recognition; hide it to stop and finish its transcript. By default it listens to unmuted microphones routed to Main, using the English `base.en` model on CPU. Choose a specific audio source, the Main mix, or Radio instead. In local mode, first use downloads model weights unless you turn off downloads or supply a local converted model folder. Speech stays on your computer in local mode.
-
-Open **Settings → Whisper** to choose **Local Whisper** or an **Existing Whisper API server**. Choose a local model for all desktop captions, or keep each source / mobile recording model. For a server, enter its API URL (for example `http://192.168.1.20:8000/v1`), optional API key, model name and timeout. Choose a suggested server model or type its exact installed model ID. Server mode sends speech only to that endpoint and needs no local Whisper installation. Studio and mobile recording captions use this setting; the standalone Relay has matching controls under **Audience captions → Whisper setup**.
-
-Captions appear in the program preview and video outputs, including RTMP, local recordings and replay. The **Captions** tab provides recognition status, searchable saved transcripts and **SRT / WebVTT export**. Speech is decoded in short windows, so text follows the audio with a delay that depends on the model and hardware. These are burned-in captions; viewers cannot switch them off. [Caption setup, languages, subtitle timing and troubleshooting](docs/captions.md)
-
-## Playlists and Real Shuffle
-
-Switch to **Playlists** for a dedicated music workspace with a searchable library, transport controls, seeking, and rotation settings. Add individual files or entire folders, including subfolders. Metadata imports run in the background and report progress, duplicates, and unreadable files.
-
-![Playlists workspace playing tagged demo music with Real Shuffle, a secondary station-ID playlist, and configurable 30–45 minute rotation breaks](docs/screenshots/playlists.png)
-
-Choose **In order** or **Real Shuffle** for each playlist. Real Shuffle plays every available track before beginning another cycle, keeps a configurable recent-memory window, and saves its history across launches. Previous and Next follow your playback history before drawing another shuffle pick.
-
-Use a **secondary playlist** for commercials or station IDs. The default rotation adds **1–3 tracks after 30–45 minutes of music**; both ranges are configurable. The current song finishes before a break, and music resumes afterward. Pauses, commercials, and time skipped by seeking do not count toward the music interval.
-
-Select your primary and secondary playlists, then **Apply rotation & routing**. The playlist selector above the library chooses what you edit. Playback continues when you switch workspaces or scenes, and its **Playlist player** input remains available in Studio's mixer and six-track assignments.
-
-[Playlist setup, import behavior, and rotation details](docs/desktop-guide.md#play-music-and-rotate-commercials-in-a-separate-workspace)
-
-## Audio Pad and Video Pad
-
-Keep up to **10 sounds per Audio Pad** or **10 clips per Video Pad**. Click a tile to play, click again to pause, and click again to resume. Each tile has Stop and Loop controls; the transport below the preview adds seeking, elapsed time, and remaining time.
-
-![Video Pad playing the Station Break demo clip in the program preview while audio mixing, recording, and replay continue](docs/screenshots/video-pad.png)
-
-Audio Pad sounds can overlap, making jingles and looping talk beds easy to combine. A Video Pad bank plays one clip at a time, replacing its picture and soundtrack together. Clips play once by default; stopping or finishing reveals the scene underneath. The **Play on system output** switch lets you hear a bank through your regular speakers or headphones.
-
-New Audio Pads include four original, MIT-licensed futuristic sounds:
-
-| Sound | Purpose | Length |
-| --- | --- | --- |
-| **Neon Boot** | Intro | 1:00 |
-| **Packet Shift** | Segue | 0:08 |
-| **Orbit Offline** | Outro | 0:16 |
-| **Quantum Quiz** | Thinking bed | 0:30 |
-
-Replace any slot with your own media, or use **Edit sounds → Add starter sounds to empty slots** for an existing bank. Configure optional pad shortcuts in Studio settings.
-
-## Radio Ready Production
-
-Start with real-time voice isolation, then shape your microphone with filtering, a gentle gate, EQ, compression, and limiting. Effects are processed once per source and shared by streams, recordings, replay, and monitoring.
-
-### Voice isolation
-
-Choose **Economy**, **Balanced**, or **Increased** processing power. Balanced uses the bundled RNNoise voice model locally on your CPU. Adjustable suppression and inline explanations help you find a useful balance between noise reduction and natural speech.
-
-![Microphone Voice isolation settings showing the Balanced RNNoise mode, suppression strength, and inline explanations](docs/screenshots/voice-isolation.png)
-
-### Production tone
-
-Adjust **Presence** for speech clarity and **Body** for warmth and fullness. A second compressor smooths remaining louder passages, and source limiting controls peaks. Each stage has its own switch and explanatory help.
-
-![Production tone menu with voice EQ, Presence, Body, EQ width, and second-compressor settings explained inline](docs/screenshots/production-tone.png)
-
-[Voice processing, signal path, and CPU considerations](docs/desktop-guide.md#radio-ready-production)
-
-## Six-track mixing
-
-Select **Mixing…** below the program VU meters, or **Mixing** on an input, to assign any input to **Main plus Tracks 2–6**. Combine several inputs on one track or place the same input on several tracks. Main is selected by default and feeds the live program.
-
-![Mixing selections with six live meters and independent track assignments for jingles, a video bank, the demo voice signal, and playlist music](docs/screenshots/mixing.png)
-
-The example separates voice, playlist music, jingles, and video soundtracks while retaining their Main mix. Radio and headphone routes remain independent. Enable **Record six stereo tracks** to save all six mixes for later editing.
-
-## Recording and replay
-
-Record locally while broadcasting, or record without a stream. Main-only audio supports **FLAC, 24-bit WAV, and MP3**. Six-track audio uses **MKA with six lossless FLAC streams**; video recordings use **MKV or MP4 with H.264 video and one or six AAC streams**.
-
-![Recording and replay settings with audio-only recording, six stereo tracks, audio-only replay, and time and disk limits](docs/screenshots/recording-settings.png)
-
-The replay buffer keeps recent material within your chosen time and disk limits. **Save replay / F9** exports completed segments in the background, and older cached segments are removed automatically. Finished recordings and exported clips appear in the searchable **Recordings** tab.
-
-### Finish a production copy
-
-Open **Radio Ready Production** from Recordings to make a separate publishing copy with two-pass loudness normalization. Choose your loudness and true-peak targets. Leave **Apply voice processing** off when the file already contains your live processing chain.
-
-![Radio Ready Production copy dialog with a completed demo recording, two-pass normalization, integrated loudness, and true-peak targets](docs/screenshots/production-copy.png)
-
-[Recording formats, replay behavior, and limits](docs/desktop-guide.md#recording-and-replay)
-
-## Record your mobile broadcast on the desktop
-
-Keep the original phone broadcast while your desktop studio continues its own recording. In the Relay dashboard, enable **Mobile input → Desktop mobile recordings** and generate a dedicated recording key. In Desktop **Settings → Mobile recording**, enter the Relay HTTPS URL and that key, choose a destination, and enable capture. Update both components from the same repository revision before pairing.
-
-Choose automatic capture when mobile media becomes ready, or use the separate **Mobile recording** card manually. Optionally allow the signed-in phone broadcaster to request start / stop for its own live session. The desktop must be running and connected; a phone request displays the requested state rather than confirmation that a file is recording. Relay's own MP4 recorder stays independent.
-
-Save source-specific, keyframe-aligned MKV (recommended) or MP4 parts with searchable recording history, a free-space reserve and reconnect attempts. Optional live Whisper captions can finish as a selectable subtitle track, burned into video, or a separate SRT file. Raw media is retained if caption export fails; disconnected media cannot be recovered, and desktop mobile parts are not automatically combined.
-
-[Pairing, captions, recovery and deployment guide](docs/mobile-recording.md)
-
-## Icecast song titles
-
-Open **Metadata** beside Audio mixer and Recordings. Publish a manual title or follow Audio Pad, Video Pad, playlist playback, or a combination. Automatic mode reads embedded artist and title tags, with pad labels and filenames as fallbacks.
-
-![Icecast Metadata controls following playlists and pads, with a resolved bundled-track title and both servers waiting for a stream](docs/screenshots/metadata.png)
-
-Choose either or both Icecast servers and set an idle show title. Each server reports its own update status. Live mount-title updates support **MP3 and AAC**; Ogg/Opus requires in-stream metadata. The demo shows the desired title while the servers are stopped.
-
-## Broadcast destinations
-
-Stream to **two RTMP destinations and two Icecast servers simultaneously**, with independent selection, start, stop, status, and error handling. RTMP uses the program mix; Icecast uses the radio mix. Keep a local recording and replay buffer running alongside your broadcasts.
-
-![Broadcast destinations menu with separate RTMP and Icecast pages and independent Configure and Start controls for two Icecast servers](docs/screenshots/destinations.png)
-
-Open **Broadcast destinations → Configure…** to set each profile. RTMP can send audio alone or include your basic visual presentation. Capture and source processing are shared across outputs, so additional destinations reuse the same inputs and voice-processing passes.
-
-Remote servers show **Connecting…** while the connection opens. Each profile has a **Connection timeout** (15 seconds by default, adjustable from 2 to 120 seconds). Failed destinations show their error directly below the server name. For UbunCast Relay, copy the RTMP server URL and separate stream key from the relay dashboard's **Reveal connection details**.
-
-Each destination also has a **Stream buffer** (3 seconds by default, adjustable from 0.5 to 10 seconds) for brief encoder or upload stalls. Audio stays intact; the picture may briefly repeat while catching up, with audio/video timing preserved. The destination shows **Buffered** when media queues up. Persistent overload stops that destination with a specific buffer error; lower bitrate, resolution or FPS if this keeps happening.
-
-## Appearance, access, and remote control
-
-Choose a black background and pink accent, light mode, or green, purple, blue, red, and orange accents. Change fonts, sizes, custom colors, visible modules, and shortcuts in **Studio settings**. Controls have accessible labels, keyboard navigation, readable meter values, and expandable help.
-
-![Appearance settings with dark and light modes, neon accents, font controls, custom colors, and preview visibility](docs/screenshots/appearance.png)
-
-The same Studio is available in light mode:
-
-![UbunCast Studio in light mode with active playlist and Audio Pad playback and live audio meters](docs/screenshots/studio-light.png)
-
-Enable the password-protected **mobile web console** to control destinations, scenes, mute, recording, and replay from a phone on your trusted local network. The console follows the desktop studio's actual state. [Console setup and accessibility notes](docs/desktop-guide.md#mobile-web-console)
-
-## Relay: broadcast on your own website
-
-**[UbunCast Relay setup and README](ubuncast-relay/README.md)**
-
-The optional relay is an independent server that receives your RTMP feed and publishes browser-playable audio or video. Run it on a reachable Linux machine, serve live media locally or through S3-compatible storage, and export the **Video.js public viewer** to your website.
-
-The relay also provides a separate **[mobile browser broadcaster](ubuncast-relay/relay/broadcaster/README.md)** at `/broadcast/`. An iPhone or Android browser can publish camera / microphone media with mobile priority over a connected desktop, automatic return to desktop, and administrator-controlled LAN / VPN / source-IP restrictions.
-
-| Component | Role |
-| --- | --- |
-| **UbunCast desktop** | Produce, mix, stream, record, and save replays |
-| **UbunCast Relay** | Receive the feed, record complete MP4 downloads, and publish HLS locally or to S3 |
-| **Public viewer** | Let listeners hear or watch your broadcast from your website |
-
-The relay has its own installer and administrator dashboard. Its guide covers RTMP input, [MP4 recording](ubuncast-relay/README.md#record-incoming-streams-as-mp4), passwords, HTTPS, S3 and CORS, viewer branding, retention, and deployment. It can be installed independently of the desktop.
+1. Add a USB/system microphone in Studio; use Radio Ready Production and check levels.
+2. Import music in Playlists (Alt+2), add pads and return to Studio (Alt+1).
+3. Set faders, Program/Radio/Monitor routing and optional six-track assignments.
+4. Configure RTMP and/or Icecast destinations and start the desired outputs.
+5. Record locally, enable replay and save recent material with F9.
+
+For audio-only production, enable audio-only recording/replay and use audio-only RTMP profiles or Icecast. [Full quick-start guide](docs/desktop-guide.md#build-your-first-audio-cast)
 
 ## Technical details and project guides
 
-The [complete desktop guide](docs/desktop-guide.md) retains the detailed setup and feature reference, including source routing, pad transport, playlist imports and rotation, DSP, screen capture, recording, replay, remote control, and optional SQLite ↔ MySQL / MariaDB migration. Preferences live in JSON; searchable studio data and local usage counters live in SQLite by default.
+[Desktop guide](docs/desktop-guide.md) · [Architecture](ARCHITECTURE.md) · [Style guide](STYLE_GUIDE.md) · [Changelog](CHANGELOG.md) · [Versioning](VERSIONING.md) · [Security audit](SECURITY.md) · [Accessibility audit](docs/accessibility-and-destinations.md) · [Audio validation](docs/audio-validation.md) · [Screenshot gallery](docs/screenshots/README.md)
 
-| Guide | Contents |
-| --- | --- |
-| [Desktop guide](docs/desktop-guide.md) | Full feature reference, installation, diagnostics, storage, and tests |
-| [Relay README](ubuncast-relay/README.md) | Relay installation, S3 delivery, and the public viewer |
-| [Audio cable](docs/audio-cable.md) | Use the Main mix as an UbunCast microphone in other applications |
-| [Mobile recording](docs/mobile-recording.md) | Pair Relay and Desktop, capture phone broadcasts, and export captions |
-| [Architecture](ARCHITECTURE.md) | Application structure and media flow |
-| [Style guide](STYLE_GUIDE.md) | UI and design conventions |
-| [Desktop changelog](CHANGELOG.md) / [Relay changelog](ubuncast-relay/CHANGELOG.md) | Release history |
-| [Versioning](VERSIONING.md) | Version scheme |
-| [Security audit and policy](SECURITY.md) | Findings, regression checkpoints, release gates, and compliance limits |
-| [Audio validation](docs/audio-validation.md) | Audio verification notes |
-| [Accessibility and destinations](docs/accessibility-and-destinations.md) | Accessibility audit, keyboard/screen-reader validation and platform limitations |
-| [Screenshot gallery](docs/screenshots/README.md) | Demo captures and how to regenerate them |
+Settings use JSON; searchable studio data and local usage counters use SQLite by default, with optional MySQL/MariaDB migration. UbunCast is alpha software: CPU-based video composition/encoding, basic visuals, one Relay HLS rendition, and ordinary HLS latency. GPU encoding, OBS plugins, browser sources, transitions, automatic broadcast-output reconnect, and per-source A/V delay correction are not implemented. Validate devices and live services before a production show.
 
-UbunCast is **alpha software**. Audio production is its focus; video composition and H.264 encoding use the CPU. GPU encoding, OBS plugins, browser sources, transitions, automatic broadcast-output reconnect, and per-source A/V delay correction are not implemented. The relay currently produces one HLS quality rendition with ordinary HLS latency. Check physical devices and live services on your target setup before a show.
+[MIT license](LICENSE.txt) · © 2026 Tyeme Clifford. Dependencies retain their own licenses.
 
-UbunCast is [MIT licensed](LICENSE.txt), © 2026 Tyeme Clifford. Dependencies retain their own licenses.
+**Directed by Ty Clifford, built with AI.**
 
+## Technical glossary
 
-### Record a mobile broadcast on your desktop
+<details>
+<summary>Expand the technical glossary — terms and quick references</summary>
 
-See the [mobile recording guide](docs/mobile-recording.md) for pairing, automatic mobile-only capture, phone controls, dual recording and live caption options. Relay recording remains independent. Mobile publishing and desktop-recording credentials are separate; revoked/unavailable mobile feeds stop desktop capture. See the [security policy and audit](SECURITY.md).
+| Term | Meaning and where to find it |
+|---|---|
+| RNNoise / voice isolation | Local noise suppression to help make speech clearer. [Voice isolation](#voice-isolation) |
+| DSP / EQ | Digital signal processing; equalization shapes frequency balance. [Radio Ready Production](docs/desktop-guide.md#radio-ready-production) |
+| Compressor / limiter | Controls changes in volume and peaks; does not repair already-clipped input. [Production tone](#production-tone) |
+| Virtual microphone / audio cable | A software input carrying the processed Main mix into compatible apps. [Audio cable](docs/audio-cable.md) |
+| Main / Radio / Monitor | Separate program, Icecast and headphone routes. [Routing](docs/desktop-guide.md#independent-audio-routes) |
+| VU meter / clipping | Level display and distortion caused by exceeding signal limits. [Mixing and levels](#studio) |
+| Multitrack / replay buffer | Separate recorded mixes; a bounded cache of recent media. [Recording and replay](#recording-and-replay) |
+| LUFS / true peak | Loudness and peak-level measurements used when finishing recordings. [Production copies](docs/desktop-guide.md#completed-file-production-copies) |
+| Real Shuffle / rotation | Full-playlist shuffle cycles and scheduled insertion of secondary tracks. [Playlists](#playlists-and-real-shuffle) |
+| Whisper / SRT / WebVTT | Speech recognition and timed subtitle formats. [Captions](docs/captions.md) |
+| RTMP / Icecast | Live publishing protocol for compatible video/audio destinations; audio streaming server. [Broadcast destinations](#broadcast-destinations) |
+| HLS / S3 / CDN | Segmented HTTP media delivery; compatible object storage; distributed content delivery. [Relay](ubuncast-relay/README.md) |
+| Bitrate / FPS / latency | Data per second, video frames per second and delivery delay. [Performance and hardware](#performance-and-hardware) |
+
+</details>
+
+## Performance and hardware
+
+[Performance overview](https://tyclifford.com/UbunCast/performance/) · [Desktop results](https://tyclifford.com/UbunCast/performance/#desktop-results) · [Relay results](https://tyclifford.com/UbunCast/performance/#relay-results) · [Hardware recommendations](https://tyclifford.com/UbunCast/performance/#hardware) · [Viewer capacity](https://tyclifford.com/UbunCast/performance/#capacity) · [Storage and bandwidth](https://tyclifford.com/UbunCast/performance/#storage)
+
+<details>
+<summary>Benchmark evidence and methodology</summary>
+
+- [December 23, 2026 capacity assessment](docs/performance/UbunCast-Capacity-Assessment-2026-12-23.md)
+- [Raw benchmark results (JSON)](docs/performance/UbunCast-Benchmark-Results-2026-12-23.json)
+- [Test methodology](https://tyclifford.com/UbunCast/performance/#methodology)
+
+Measured desktop/Relay processing costs are distinct from theoretical bandwidth-based viewer estimates. The benchmarks used commit `270691d`; the newer Whisper server mode was not included. Actual capacity depends on hardware, bitrate, network, storage and delivery architecture.
+
+</details>
