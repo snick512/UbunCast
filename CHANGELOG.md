@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased — Audio cable
+## Desktop 0.0.2-alpha — 2026-12-27
+
+The next alpha milestone brings the finished Main mix to other applications as
+an **UbunCast** microphone and completes mobile broadcast recording on the
+desktop. Studio and phone recordings remain independently controlled. Shared
+Whisper setup, model selection and the security fixes below are included.
+Update Desktop and Relay from the same repository revision for the paired
+features; Relay retains its independent 0.5.1 package version.
+
+### Version and documentation verification
+
+- CLI version and diagnostics report **0.0.2-alpha**; the three-mode audio CPU benchmark completed successfully. The wheel built as **0.0.2a0**, with all 57 desktop Python modules, bundled models / audio / notices and the MIT license verified.
+- The current desktop run completed **258 tests: 256 passed, one optional JavaScriptCore check skipped, and one existing mobile integration check blocked by the sandbox's socket permission**. Relay completed **157 tests: 125 passed and 32 skipped** for unavailable JavaScriptCore / Node runtimes or local TCP access. The earlier security audit below records its separate runtime supplements; those results are not a fresh release-gate pass.
+- Offline repository policy, Markdown file links, website section anchors / local assets and whitespace checks passed. The README, desktop guide, version policy and both GitHub Pages introductions now cover the audio cable and completed mobile recording workflow. Physical audio-server / Discord checks, public mobile / proxy tests and the full external security gate remain target-environment checks.
+
+### Audio cable
 
 - Security audit (2026-12-27): require exact, unambiguous audio-device ownership during cleanup; reject malformed / duplicate ownership arguments and non-ASCII module IDs. Bound native control replies to 1 MiB combined output, enforce the child-I/O deadline and reap failed commands. Add 16 adversarial / authorization checks; record findings and validation limits in [AUDIT.md](AUDIT.md) and [SECURITY.md](SECURITY.md).
 - Add an optional Linux virtual microphone named **UbunCast**, carrying the finished **Main** mix to Discord and other applications without starting a stream or recording.
@@ -12,7 +27,7 @@ Validation: **all 18 audio cable tests passed on the standalone feature changes,
 
 Security validation (2026-12-27): **34 focused checks passed; 412 of 415 distinct desktop / Relay tests passed after JavaScript-runtime supplements**. One desktop socket test remains blocked and two Relay socket tests remain skipped. Bandit / fresh dependency-advisory checks could not run because their pinned tools were unavailable. The full release gate remains incomplete; see [AUDIT.md](AUDIT.md) and [JSON evidence](docs/security-audit.json).
 
-## Unreleased — Whisper setup
+### Whisper setup
 
 - Add **Settings → Whisper** with local faster-whisper (default) or an existing OpenAI-compatible Whisper server, API URL, masked optional API key, editable server model picker and request timeout.
 - Add a local model selector for all desktop captions, with an option to retain each source / mobile recording model and custom folder. Existing profiles retain their current models. Studio and mobile recording captions share the backend selection; the standalone Relay has independent matching dashboard controls.
@@ -21,16 +36,28 @@ Security validation (2026-12-27): **34 focused checks passed; 412 of 415 distinc
 
 Validation: 64 focused desktop checks and 157 Relay checks completed successfully (63 and 147 passed; 11 checks skipped for unavailable environment capabilities). The combined revision retains the newer caption diagnostics, publication timing and media protections. Live Whisper server connectivity remains untested because this environment blocks network sockets.
 
-## Performance assessment — 2026-12-23
+### Performance assessment — 2026-12-23
 
 - Publish the earlier desktop / Relay capacity assessment and raw benchmark results under `docs/performance/`, with README links. Preserve the tested commit, measured results and limits: viewer counts are bandwidth estimates, and the Whisper server enhancement was not benchmarked.
 
-## Unreleased — Mobile recording
+### Mobile recording
+
 - Shared recording-session manager retains the existing studio encoder and adds a source-bound mobile stream recorder. Start both independently for dual recordings.
 - Add mobile-only automatic capture, phone-scoped start / stop requests, keyframe-aligned MKV / MP4 steps, reconnect attempts, disk reserve, searchable saved files and optional live Whisper subtitle track, burn-in or SRT finalization.
 - Relay exposes a revocable, read-only capability for original mobile FLV; its own recording mode is unchanged. See [mobile recording setup](docs/mobile-recording.md).
 - Security review: enforce direct HTTPS and scoped recording credentials; stop mobile capture on invalid/unavailable state; isolate browser logout; discard revoked taps and reset phone requests. Bound captions and temporary exports, protect raw media on failure, and add regression tests. See [SECURITY.md](SECURITY.md#december-22-2026--mobile-recording-security-review-unreleased).
 
+### Broadcast reliability and documentation
+
+- Validation: a four-minute synthetic 1280×720 / 30 FPS H.264 + AAC run recovered from five 0.8-second encoder pauses, with a drained buffer and 9 ms difference between final audio/video timestamps. The complete desktop suite ran 175 tests successfully (one optional JavaScript runtime check skipped); the offline repository policy check passed. The long run used a local output with simulated stalls.
+- Fixed running network streams stopping on brief encoder / upload stalls. Added a bounded, configurable Stream buffer that preserves audio and the video clock while repeating pictures under pressure. Show queued media in desktop / mobile destination status and report persistent audio / video buffer exhaustion explicitly. Added mid-stream stall, synchronization, memory-bound, audio-only and independent-output recovery checks.
+- Fixed remote RTMP / Icecast startup failing with “Encoder cannot keep up” while a connection was still opening. Prime synchronized inputs with a short bounded sample, then begin live feeding after FFmpeg confirms output progress. Added a per-destination connection timeout, retained server rejection diagnostics, and displayed errors directly in Broadcast destinations. Regression checks cover delayed startup, audio/video timing, audio-only codecs, rejected credentials, timeouts and pipe cleanup.
+- Added a scoped security audit, offline repository/asset/license checkpoints, adversarial HTTP regression tests, and optional fail-closed Bandit/dependency release gates with a pinned Gitea CI workflow. Findings and deployment/compliance limits are documented in `SECURITY.md`.
+- Hardened desktop and relay HTTP framing, JSON validation, Host/Origin and CSRF checks; stream relay public files in bounded chunks without following symlinked paths. Tightened administrator browser policy, repaired existing private-settings permissions, and redacted encoded relay credentials.
+- Require explicit FFmpeg peer verification and the destination hostname for RTMPS and TLS-enabled Icecast outputs instead of relying on build-specific TLS defaults.
+
+- Rebuilt the README as an illustrated feature tour with quick links to the relay guide, installation, and first-show instructions. Added real demo screenshots of Studio, Playlists, pads, mixing, voice processing, recording, metadata, destinations, and appearance, including light mode.
+- Preserved the complete feature and technical reference in `docs/desktop-guide.md`. Added an offscreen screenshot capture script that uses an isolated temporary profile, original demo media, real playback and local recording / replay, and no connected broadcast destinations.
 
 ## Desktop 0.0.1.11-alpha — 2026-12-21
 
@@ -82,18 +109,6 @@ Validation: **102 relay tests passed, two socket-dependent checks skipped**; nat
 - Add archive quotas, a free-space reserve, opt-in retention / oldest-recording deletion, and recovery for interrupted MP4 parts. Recording failures leave live HLS running.
 
 Validation: **67 relay tests passed, two local TCP checks skipped**; a 125-second broadcast was recorded in three parts, combined, checked for packet / timestamp continuity and fully decoded. The desktop suite also passed (**174 passed, one optional runtime check skipped**), along with the offline repository policy and relay wheel verification. Complete recording behavior and limitations are in the [relay changelog](ubuncast-relay/CHANGELOG.md).
-
-## Unreleased
-
-- Validation: a four-minute synthetic 1280×720 / 30 FPS H.264 + AAC run recovered from five 0.8-second encoder pauses, with a drained buffer and 9 ms difference between final audio/video timestamps. The complete desktop suite ran 175 tests successfully (one optional JavaScript runtime check skipped); the offline repository policy check passed. The long run used a local output with simulated stalls.
-- Fixed running network streams stopping on brief encoder / upload stalls. Added a bounded, configurable Stream buffer that preserves audio and the video clock while repeating pictures under pressure. Show queued media in desktop / mobile destination status and report persistent audio / video buffer exhaustion explicitly. Added mid-stream stall, synchronization, memory-bound, audio-only and independent-output recovery checks.
-- Fixed remote RTMP / Icecast startup failing with “Encoder cannot keep up” while a connection was still opening. Prime synchronized inputs with a short bounded sample, then begin live feeding after FFmpeg confirms output progress. Added a per-destination connection timeout, retained server rejection diagnostics, and displayed errors directly in Broadcast destinations. Regression checks cover delayed startup, audio/video timing, audio-only codecs, rejected credentials, timeouts and pipe cleanup.
-- Added a scoped security audit, offline repository/asset/license checkpoints, adversarial HTTP regression tests, and optional fail-closed Bandit/dependency release gates with a pinned Gitea CI workflow. Findings and deployment/compliance limits are documented in `SECURITY.md`.
-- Hardened desktop and relay HTTP framing, JSON validation, Host/Origin and CSRF checks; stream relay public files in bounded chunks without following symlinked paths. Tightened administrator browser policy, repaired existing private-settings permissions, and redacted encoded relay credentials.
-- Require explicit FFmpeg peer verification and the destination hostname for RTMPS and TLS-enabled Icecast outputs instead of relying on build-specific TLS defaults.
-
-- Rebuilt the README as an illustrated feature tour with quick links to the relay guide, installation, and first-show instructions. Added real demo screenshots of Studio, Playlists, pads, mixing, voice processing, recording, metadata, destinations, and appearance, including light mode.
-- Preserved the complete feature and technical reference in `docs/desktop-guide.md`. Added an offscreen screenshot capture script that uses an isolated temporary profile, original demo media, real playback and local recording / replay, and no connected broadcast destinations.
 
 ## 0.0.1.9-alpha — 2026-12-08
 

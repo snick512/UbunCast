@@ -1,12 +1,19 @@
 # Changelog
 
-## Unreleased — Whisper API setup
+## Companion changes for Desktop 0.0.2-alpha — 2026-12-27
+
+These source updates accompany the desktop audio-cable / mobile-recording
+milestone. Relay retains its independent **0.5.1** package version; update both
+components from the same repository revision for the paired features below.
+
+### Whisper API setup
 
 - Add independent **Audience captions → Whisper setup** controls for local faster-whisper or an existing OpenAI-compatible API server, including URL, optional Bearer key, editable server model selection and timeout.
 - Keep local recognition as the default; API mode needs no local Whisper weights or NumPy. Continue publishing media when recognition is unavailable or late.
 - Redact API keys, hide them from settings responses, support explicit key removal and pass worker configuration through stdin instead of command arguments. Add settings, worker and dashboard regression checks.
 
-## Unreleased — Desktop mobile recording
+### Desktop mobile recording
+
 - Security: prevent queued login reuse after credential revocation; validate strict mobile JSON and reject oversized control frames before reading their payloads; use bounded, no-follow media reads for captioning and delivery; cap decoder allocations and filter private caption diagnostics; shorten public media cache freshness and require exact HTTPS public origins. See [follow-up audit](../SECURITY.md#december-22-2026--follow-up-live-publishing-and-captions-audit-unreleased).
 - Improve mobile speech recognition: normalize quiet decoded audio within bounded gain, avoid pre-filtering short live speech by default (optional VAD), clip padded Whisper timestamps to actual audio, and skip finalized fragments. Report private audio-level, inference time, result and error-type diagnostics without storing transcripts. Provide an offline-model caption-probe CLI for numeric end-to-end checks against recent live audio.
 - Give batched live caption recognition its full configured processing allowance after the speech context has accumulated, instead of consuming that allowance waiting for future media. Report captioned, empty and missed-deadline fragments and the effective publication hold in the administrator dashboard.

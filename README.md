@@ -4,11 +4,19 @@
 
 **Your voice. Your broadcast.**
 
-UbunCast is a Linux desktop studio for internet radio, live talk shows, interviews, and recorded audio casts. Shape your microphone sound, cue music and jingles, stream to several destinations, and keep recordings of the same show. Add artwork, titles, a camera, or screen sharing when your audio needs a visual presentation.
+UbunCast is a Linux desktop studio for internet radio, live talk shows, interviews, and recorded audio casts. Shape your microphone sound, cue music and jingles, stream to several destinations, and keep recordings of the same show. Send your finished Main mix to Discord or another application as a microphone named **UbunCast**. Broadcast from your phone through Relay and record its original feed on your desktop, independently of your studio recording. Add artwork, titles, a camera, or screen sharing when your audio needs a visual presentation.
 
-**Desktop 0.0.1.11-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+**Desktop 0.0.2-alpha** · Linux · MIT · © 2026 Tyeme Clifford
 
-[Studio](#studio) · [Now playing](#now-playing-overlay) · [Captions](#live-captions) · [Playlists](#playlists-and-real-shuffle) · [Pads](#audio-pad-and-video-pad) · [Voice](#radio-ready-production) · [Mixing](#six-track-mixing) · [Recording](#recording-and-replay) · [Broadcasting](#broadcast-destinations) · [Technical guide](docs/desktop-guide.md)
+[Studio](#studio) · [Audio cable](#use-ubuncast-in-discord-and-other-apps) · [Mobile recording](#record-your-mobile-broadcast-on-the-desktop) · [Now playing](#now-playing-overlay) · [Captions](#live-captions) · [Playlists](#playlists-and-real-shuffle) · [Pads](#audio-pad-and-video-pad) · [Voice](#radio-ready-production) · [Mixing](#six-track-mixing) · [Recording](#recording-and-replay) · [Broadcasting](#broadcast-destinations) · [Technical guide](docs/desktop-guide.md)
+
+## What's new in 0.0.2-alpha
+
+- **Your studio becomes a microphone.** The optional Linux audio cable exposes **UbunCast** to Discord, calls and recorders, using the processed Main mix while streaming and recording can remain stopped.
+- **Keep the phone feed and studio separately.** Record mobile broadcasts automatically or manually on the desktop, allow optional phone start / stop requests, and save MKV / MP4 parts with optional selectable captions, burned-in captions or SRT.
+- **Choose your Whisper setup.** Use local recognition or an existing compatible API server, with model selection shared by studio and mobile recording captions.
+
+See the [release notes](CHANGELOG.md#desktop-002-alpha--2026-12-27) for the full changes, security review and validation limits. Update Desktop and Relay from the same repository revision for mobile recording and Whisper server support.
 
 ## Studio
 
@@ -160,6 +168,16 @@ Open **Radio Ready Production** from Recordings to make a separate publishing co
 
 [Recording formats, replay behavior, and limits](docs/desktop-guide.md#recording-and-replay)
 
+## Record your mobile broadcast on the desktop
+
+Keep the original phone broadcast while your desktop studio continues its own recording. In the Relay dashboard, enable **Mobile input → Desktop mobile recordings** and generate a dedicated recording key. In Desktop **Settings → Mobile recording**, enter the Relay HTTPS URL and that key, choose a destination, and enable capture. Update both components from the same repository revision before pairing.
+
+Choose automatic capture when mobile media becomes ready, or use the separate **Mobile recording** card manually. Optionally allow the signed-in phone broadcaster to request start / stop for its own live session. The desktop must be running and connected; a phone request displays the requested state rather than confirmation that a file is recording. Relay's own MP4 recorder stays independent.
+
+Save source-specific, keyframe-aligned MKV (recommended) or MP4 parts with searchable recording history, a free-space reserve and reconnect attempts. Optional live Whisper captions can finish as a selectable subtitle track, burned into video, or a separate SRT file. Raw media is retained if caption export fails; disconnected media cannot be recovered, and desktop mobile parts are not automatically combined.
+
+[Pairing, captions, recovery and deployment guide](docs/mobile-recording.md)
+
 ## Icecast song titles
 
 Open **Metadata** beside Audio mixer and Recordings. Publish a manual title or follow Audio Pad, Video Pad, playlist playback, or a combination. Automatic mode reads embedded artist and title tags, with pad labels and filenames as fallbacks.
@@ -216,6 +234,8 @@ The [complete desktop guide](docs/desktop-guide.md) retains the detailed setup a
 | --- | --- |
 | [Desktop guide](docs/desktop-guide.md) | Full feature reference, installation, diagnostics, storage, and tests |
 | [Relay README](ubuncast-relay/README.md) | Relay installation, S3 delivery, and the public viewer |
+| [Audio cable](docs/audio-cable.md) | Use the Main mix as an UbunCast microphone in other applications |
+| [Mobile recording](docs/mobile-recording.md) | Pair Relay and Desktop, capture phone broadcasts, and export captions |
 | [Architecture](ARCHITECTURE.md) | Application structure and media flow |
 | [Style guide](STYLE_GUIDE.md) | UI and design conventions |
 | [Desktop changelog](CHANGELOG.md) / [Relay changelog](ubuncast-relay/CHANGELOG.md) | Release history |
@@ -225,7 +245,7 @@ The [complete desktop guide](docs/desktop-guide.md) retains the detailed setup a
 | [Accessibility and destinations](docs/accessibility-and-destinations.md) | Validation coverage and platform limitations |
 | [Screenshot gallery](docs/screenshots/README.md) | Demo captures and how to regenerate them |
 
-UbunCast is **alpha software**. Audio production is its focus; video composition and H.264 encoding use the CPU. GPU encoding, OBS plugins, browser sources, transitions, automatic network reconnect, and per-source A/V delay correction are not implemented. The relay currently produces one HLS quality rendition with ordinary HLS latency. Check physical devices and live services on your target setup before a show.
+UbunCast is **alpha software**. Audio production is its focus; video composition and H.264 encoding use the CPU. GPU encoding, OBS plugins, browser sources, transitions, automatic broadcast-output reconnect, and per-source A/V delay correction are not implemented. The relay currently produces one HLS quality rendition with ordinary HLS latency. Check physical devices and live services on your target setup before a show.
 
 UbunCast is [MIT licensed](LICENSE.txt), © 2026 Tyeme Clifford. Dependencies retain their own licenses.
 

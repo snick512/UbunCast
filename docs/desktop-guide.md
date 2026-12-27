@@ -10,11 +10,22 @@ UbunCast is a Linux desktop studio focused on producing **audio casts**: interne
 
 Add the optional **UbunCast Relay** when you want an audio-only broadcast or a cast with a visual presentation to play on your own website.
 
-**UbunCast Desktop 0.0.1.11-alpha** · Linux · MIT · © 2026 Tyeme Clifford
+**UbunCast Desktop 0.0.2-alpha** · Linux · MIT · © 2026 Tyeme Clifford
 
-**New: [Live caption sources](captions.md)** — local Whisper recognition, nine anchored placements, font styling and searchable SRT / WebVTT transcripts.
+This milestone adds an optional **UbunCast** microphone carrying the processed
+Main mix into Discord and other applications. See the [audio cable guide](audio-cable.md)
+for activation, Linux audio-server requirements and routing.
 
-The **Playlists workspace** offers **Real Shuffle** and configurable **secondary-playlist rotation** for commercials or station IDs. The latest update fixes file / folder imports on first use, shows import errors and progress, and preserves playback and settings during library updates. Switch back to Studio while the music keeps playing. Icecast Metadata can follow playlist titles, and the existing pad jingles, looping and preview playback controls remain available. See the [changelog](../CHANGELOG.md) and [version history](../VERSIONING.md).
+The completed [mobile recording workflow](mobile-recording.md) captures the
+original phone feed on Desktop independently of the local studio recording,
+with automatic or manual capture, optional phone requests and live caption
+exports. Update Desktop and Relay from the same repository revision. The
+[0.0.2-alpha release notes](../CHANGELOG.md#desktop-002-alpha--2026-12-27)
+cover these additions, local / server Whisper settings and validation limits.
+
+**[Live caption sources](captions.md)** — local or server Whisper recognition, model selection, nine anchored placements, font styling and searchable SRT / WebVTT transcripts.
+
+The **Playlists workspace** offers **Real Shuffle** and configurable **secondary-playlist rotation** for commercials or station IDs. File / folder imports work on first use, show errors and progress, and preserve playback and settings during library updates. Switch back to Studio while the music keeps playing. Icecast Metadata can follow playlist titles, and the existing pad jingles, looping and preview playback controls remain available. See the [changelog](../CHANGELOG.md) and [version history](../VERSIONING.md).
 
 ![UbunCast desktop studio with synthetic demo sources](screenshots/studio.png)
 
@@ -594,7 +605,9 @@ Switching back to SQLite copies the current data back and makes dated private ba
 QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v
 ```
 
-Current **0.0.1.11-alpha** validation: 203 desktop tests completed (202 passed; one optional JavaScriptCore check skipped in the virtual environment), with both console JavaScript checks passing separately on the system runtime. Now-playing / caption / migration checks, placement / accessibility checks, offline repository policy, CLI diagnostics / audio benchmark and wheel source / asset / version verification passed. The new overlay follows actual Playlist PCM transitions and reaches a real FFmpeg recording without GUI polling. See the [now-playing guide](now-playing.md) for placement and setup; previous Whisper accuracy / CUDA limitations are documented in the [caption guide](captions.md).
+Current **0.0.2-alpha** version, diagnostics, audio benchmark and wheel checks passed. The desktop suite recorded 256 passes, one optional runtime skip and one sandbox socket error; Relay recorded 125 passes and 32 runtime / socket skips. Website links and offline repository policy passed. See the [release verification](../CHANGELOG.md#version-and-documentation-verification) and [security audit limits](../AUDIT.md) before deployment.
+
+Recorded **0.0.1.11-alpha** validation: 203 desktop tests completed (202 passed; one optional JavaScriptCore check skipped in the virtual environment), with both console JavaScript checks passing separately on the system runtime. Now-playing / caption / migration checks, placement / accessibility checks, offline repository policy, CLI diagnostics / audio benchmark and wheel source / asset / version verification passed. The new overlay follows actual Playlist PCM transitions and reaches a real FFmpeg recording without GUI polling. See the [now-playing guide](now-playing.md) for placement and setup; previous Whisper accuracy / CUDA limitations are documented in the [caption guide](captions.md).
 
 Recorded validation for **0.0.1.9-alpha**: **150 automated tests passed**, including actual Add files / Add folder dialogs from empty and existing libraries, editing, import failure / retry / cancellation, playback during refresh, live settings preservation, Real Shuffle and secondary rotation. The playlist workspace also passed its 900×600 / larger-font checks. CLI version / diagnostics, the audio benchmark and the wheel build passed; current Python sources, bundled assets / notices, the MIT license and normalized package version `0.0.1.9a0` were verified.
 
@@ -610,7 +623,7 @@ Source / encoder failures appear in **Activity**, source tooltips and the footer
 
 UbunCast is an alpha audio-casting studio: voice isolation, audio processing and routing, internet radio, multi-destination broadcasting, local recording, and replay are its core purpose. Its video support is deliberately basic, providing scenes and visual sources for presentation alongside the audio. Composition and H.264 encoding use the CPU. The desktop supports two RTMP destinations and two Icecast destinations, with capture adapters targeting Linux.
 
-GPU encoding, OBS plugins, browser sources, scene transitions, automatic network reconnect and per-source A/V delay correction are not implemented. Audio / Video Pads and the playlist player have transport and seeking controls; ordinary file sources still use their source settings.
+GPU encoding, OBS plugins, browser sources, scene transitions, automatic broadcast-output reconnect and per-source A/V delay correction are not implemented. Audio / Video Pads and the playlist player have transport and seeking controls; ordinary file sources still use their source settings.
 
 The relay is a separate application, currently version **0.3.0**. It receives one publisher and creates one encoded HLS quality rendition. Ordinary HLS latency and the single-rendition design should be considered when planning a broadcast. Its rolling media cache is separate from the desktop's recordings and replay exports.
 

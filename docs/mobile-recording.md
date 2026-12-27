@@ -1,5 +1,8 @@
 # Mobile broadcast recording on UbunCast Desktop
 
+Included in **UbunCast Desktop 0.0.2-alpha**. Update Desktop and Relay from the
+same repository revision; their package version numbers are independent.
+
 The desktop recording session manager uses independent input adapters: the
 existing studio compositor and six-track mixer, or the original mobile feed.
 Start both output cards for dual recording; their files are separate.

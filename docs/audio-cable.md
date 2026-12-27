@@ -1,5 +1,7 @@
 # Use UbunCast as a microphone
 
+Available in **UbunCast Desktop 0.0.2-alpha**. See the [release notes](../CHANGELOG.md#desktop-002-alpha--2026-12-27).
+
 The optional **Audio cable** publishes the studio's **Main** audio mix as an input device named **UbunCast**. Select it in Discord, a browser call, a recorder or another application that accepts a system microphone.
 
 ## Enable and connect

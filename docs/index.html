@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="UbunCast is an audio-first Linux broadcast studio with local Whisper live captions, automatic playlist now-playing overlays, mobile broadcasting, Icecast audio, RTMP video, and a self-hosted viewer.">
+  <meta name="description" content="UbunCast 0.0.2-alpha: a Linux audio studio with an UbunCast microphone for Discord, independent mobile broadcast recording, Whisper captions, RTMP, Icecast and a self-hosted viewer.">
   <meta name="theme-color" content="#000000">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="UbunCast">
   <meta property="og:locale" content="en_US">
   <meta property="og:title" content="UbunCast — Your studio. Your broadcast. Your domain.">
-  <meta property="og:description" content="Produce your show on Linux with local Whisper live captions, automatic artist and song overlays, independent RTMP and Icecast outputs, and phone broadcasting through UbunCast Relay.">
+  <meta property="og:description" content="Meet UbunCast 0.0.2-alpha. Use your finished Main mix as a microphone in Discord, record phone broadcasts on your desktop, and stream with live captions, RTMP and Icecast.">
   <meta property="og:url" content="https://tyclifford.com/UbunCast/">
   <meta property="og:image" content="https://tyclifford.com/UbunCast/screenshots/studio.png">
   <meta property="og:image:secure_url" content="https://tyclifford.com/UbunCast/screenshots/studio.png">
@@ -19,7 +19,7 @@
   <meta property="og:image:alt" content="UbunCast’s dark-themed broadcast studio with an audio mixer, sound pads, and live output controls.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="UbunCast — Your studio. Your broadcast. Your domain.">
-  <meta name="twitter:description" content="Produce your show on Linux with local Whisper live captions, automatic artist and song overlays, independent RTMP and Icecast outputs, and phone broadcasting through UbunCast Relay.">
+  <meta name="twitter:description" content="Meet UbunCast 0.0.2-alpha. Use your finished Main mix as a microphone in Discord, record phone broadcasts on your desktop, and stream with live captions, RTMP and Icecast.">
   <meta name="twitter:image" content="https://tyclifford.com/UbunCast/screenshots/studio.png">
   <meta name="twitter:image:alt" content="UbunCast’s dark-themed broadcast studio with an audio mixer, sound pads, and live output controls.">
   <link rel="canonical" href="https://tyclifford.com/UbunCast/">
@@ -36,7 +36,7 @@
     <div class="shell header-inner">
       <a class="brand" href="./"><img src="ubuncast.svg" width="36" height="36" alt=""><span>UbunCast</span></a>
       <nav id="main-navigation" aria-label="Main navigation">
-        <a href="#overlays">Overlays</a><a href="#mobile">Mobile</a><a href="#control">Remote control</a><a href="#relay">Relay</a><a href="#flow">Studio</a><a href="#watch">Watch</a><a href="performance/">Performance</a><a href="#install">Install</a><a class="mobile-github" href="https://github.com/snick512/UbunCast">GitHub ↗</a>
+        <a href="#audio-cable">Audio cable</a><a href="#mobile">Mobile</a><a href="#overlays">Overlays</a><a href="#control">Remote</a><a href="#relay">Relay</a><a href="#flow">Studio</a><a href="performance/">Performance</a><a href="#install">Install</a><a class="mobile-github" href="https://github.com/snick512/UbunCast">GitHub ↗</a>
       </nav>
       <div class="header-actions">
         <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="main-navigation" aria-expanded="false"><span aria-hidden="true">☰</span> Menu</button>
@@ -50,13 +50,13 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Built for modern live broadcasting</p>
         <h1>Your studio.<br>Your broadcast.<br><span class="accent">Your domain.</span></h1>
-        <p class="hero-promise">Let your inspiration direct the flow.</p><p class="lead">An audio-first Linux studio for live talk, internet radio, and creative casting. Mix your show, add local live captions and automatic now-playing titles, or broadcast your phone’s camera and microphone through UbunCast Relay. Send your program to your own website while the independent radio mix goes straight to Icecast.</p>
+        <p class="hero-promise">Let your inspiration direct the flow.</p><p class="lead">An audio-first Linux studio for live talk, internet radio, and creative casting. Send your finished Main mix to Discord as a microphone named UbunCast. Broadcast from your phone through Relay and record its original feed on your desktop, independently of your studio recording. Add live captions and now-playing titles, stream to your own website, and send the radio mix to Icecast.</p>
         <div class="actions">
           <a class="button primary" href="#install">Get UbunCast <span aria-hidden="true">↓</span></a>
-          <a class="button" href="#overlays">Live captions &amp; now playing <span aria-hidden="true">→</span></a>
-          <a class="button" href="#mobile">Broadcast from your phone <span aria-hidden="true">→</span></a>
+          <a class="button" href="#audio-cable">Use in Discord <span aria-hidden="true">→</span></a>
+          <a class="button" href="#mobile-recording">Record your phone broadcast <span aria-hidden="true">→</span></a>
         </div>
-        <p class="meta">0.0.1.11-alpha &nbsp;·&nbsp; MIT licensed &nbsp;·&nbsp; Linux</p>
+        <p class="meta"><a href="https://github.com/snick512/UbunCast/blob/main/CHANGELOG.md#desktop-002-alpha--2026-12-27">0.0.2-alpha · What’s new</a> &nbsp;·&nbsp; MIT licensed &nbsp;·&nbsp; Linux</p>
       </div>
       <figure class="hero-preview">
         <div class="window-bar"><span class="window-title"><img src="ubuncast.svg" alt="" width="20" height="20"> UbunCast Studio</span><span class="window-label">Audio-first production</span></div>
@@ -65,11 +65,32 @@
       </figure>
     </section>
     <div class="shell capabilities" aria-label="Key capabilities">
-      <div><strong>Mobile</strong><span>Phone broadcasting &amp; browser control</span></div>
-      <div><strong>2 RTMP</strong><span>Program destinations</span></div>
-      <div><strong>2 Icecast</strong><span>Independent audio destinations</span></div>
+      <div><strong>UbunCast mic</strong><span>Main mix in Discord &amp; other apps</span></div>
+      <div><strong>Mobile capture</strong><span>Independent phone &amp; studio recording</span></div>
+      <div><strong>RTMP + Icecast</strong><span>Two destinations of each type</span></div>
       <div><strong>HLS + S3</strong><span>Optional self-hosted viewer</span></div>
     </div>
+    <section id="audio-cable" class="section shell" aria-labelledby="audio-cable-title">
+      <div class="section-head"><p class="eyebrow">New in 0.0.2-alpha · Audio cable</p><h2 id="audio-cable-title">Your Main mix.<br>Anywhere you call.</h2><p>Give Discord, browser calls and recording applications the same finished mix you produce in Studio. Enable the optional audio cable and select <strong>UbunCast</strong> as their microphone.</p></div>
+      <div class="remote-layout">
+        <article class="panel remote-features">
+          <h3>One microphone, your whole show.</h3>
+          <dl class="remote-feature-grid">
+            <div><dt>The processed Main mix</dt><dd>Voice processing, Main routing, source faders, mute and master level all carry through. Include your microphone, playlists and pad soundtracks.</dd></div>
+            <div><dt>Ready without a broadcast</dt><dd>The cable works with streaming and recording stopped. Headphone monitoring remains independent.</dd></div>
+            <div><dt>Clear connection controls</dt><dd>Use the microphone switch and status beside the program meters, save your enable preference, or reconnect from Studio settings.</dd></div>
+            <div><dt>Made for Linux audio</dt><dd>Requires PipeWire with its PulseAudio service, or PulseAudio, plus the pactl / pacat client utilities. Keep Studio open while the microphone is in use.</dd></div>
+          </dl>
+          <p class="graphic-note">Route call playback outside Main to avoid sending callers their own audio back. Receiver-side noise suppression and automatic gain can change a music mix.</p>
+        </article>
+        <aside class="panel remote-start" aria-labelledby="cable-setup-title">
+          <p class="eyebrow">Connect in three steps</p><h3 id="cable-setup-title">Select “UbunCast”.</h3>
+          <ol><li>Install missing utilities with <code>sudo apt install pulseaudio-utils</code>.</li><li>Open <strong>Studio settings → Audio cable</strong>, enable <strong>UbunCast microphone</strong>, and Apply.</li><li>In Discord’s <strong>Voice &amp; Video</strong> settings, or another app’s input selector, choose <strong>UbunCast</strong>.</li></ol>
+          <p class="graphic-note">The cable carries Main audio. Sources routed only to Radio or recording tracks 2–6 are excluded. Disabling the cable or closing Studio removes its virtual devices.</p>
+          <a class="button primary" href="https://github.com/snick512/UbunCast/blob/main/docs/audio-cable.md">Audio cable setup &amp; troubleshooting ↗</a>
+        </aside>
+      </div>
+    </section>
     <section id="overlays" class="section shell" aria-labelledby="overlays-title">
       <div class="section-head">
         <h2 id="overlays-title">Make every word and song visible.</h2>
@@ -80,9 +101,9 @@
           <div class="feature-text">
             <p class="eyebrow">Live captions (Whisper)</p>
             <h3>Put your voice on the picture.</h3>
-            <p>Add <strong>Live captions (Whisper)</strong> as a source for local speech recognition from your microphones, a specific source, Main or Radio. Choose CPU or optional CUDA recognition, language and model. First use can download model weights; speech stays on your computer.</p>
+            <p>Add <strong>Live captions (Whisper)</strong> as a source using your microphones, a specific source, Main or Radio. In <strong>Settings → Whisper</strong>, choose local recognition or an existing compatible API server, with an editable model selection.</p>
             <p>Position captions at the top, center or bottom, with left, centered or right alignment. Customize font, size, styling, colors, transparency and safe margins. Search private transcript history in the Captions tab and export SRT or WebVTT.</p>
-            <p>Install the optional recognition engine with <code>./install.sh --captions</code>, then add the source in Studio. Results appear after a short recognition window; accuracy and latency depend on your model and hardware.</p>
+            <p>For local recognition, install <code>./install.sh --captions</code> and choose CPU or optional CUDA; speech stays on your computer and first use may download weights. Server mode sends speech to your configured endpoint and needs no local Whisper install. Accuracy and delay depend on the model, hardware and connection.</p>
             <a href="https://github.com/snick512/UbunCast/blob/main/docs/captions.md">Caption setup and subtitle export →</a>
           </div>
         </article>
@@ -137,6 +158,27 @@
         <p class="graphic-note">Allow for normal streaming preparation and playback delay during a handover. Each switch starts a fresh HLS session and, when relay recording is enabled, a separate MP4 archive. The desktop’s Icecast output continues on its own route.</p>
       </div>
     </section>
+    <section id="mobile-recording" class="section shell" aria-labelledby="mobile-recording-title">
+      <div class="section-head"><p class="eyebrow">New in 0.0.2-alpha · Mobile recording</p><h2 id="mobile-recording-title">Keep the phone feed.<br>Keep the studio rolling.</h2><p>Record the original mobile broadcast on your Linux desktop while the studio records its own production. Each has a separate recording card, destination and lifecycle.</p></div>
+      <div class="remote-layout">
+        <article class="panel remote-features">
+          <h3>Capture from wherever you go live.</h3>
+          <dl class="remote-feature-grid">
+            <div><dt>Automatic or manual</dt><dd>Arm capture when a mobile feed becomes ready, or start and stop it from the separate Mobile recording card.</dd></div>
+            <div><dt>Optional phone requests</dt><dd>Allow the signed-in broadcaster to request start / stop for its own live session. The desktop must remain running and connected.</dd></div>
+            <div><dt>Original feed, separate files</dt><dd>Save keyframe-aligned MKV or MP4 parts, searchable recording history and new attempts after reconnects, with a configurable free-space reserve.</dd></div>
+            <div><dt>Captions to suit the edit</dt><dd>Choose Off, a selectable subtitle track, burned-in captions or a separate SRT file. Recognition uses the phone audio and shared local / server Whisper settings.</dd></div>
+          </dl>
+          <p class="graphic-note">Raw media stays available if caption export fails. Desktop mobile parts are not automatically combined, and media missed while disconnected cannot be recovered. Relay’s own MP4 recorder operates separately.</p>
+        </article>
+        <aside class="panel remote-start" aria-labelledby="recording-setup-title">
+          <p class="eyebrow">Pair Desktop and Relay</p><h3 id="recording-setup-title">Bring the recording home.</h3>
+          <ol><li>Update Desktop and Relay from the same repository revision.</li><li>In Relay <strong>Mobile input → Desktop mobile recordings</strong>, enable access and generate a dedicated recording key.</li><li>In Desktop <strong>Settings → Mobile recording</strong>, enter the Relay HTTPS URL and key, choose a destination, and enable capture.</li><li>Choose automatic recording, optional phone requests and caption output to fit your workflow.</li></ol>
+          <p class="graphic-note">The phone shows the requested state. Confirm recording on the desktop; an offline desktop cannot capture the live feed.</p>
+          <a class="button primary" href="https://github.com/snick512/UbunCast/blob/main/docs/mobile-recording.md">Pairing, captions &amp; recovery ↗</a>
+        </aside>
+      </div>
+    </section>
     <section id="control" class="section shell">
       <div class="section-head"><p class="eyebrow">Desktop remote control</p><h2>Control the show from your phone.</h2><p>Open the UbunCast mobile web console in your smartphone or computer browser while connected to the same trusted network. Your desktop remains the studio; the console follows its actual state. The separate <a href="#mobile">mobile broadcaster</a> sends the phone’s own camera and microphone to the relay.</p></div>
       <div class="remote-layout">
@@ -145,7 +187,7 @@
           <dl class="remote-feature-grid">
             <div><dt>Live monitoring</dt><dd>Program peak in dBFS, source audio meters, output state, elapsed time, and connection/error status.</dd></div>
             <div><dt>RTMP &amp; Icecast</dt><dd>Start selected RTMP or Icecast servers as a group, stop a group, or select and control individual servers. View setup readiness and errors.</dd></div>
-            <div><dt>Recording &amp; replay</dt><dd>Start or stop local recording and the replay buffer; see buffer duration and size, then save the last moments.</dd></div>
+            <div><dt>Recording &amp; replay</dt><dd>Start or stop local recording and the replay buffer; see buffer duration and size, then save the last moments. A separate Mobile recording card appears when that feature is enabled.</dd></div>
             <div><dt>Scene switching</dt><dd>Choose from existing desktop scenes and see the active program scene.</dd></div>
             <div><dt>Source controls</dt><dd>Mute or unmute audio sources, mute all audio, and show or hide visual-only sources, including now-playing overlays. View caption text and toggle caption visibility.</dd></div>
             <div><dt>Accessible interface</dt><dd>Keyboard-operated tabs, labelled actions and meters, status/error announcements, and light/dark appearance.</dd></div>
@@ -363,7 +405,7 @@ cd UbunCast
 ./install.sh --desktop
 ./run.sh</code></pre>
         <p id="copy-status" class="sr-only" role="status"></p>
-        <p class="terminal-note">Live captions are optional. Run <code>./install.sh --captions</code> from the repository root to add local Whisper recognition, or combine it with <code>--desktop</code>. Now playing requires no additional dependency.</p>
+        <p class="terminal-note">For the audio cable, install <code>pulseaudio-utils</code> and run PipeWire / PulseAudio. For local captions, add <code>./install.sh --captions</code> or combine it with <code>--desktop</code>. An existing Whisper server needs only its URL, optional API key and installed model in Settings. Now playing requires no additional dependency.</p>
         <p class="terminal-note">Want a demo first? Run <code>./run.sh --data-dir /tmp/ubuncast-demo --demo</code> after installation.</p>
       </div>
     </section>
@@ -372,6 +414,9 @@ cd UbunCast
       <div class="docs-grid">
         <a href="https://github.com/snick512/UbunCast#quick-guide"><strong>Quick guide</strong><span>Start your first show</span></a>
         <a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md"><strong>Desktop guide</strong><span>Full setup and feature reference</span></a>
+        <a href="https://github.com/snick512/UbunCast/blob/main/docs/audio-cable.md"><strong>Audio cable</strong><span>Use the Main mix as an UbunCast microphone in Discord and other apps</span></a>
+        <a href="https://github.com/snick512/UbunCast/blob/main/docs/mobile-recording.md"><strong>Mobile recording</strong><span>Pair Desktop and Relay, capture phone broadcasts and save captions</span></a>
+        <a href="https://github.com/snick512/UbunCast/blob/main/VERSIONING.md"><strong>Versioning</strong><span>0.0.2-alpha milestone and companion Relay versions</span></a>
         <a href="https://github.com/snick512/UbunCast/blob/main/docs/captions.md"><strong>Live captions</strong><span>Whisper installation, language, transcript export and timing</span></a>
         <a href="https://github.com/snick512/UbunCast/blob/main/docs/now-playing.md"><strong>Now playing</strong><span>Automatic playlist titles, overlay placement and styling</span></a>
         <a href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/relay/broadcaster/README.md"><strong>Mobile broadcasting</strong><span>iPhone / Android setup and desktop handovers</span></a>
