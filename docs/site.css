@@ -313,3 +313,46 @@ a[data-lightbox]:focus-visible,video:focus-visible{outline:3px solid var(--text)
 @media(forced-colors:active){.swatches button{forced-color-adjust:none;border:2px solid ButtonText}.swatches button[aria-pressed=true]{outline:2px solid Highlight}.swatches button:focus-visible{outline:3px dashed Highlight}.button,.theme-toggle,.menu-toggle,.panel{border:1px solid ButtonText}}
 
 .footer p a{text-decoration:underline;text-underline-offset:3px}
+
+/* Marketing-first product positioning, screenshots, comparisons, and glossary. */
+.hero h1{max-width:16ch;font-size:clamp(2.5rem,4.3vw,4.5rem);overflow-wrap:normal}
+.positioning{padding:clamp(24px,4.3vw,52px);display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start;gap:clamp(24px,4vw,56px);border-left:4px solid var(--accent)}
+.positioning h2{font-size:clamp(1.95rem,3.1vw,3.1rem)}
+.positioning p{color:var(--muted);margin-bottom:12px;max-width:62ch}
+.positioning p:last-child{margin:0;color:var(--text)}
+.audience-heading{margin-top:clamp(32px,5vw,62px)}
+.audience-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:0}
+.audience-grid .detail{padding:20px}
+.audience-grid dt{font-size:1.13rem;font-weight:750;line-height:1.35}
+.audience-grid dd{margin:10px 0 0;color:var(--muted)}
+.audience-grid a,.glossary a,.benchmark-links a,.voice-controls a{text-decoration:underline;text-underline-offset:3px}
+.audience-close{margin-top:18px;color:var(--text)}
+.voice-controls{margin:16px 0;display:grid;gap:8px}
+.voice-controls>div{display:grid;grid-template-columns:minmax(90px,.8fr) minmax(0,1.5fr);gap:12px;padding-top:8px;border-top:1px solid var(--border)}
+.voice-controls dt{font-weight:700}
+.voice-controls dd{margin:0;color:var(--muted)}
+.screenshot-tour,.glossary,.benchmark-links{padding:clamp(20px,3vw,30px);margin-top:20px}
+.screenshot-tour summary,.glossary summary{font-weight:750;font-size:1.16rem;cursor:pointer;min-height:44px;align-content:center}
+summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.screenshot-tour p{color:var(--muted);margin:12px 0 18px}
+.screenshot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px}
+.screenshot-grid figure{border:1px solid var(--border);border-radius:8px;overflow:clip;background:var(--bg)}
+.screenshot-grid a{display:grid;place-items:center;aspect-ratio:16/10;padding:10px}
+.screenshot-grid a:focus-visible{outline-offset:-4px}
+.screenshot-grid img{width:100%;height:100%;object-fit:contain}
+.screenshot-grid figcaption{padding:10px 12px;font-size:.9rem;color:var(--muted);border-top:1px solid var(--border)}
+.comparison-panel{padding:clamp(14px,3vw,30px)}
+.comparison-table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left}
+.comparison-table th,.comparison-table td{padding:12px 10px;border-bottom:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
+.comparison-table thead th{color:var(--accent)}
+.comparison-table tbody th{font-weight:600;color:var(--muted)}
+.comparison-table td{font-weight:600}
+.comparison-panel .graphic-note{margin-top:18px}
+.values-grid{margin-top:20px}
+.glossary dl{margin:12px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+.glossary dl>div{padding:12px 0;border-top:1px solid var(--border)}
+.glossary dt{font-weight:650}
+.glossary dd{margin:6px 0 0;color:var(--muted)}
+.benchmark-links ul{display:flex;flex-wrap:wrap;list-style:none;gap:12px 24px;margin:18px 0;padding:0}
+.benchmark-links h3{font-size:1.25rem}
+@media(max-width:760px){.positioning{grid-template-columns:1fr}.voice-controls>div{grid-template-columns:1fr;gap:3px}.glossary dl{grid-template-columns:1fr}.comparison-table th,.comparison-table td{padding:10px 6px}.hero h1{font-size:clamp(2.4rem,9vw,3.6rem)}}
