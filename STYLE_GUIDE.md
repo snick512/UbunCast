@@ -6,6 +6,31 @@ Keep attention on the program, source signals and output state. The dashboard is
 
 Use plain action labels: **Start stream**, **Stop**, **Mute**, **Unmute**, **Save replay**. Do not label a stream “on air” until FFmpeg has reported output progress. Show failed or finalizing outputs explicitly.
 
+## Public-facing language
+
+UbunCast is an audio-first Linux studio for both independent broadcasting and
+everyday conversations. Emphasize the sound the user creates, rather than the
+destination or a single third-party application.
+
+- For the audio cable, use **Use UbunCast as an input in other applications
+  where possible**. Describe the **UbunCast microphone** as a way to bring the
+  broadcast-ready voice processing and balanced mix used for RTMP broadcasts
+  and Icecast streams into conversations with peers, friends and family,
+  meetings, voice or video calls and recordings.
+- Use app-neutral labels such as **Use UbunCast as an input** in website calls
+  to action, navigation, social-preview descriptions and introductory copy.
+  Specific applications may appear as optional examples or troubleshooting
+  instructions, not as the headline or implied exclusive integrations.
+- Be accurate about routing: the virtual microphone emits the finished
+  **Main mix**. Separate Icecast Radio-only sources must also be routed to
+  Main to be heard there. The cable works without starting a broadcast or
+  recording. The receiving application must accept a system microphone;
+  its own noise suppression, gain, downmixing and compression can change
+  the audio. Do not promise compatibility with every application or platform.
+- Keep website, README, release documentation and in-app help consistent.
+  Use plain accessible action labels, clear capability descriptions and
+  explicit requirements rather than app-specific marketing claims.
+
 ## Color and typography
 
 | Token | Dark default | Light default |

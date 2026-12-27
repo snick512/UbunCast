@@ -2,7 +2,7 @@
 
 The current desktop release is **0.0.2-alpha**, packaged as **0.0.2a0**.
 This milestone adds the **UbunCast** virtual microphone carrying the finished
-Main mix into Discord and other applications, and completes the mobile
+Main mix into compatible voice, video and recording applications, and completes the mobile
 recording workflow with independent desktop / phone capture, phone recording
 requests and optional live captions. It also includes shared local / server
 Whisper settings, model selection and audio-cable security hardening.

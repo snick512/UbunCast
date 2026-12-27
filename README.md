@@ -4,15 +4,15 @@
 
 **Your voice. Your broadcast.**
 
-UbunCast is a Linux desktop studio for internet radio, live talk shows, interviews, and recorded audio casts. Shape your microphone sound, cue music and jingles, stream to several destinations, and keep recordings of the same show. Send your finished Main mix to Discord or another application as a microphone named **UbunCast**. Broadcast from your phone through Relay and record its original feed on your desktop, independently of your studio recording. Add artwork, titles, a camera, or screen sharing when your audio needs a visual presentation.
+UbunCast is a Linux desktop studio for internet radio, live talk shows, interviews, and recorded audio casts. Shape your microphone sound, cue music and jingles, stream to several destinations, and keep recordings of the same show. Bring the broadcast-ready sound you shape for RTMP broadcasts and Icecast streams into conversations with peers, friends and family. Use **UbunCast** as an input in other applications where possible, sharing the finished Main mix as a virtual microphone. Broadcast from your phone through Relay and record its original feed on your desktop, independently of your studio recording. Add artwork, titles, a camera, or screen sharing when your audio needs a visual presentation.
 
 **Desktop 0.0.2-alpha** · Linux · MIT · © 2026 Tyeme Clifford
 
-[Studio](#studio) · [Audio cable](#use-ubuncast-in-discord-and-other-apps) · [Mobile recording](#record-your-mobile-broadcast-on-the-desktop) · [Now playing](#now-playing-overlay) · [Captions](#live-captions) · [Playlists](#playlists-and-real-shuffle) · [Pads](#audio-pad-and-video-pad) · [Voice](#radio-ready-production) · [Mixing](#six-track-mixing) · [Recording](#recording-and-replay) · [Broadcasting](#broadcast-destinations) · [Technical guide](docs/desktop-guide.md)
+[Studio](#studio) · [Audio cable](#use-ubuncast-as-an-input-in-other-applications) · [Mobile recording](#record-your-mobile-broadcast-on-the-desktop) · [Now playing](#now-playing-overlay) · [Captions](#live-captions) · [Playlists](#playlists-and-real-shuffle) · [Pads](#audio-pad-and-video-pad) · [Voice](#radio-ready-production) · [Mixing](#six-track-mixing) · [Recording](#recording-and-replay) · [Broadcasting](#broadcast-destinations) · [Technical guide](docs/desktop-guide.md)
 
 ## What's new in 0.0.2-alpha
 
-- **Your studio becomes a microphone.** The optional Linux audio cable exposes **UbunCast** to Discord, calls and recorders, using the processed Main mix while streaming and recording can remain stopped.
+- **Your studio becomes a microphone.** The optional Linux audio cable exposes **UbunCast** as a microphone input for compatible voice and video calls, meetings and recording applications, using the processed Main mix while streaming and recording can remain stopped.
 - **Keep the phone feed and studio separately.** Record mobile broadcasts automatically or manually on the desktop, allow optional phone start / stop requests, and save MKV / MP4 parts with optional selectable captions, burned-in captions or SRT.
 - **Choose your Whisper setup.** Use local recognition or an existing compatible API server, with model selection shared by studio and mobile recording captions.
 
@@ -63,9 +63,13 @@ The [December 23 capacity assessment](docs/performance/UbunCast-Capacity-Assessm
 
 For an audio-only show, enable **Record audio only** and **Audio-only replay** in **Studio settings → Recording & replay**, and **Send audio only** in each RTMP profile you use. Icecast uses the independent radio mix.
 
-## Use UbunCast in Discord and other apps
+<a id="use-ubuncast-in-discord-and-other-apps"></a>
 
-Enable **Studio settings → Audio cable → UbunCast microphone**, then select **UbunCast** as the input device in Discord, voice calls or another recording application. The cable sends the finished **Main mix**, including source processing, Main routing, faders, mute and master level. It works while streams and recordings are stopped, independently of headphone monitoring.
+## Use UbunCast as an input in other applications
+
+Take the sound you prepare for your broadcasts into everyday conversations, voice or video calls, meetings and recordings. Enable **Studio settings → Audio cable → UbunCast microphone**, then select **UbunCast** as the microphone / input device in any application that supports it. The cable sends the finished **Main mix**, including source processing, Main routing, faders, mute and master level. It works while streams and recordings are stopped, independently of headphone monitoring.
+
+The virtual microphone carries the same Main audio as program outputs. If you use a separate Icecast Radio mix, route the desired sources to Main as well. Radio-only sources remain excluded; receiving applications may apply their own audio processing.
 
 The microphone switch and connection status also appear beside the program meters. Linux requires PipeWire / PulseAudio and `pulseaudio-utils` (`pactl` / `pacat`). Disabling the cable or closing the studio removes its virtual devices. [Setup, routing and troubleshooting](docs/audio-cable.md)
 

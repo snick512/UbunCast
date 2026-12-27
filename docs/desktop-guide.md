@@ -13,8 +13,11 @@ Add the optional **UbunCast Relay** when you want an audio-only broadcast or a c
 **UbunCast Desktop 0.0.2-alpha** · Linux · MIT · © 2026 Tyeme Clifford
 
 This milestone adds an optional **UbunCast** microphone carrying the processed
-Main mix into Discord and other applications. See the [audio cable guide](audio-cable.md)
-for activation, Linux audio-server requirements and routing.
+Main mix into other applications where possible. Bring the broadcast-ready sound
+you prepare for RTMP and Icecast into calls, meetings and everyday conversations.
+The virtual microphone carries Main, not an independent Radio-only mix. See the
+[audio cable guide](audio-cable.md) for activation, Linux audio-server requirements
+and routing.
 
 The completed [mobile recording workflow](mobile-recording.md) captures the
 original phone feed on Desktop independently of the local studio recording,

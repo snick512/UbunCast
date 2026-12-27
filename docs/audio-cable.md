@@ -2,7 +2,7 @@
 
 Available in **UbunCast Desktop 0.0.2-alpha**. See the [release notes](../CHANGELOG.md#desktop-002-alpha--2026-12-27).
 
-The optional **Audio cable** publishes the studio's **Main** audio mix as an input device named **UbunCast**. Select it in Discord, a browser call, a recorder or another application that accepts a system microphone.
+The optional **Audio cable** publishes the studio's **Main** audio mix as an input device named **UbunCast**. Bring the same voice processing and balanced sound you prepare for broadcasts into everyday conversations with peers, friends and family. Use UbunCast as an input in other applications where possible — voice and video calls, meetings, browser calls, recorders, and other applications that accept a system microphone.
 
 ## Enable and connect
 
@@ -13,14 +13,14 @@ The optional **Audio cable** publishes the studio's **Main** audio mix as an inp
    ```
 
 2. Open **Studio settings → Audio cable**, enable **UbunCast microphone**, and Apply. You can also use **UbunCast microphone** beside the program meters.
-3. Wait for **UbunCast · Main mix**. In the receiving application, select **UbunCast** as the microphone / input device. Discord places the input selector in **User Settings → Voice & Video**. Reopen that selector or the application if it has cached the device list.
+3. Wait for **UbunCast · Main mix**. In the receiving application, select **UbunCast** as the microphone / input device. Use the receiving application's own audio, voice or microphone settings to locate its input selector. Reopen that selector or the application if it has cached the device list.
 4. Add a real microphone, Playlist player, Audio Pad or another audio source to UbunCast. Use **Mixing… → Main** to select the inputs sent to the cable. Adjust their faders and mute buttons normally.
 
 For music, the receiving application's noise suppression, automatic gain and echo processing can change the mix. Adjust those controls there as needed. The other application may also downmix the stereo input or compress it for a voice call.
 
 ## What it carries
 
-The cable receives the same **48 kHz stereo float PCM Main mix** used by program outputs and recording track 1, after source processing, Main routing, source gain / mute, master gain and the safety ceiling. Playlist playback and pad soundtracks join it when routed to Main. A source assigned only to Radio or recording tracks 2–6 is excluded.
+The cable receives the same **48 kHz stereo float PCM Main mix** used by program outputs and recording track 1, after source processing, Main routing, source gain / mute, master gain and the safety ceiling. Playlist playback and pad soundtracks join it when routed to Main. If you use a separate Icecast Radio mix, route the desired sources to Main as well. A source assigned only to Radio or recording tracks 2–6 is excluded.
 
 Headphone monitoring and **Play on system output** control what you hear locally; they do not enable the cable or determine its contents. The cable works with streams, recording and replay stopped. It adds no encoder, opens no physical capture device and uses a bounded queue on its own worker so a slow or disconnected audio server cannot block the Main mixer.
 

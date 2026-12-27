@@ -15,6 +15,8 @@ The independent-broadcasting and browser-control marketing sections are based on
 
 The `#mobile` section describes the separate relay 0.5.1 broadcaster at `/broadcast/`: iPhone / Android camera or microphone publishing, mobile priority, automatic return to a connected desktop, source-network controls and HTTPS / WebSocket setup. Its handover sequence is an explanatory illustration, not a live state display. Each handover creates a new HLS / recording session and has ordinary playback delay. The `#control` section continues to describe the desktop's trusted-LAN remote console. Keep these two interfaces and their credentials distinct. The promotional site links to setup instructions; publishing takes place on the operator's own relay.
 
+The `#audio-cable` section presents UbunCast as a virtual microphone / input for compatible applications, not a single named service. Show how users can bring the broadcast-ready sound shaped for RTMP and Icecast into everyday conversations. Explain that audio cable carries Main; a separate Radio-only mix must be routed to Main as appropriate. Follow the [style guide](../STYLE_GUIDE.md) for public-facing language.
+
 When releasing a new version, update the version text and relevant feature/installation copy in `index.html`, alongside the README. For screenshots, refer to `screenshots/README.md`.
 
 GitHub Pages serves static files only; this promotional site has no server-side admin dashboard, database, visitor tracking, external fonts or analytics cookies. Local storage is used only for appearance preferences. GitHub repository Traffic provides repository statistics when available; it does not measure visits to this independent site.
