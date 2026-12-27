@@ -18,3 +18,11 @@
 .stage>.video-js .vjs-tech{object-fit:contain}
 .audio .stage{aspect-ratio:3/1;width:100%;min-height:190px}
 @media(orientation:landscape) and (max-height:550px){main{padding:12px 16px}header{margin-bottom:12px}.broadcast-heading{margin-bottom:10px}.eyebrow{margin-bottom:4px}h1{font-size:24px}.stage{--stage-height:calc(100svh - 70px)}.viewer-controls{margin-top:8px}}
+
+/* Visible keyboard focus in either theme, including selected buttons. */
+:where(a,button,input,select,textarea,summary,video,[tabindex]):focus-visible{outline:3px solid var(--text);outline-offset:3px;box-shadow:0 0 0 2px var(--bg)}
+button:not(.primary):not(:disabled),input,select,textarea{border-color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
+@media(forced-colors:active){button,input,select,textarea{border:1px solid ButtonText}:focus-visible{outline:3px solid Highlight}}
+
+body.light{--accent:#a83278}.light .error{color:#ba3443}.brand{min-height:44px}

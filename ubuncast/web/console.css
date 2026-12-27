@@ -4,3 +4,9 @@
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .view-tabs{display:flex;gap:8px;margin:16px 0}.view-tabs [aria-selected=true]{border-color:var(--accent);color:var(--accent)}#destinations label{display:flex;align-items:center;gap:10px;margin:16px 0}#destinations input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--accent)}#destinations h3{margin:0}#destinations p{overflow-wrap:anywhere}#destinations button{width:100%}
+
+/* Visible keyboard focus in either theme, including selected buttons. */
+:where(a,button,input,select,textarea,summary,video,[tabindex]):focus-visible{outline:3px solid var(--text);outline-offset:3px;box-shadow:0 0 0 2px var(--bg)}
+button:not(.primary):not(:disabled),input,select,textarea{border-color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
+@media(forced-colors:active){button,input,select,textarea{border:1px solid ButtonText}:focus-visible{outline:3px solid Highlight}}

@@ -65,7 +65,7 @@ function buttonState(id,active,available,label,reason){
   button.disabled=!available;
   button.setAttribute('aria-pressed',String(active));
   button.setAttribute('title',reason||label);
-  button.setAttribute('aria-label',reason?label+' — '+reason:label);
+  button.setAttribute('aria-description',reason||'');
   if(status)status.textContent=active?'On':available?'Off':'Unavailable';
 }
 function refreshControls(){

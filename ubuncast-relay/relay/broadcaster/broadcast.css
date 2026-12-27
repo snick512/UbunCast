@@ -20,3 +20,11 @@ body.viewfinder-open{overflow:hidden}
 @media(max-width:600px){.preview-wrap:not(.expanded):not(.native-fullscreen){width:calc(100% + 40px);margin-inline:-20px;border-radius:10px}.form-grid{grid-template-columns:1fr}}
 @media(max-width:430px){.preview-wrap:not(.expanded):not(.native-fullscreen){width:calc(100% + 28px);margin-inline:-14px}}
 @media(orientation:landscape) and (max-height:550px){.preview-wrap:not(.expanded):not(.native-fullscreen){min-height:180px;max-height:85svh}}
+
+/* Visible keyboard focus in either theme, including selected buttons. */
+:where(a,button,input,select,textarea,summary,video,[tabindex]):focus-visible{outline:3px solid var(--text);outline-offset:3px;box-shadow:0 0 0 2px var(--bg)}
+button:not(.primary):not(:disabled),input,select,textarea{border-color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
+@media(forced-colors:active){button,input,select,textarea{border:1px solid ButtonText}:focus-visible{outline:3px solid Highlight}}
+
+.brand,.skip{min-height:44px}.skip{display:inline-flex;align-items:center}

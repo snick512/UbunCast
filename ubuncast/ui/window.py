@@ -630,7 +630,10 @@ class Window(W.QMainWindow):
 
     def show_notice(self, text, error=False):
         self.notice.show_message(text, error=error)
-        self.notice.setStyleSheet("color: #ff596d" if error else "")
+        if self.notice.property("error") != error:
+            self.notice.setProperty("error", error)
+            self.notice.style().unpolish(self.notice)
+            self.notice.style().polish(self.notice)
 
     def tick(self):
         if self.closing:

@@ -52,7 +52,7 @@ class SourceDialog(CenteredDialog):
         layout.addWidget(self.tabs)
         self.error = Message("Source settings error")
         self.error.setWordWrap(True)
-        self.error.setStyleSheet("color: #ff596d")
+        self.error.setObjectName("errorMessage")
         layout.addWidget(self.error)
         buttons = W.QDialogButtonBox(W.QDialogButtonBox.StandardButton.Save | W.QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.save)

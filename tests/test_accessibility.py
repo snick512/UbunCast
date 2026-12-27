@@ -13,7 +13,7 @@ if QT_AVAILABLE:
         from PySide6.QtTest import QTest
     else:
         from PyQt6.QtTest import QTest
-    from ubuncast.config import Config, DEFAULTS, source_defaults
+    from ubuncast.config import ACCENTS, Config, DEFAULTS, source_defaults
     from ubuncast.controller import Controller
     from ubuncast.media.engine import Engine
     from ubuncast.storage import Store
@@ -23,6 +23,8 @@ if QT_AVAILABLE:
     from ubuncast.ui.production import ProductionDialog
     from ubuncast.ui.widgets import MixerStrip, Meter
     from ubuncast.ui.window import Window
+    from ubuncast.ui.theme import apply_theme, contrast_ratio, palette
+    from ubuncast.ui.audio_cable import AudioCablePanel
 
 
 @unittest.skipUnless(QT_AVAILABLE, "Qt 6 required")
@@ -109,6 +111,40 @@ class AccessibilityTests(unittest.TestCase):
             meter.set_level(-12.3, -21.7)
         self.assertIn("-12.3 dBFS", meter.text())
         self.assertIn("-21.7 dBFS", meter.text())
+
+    def test_default_theme_contrast_in_all_accents_and_modes(self):
+        for mode in ("light", "dark"):
+            for accent in ACCENTS:
+                with self.subTest(mode=mode, accent=accent):
+                    appearance = {**DEFAULTS["appearance"], "mode": mode, "accent": accent}
+                    colors = palette(appearance)
+                    for backdrop in ("bg", "surface"):
+                        for foreground in ("text", "muted", "accent", "error"):
+                            self.assertGreaterEqual(contrast_ratio(colors[foreground], colors[backdrop]), 4.5)
+                        for foreground in ("focus", "control_border"):
+                            self.assertGreaterEqual(contrast_ratio(colors[foreground], colors[backdrop]), 3)
+                    self.assertGreaterEqual(contrast_ratio(colors["accent"], colors["button_text"]), 4.5)
+        for custom in ("#ffffff", "#000000"):
+            colors = palette({**DEFAULTS["appearance"], "accent_color": custom})
+            self.assertGreaterEqual(contrast_ratio(custom, colors["button_text"]), 4.5)
+
+    def test_focus_styles_cover_special_controls_and_lists(self):
+        apply_theme(self.app, DEFAULTS["appearance"])
+        sheet = self.app.styleSheet()
+        for selector in ("QPushButton#primary:focus", "QPushButton#quiet:focus",
+                         "QListWidget:focus", "QTabBar::tab:focus",
+                         "QPushButton#samplePad:checked:focus"):
+            self.assertIn(selector, sheet)
+
+    def test_audio_cable_uses_app_neutral_accessible_description(self):
+        panel = AudioCablePanel(lambda *_: None)
+        try:
+            self.assertIn("system microphone inputs", panel.enable.accessibleDescription())
+            self.assertNotIn("Discord", panel.enable.accessibleDescription())
+            panel.update_state({"enabled": True, "state": "active", "error": "", "dropped_blocks": 0})
+            self.assertIn("Main mix", panel.status.accessibleName())
+        finally:
+            panel.close()
 
     def test_refresh_keeps_existing_table_items_and_selection(self):
         tree = W.QTreeWidget()

@@ -69,3 +69,32 @@ Semantic signal colors remain green / yellow / red regardless of the accent. Met
 Use semantic HTML, real buttons and labels, a 44 px minimum button height, keyboard focus styles and a layout that fits a phone without horizontal scrolling. Reuse the desktop appearance preferences with system font fallbacks and a local dark / light toggle. Use `textContent` for dynamic source / scene names and errors.
 
 Controls reflect authoritative studio state. Show connection loss visibly, allow reconnection, and report command errors. The remote is an operational console; service credentials and arbitrary filesystem settings belong in the desktop administrator dialogs.
+
+## Accessibility review checklist
+
+Target WCAG 2.2 AA for web interfaces and comparable native-widget
+accessibility on Linux. Use the [accessibility audit](docs/accessibility-and-destinations.md)
+as an ongoing record rather than a conformance claim.
+
+- Test keyboard-only operation, visible focus (including primary, quiet,
+  checked and icon controls), normal and large font sizes, both modes and
+  every built-in accent. Target 4.5:1 for normal text and 3:1 for controls
+  and their focus indicators; use a readable on-accent foreground and
+  theme-aware error colors. Custom color overrides require their own check.
+- Prefer native controls and persistent names. Preserve visible label words
+  in accessible names for speech recognition. Ensure labels, field help,
+  values and state are available through the actual focused widget.
+- Give every web page meaningful landmarks, a working skip link and
+  heading structure. On focus-changing navigation or modal open/close,
+  move focus deliberately and restore it to the opener when appropriate.
+  Avoid focus traps and fixed headers that obscure focused content at zoom.
+- Support 320 CSS-pixel reflow, 200% zoom, minimum 24 CSS-pixel targets
+  (prefer 44), reduced motion and forced colors; retain readable link
+  underlines and never use color alone for status or selection.
+- Keep live regions mounted where practical, announce meaningful state
+  changes once, and never re-announce unchanged polling text or continually
+  announce meters. Include captions and text walkthroughs for published
+  demonstration videos; live streams require a caption-capable source.
+- Run desktop accessibility tests and web automated checks, then manually
+  verify with Orca/AT-SPI, NVDA and VoiceOver where available. Automated
+  checks cannot verify the full screen-reader experience.

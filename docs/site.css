@@ -237,7 +237,7 @@ body{isolation:isolate}
 /* The website-only audio playground. Keep real application routing separate. */
 #mixer-playground{scroll-margin-top:90px}
 .mixer-transport{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0 5px}
-.mixer-unmute{border:1px solid var(--accent);background:var(--accent);color:#071019;border-radius:6px;font:inherit;font-size:.76rem;font-weight:750;min-height:40px;padding:8px 10px;cursor:pointer;white-space:nowrap}
+.mixer-unmute{border:1px solid var(--accent);background:var(--accent);color:var(--button-text);border-radius:6px;font:inherit;font-size:.76rem;font-weight:750;min-height:40px;padding:8px 10px;cursor:pointer;white-space:nowrap}
 .mixer-unmute:hover:not(:disabled){filter:brightness(1.13)}
 .mixer-unmute:disabled{opacity:.75;cursor:wait}
 .mixer-unmute[data-playing="true"]{color:var(--text);background:transparent}
@@ -291,3 +291,25 @@ body{isolation:isolate}
 .handoff-steps .handoff-mobile{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 .mobile-handoff>.graphic-note{margin-top:18px;line-height:1.6;max-width:100ch}
 @media(max-width:760px){.handoff-steps{grid-template-columns:1fr}.handoff-steps li{padding:16px}.handoff-number{margin-bottom:7px}}
+
+/* Accessibility: keyboard focus, meaningful control boundaries and zoom. */
+:where(a,button,input,select,textarea,summary,video,[tabindex]):focus-visible {
+  outline:3px solid var(--text);outline-offset:3px;box-shadow:0 0 0 2px var(--bg)
+}
+a[data-lightbox]:focus-visible,video:focus-visible{outline:3px solid var(--text);outline-offset:-5px}
+.swatches button[aria-pressed=true]:focus-visible{outline:3px dashed var(--text);outline-offset:4px}
+.theme-toggle,.menu-toggle,.terminal-head button,.button:not(.primary),.fader-reset,.mixer-unmute,.lightbox-header button,.lightbox-controls button{border-color:var(--muted)}
+.demo-fader::-webkit-slider-runnable-track{border-color:var(--muted)}
+.demo-fader::-moz-range-track{border-color:var(--muted)}
+.video-copy summary{min-height:44px;display:list-item;padding-block:8px}
+.video-copy summary:focus-visible,.demo-fader:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+.swatches{flex-wrap:wrap;gap:12px}.swatches button{width:36px;height:36px;min-width:36px}
+.section-head a,.video-copy a,.feature-text a,.detail a{text-decoration:underline;text-underline-offset:3px}
+.lightbox-controls,.lightbox-header{flex-wrap:wrap}
+.skip{color:var(--text);border:2px solid var(--accent);border-radius:6px}
+@media(max-width:980px),(max-height:500px){.site-header{position:relative}html{scroll-padding-top:12px}}
+@media(max-width:380px){.header-inner{grid-template-columns:1fr}.header-actions{flex-wrap:wrap}.brand{white-space:normal}.lightbox-controls button{white-space:normal}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(forced-colors:active){.swatches button{forced-color-adjust:none;border:2px solid ButtonText}.swatches button[aria-pressed=true]{outline:2px solid Highlight}.swatches button:focus-visible{outline:3px dashed Highlight}.button,.theme-toggle,.menu-toggle,.panel{border:1px solid ButtonText}}
+
+.footer p a{text-decoration:underline;text-underline-offset:3px}

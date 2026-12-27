@@ -22,7 +22,7 @@ class AudioCablePanel(W.QWidget):
         layout.setSpacing(6)
         self.enable = W.QCheckBox("UbunCast microphone")
         identify(self.enable, "Enable UbunCast audio cable",
-                 "Makes the Main mix available as a microphone named UbunCast in Discord and other applications. "
+                 "Makes the Main mix available as a microphone named UbunCast in applications that accept system microphone inputs. "
                  "Includes Main routing, faders, mute and master level. Headphone monitoring is independent.")
         self.enable.toggled.connect(lambda enabled: command("audio_cable.enable", {"value": enabled}))
         layout.addWidget(self.enable)
@@ -42,7 +42,8 @@ class AudioCablePanel(W.QWidget):
         self.enable.setChecked(state["enabled"])
         self.enable.blockSignals(False)
         text = cable_status_text(state)
-        self.status.setText(text)
+        if self.status.text() != text:
+            self.status.setText(text)
         identify(self.status, "Audio cable status: " + text)
         self.status.setToolTip(text)
         self.retry.setVisible(state["enabled"] and state["state"] == "failed")

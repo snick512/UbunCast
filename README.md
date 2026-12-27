@@ -246,7 +246,7 @@ The [complete desktop guide](docs/desktop-guide.md) retains the detailed setup a
 | [Versioning](VERSIONING.md) | Version scheme |
 | [Security audit and policy](SECURITY.md) | Findings, regression checkpoints, release gates, and compliance limits |
 | [Audio validation](docs/audio-validation.md) | Audio verification notes |
-| [Accessibility and destinations](docs/accessibility-and-destinations.md) | Validation coverage and platform limitations |
+| [Accessibility and destinations](docs/accessibility-and-destinations.md) | Accessibility audit, keyboard/screen-reader validation and platform limitations |
 | [Screenshot gallery](docs/screenshots/README.md) | Demo captures and how to regenerate them |
 
 UbunCast is **alpha software**. Audio production is its focus; video composition and H.264 encoding use the CPU. GPU encoding, OBS plugins, browser sources, transitions, automatic broadcast-output reconnect, and per-source A/V delay correction are not implemented. The relay currently produces one HLS quality rendition with ordinary HLS latency. Check physical devices and live services on your target setup before a show.

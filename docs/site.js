@@ -10,7 +10,7 @@
   const setTheme = theme => {
     root.dataset.theme = theme === "light" ? "light" : "dark";
     const light = root.dataset.theme === "light";
-    themeToggle.textContent = light ? "Dark mode" : "Light mode";
+    themeToggle.textContent = "Light mode";
     themeToggle.setAttribute("aria-pressed", String(light));
     themeMeta.setAttribute("content", light ? "#f3f4f9" : "#000000");
     write("ubuncast-pages-theme", root.dataset.theme);
@@ -77,14 +77,26 @@
     };
     menu.addEventListener("click", () => setMenu(menu.getAttribute("aria-expanded") !== "true"));
     navigation.addEventListener("click", event => {
-      if (event.target.closest("a") && narrow.matches) setMenu(false);
+      const link = event.target.closest("a");
+      if (!link || !narrow.matches || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      setMenu(false);
+      if (link.hash && link.pathname === location.pathname && link.origin === location.origin) {
+        const target = document.getElementById(link.hash.slice(1));
+        if (target) {
+          target.setAttribute("tabindex", "-1");
+          target.focus({preventScroll: true});
+        } else menu.focus({preventScroll: true});
+      } else menu.focus({preventScroll: true});
     });
     document.addEventListener("keydown", event => {
       if (event.key === "Escape" && narrow.matches && menu.getAttribute("aria-expanded") === "true") {
         setMenu(false); menu.focus();
       }
     });
-    narrow.addEventListener?.("change", () => setMenu(false));
+    narrow.addEventListener?.("change", () => {
+      if (narrow.matches && navigation.contains(document.activeElement)) menu.focus({preventScroll: true});
+      setMenu(false);
+    });
   }
 
   // One native modal dialog for every screenshot; retain direct image links
@@ -106,7 +118,7 @@
       const description = thumbnail?.alt || link.dataset.caption || link.textContent.trim();
       image.alt = description;
       caption.textContent = description;
-      position.textContent = (current + 1) + " / " + links.length;
+      position.textContent = "Screenshot " + (current + 1) + " of " + links.length;
     };
     links.forEach((link, index) => {
       link.setAttribute("aria-haspopup", "dialog");

@@ -15,6 +15,12 @@ features; Relay retains its independent 0.5.1 package version.
 - The current desktop run completed **258 tests: 256 passed, one optional JavaScriptCore check skipped, and one existing mobile integration check blocked by the sandbox's socket permission**. Relay completed **157 tests: 125 passed and 32 skipped** for unavailable JavaScriptCore / Node runtimes or local TCP access. The earlier security audit below records its separate runtime supplements; those results are not a fresh release-gate pass.
 - Offline repository policy, Markdown file links, website section anchors / local assets and whitespace checks passed. The README, desktop guide, version policy and both GitHub Pages introductions now cover the audio cable and completed mobile recording workflow. Physical audio-server / receiving-application input checks (including Discord), public mobile / proxy tests and the full external security gate remain target-environment checks.
 
+### Accessibility follow-up — 2026-12-27
+
+- Improve native focus visibility, light/dark and accent contrast, error colors, form wrapping and scalable help targets. Keep virtual microphone descriptions neutral toward receiving applications.
+- Improve keyboard focus and skip navigation, visible control names, link recognition and media controls across the project website, remote console and Relay frontends. Avoid repeating unchanged live-region text during polls.
+- Extend accessibility tests and document the audit, results and remaining manual screen-reader checks in [Accessibility and destinations](docs/accessibility-and-destinations.md) and [STYLE_GUIDE.md](STYLE_GUIDE.md). No package version change.
+
 ### Audio cable
 
 - Security audit (2026-12-27): require exact, unambiguous audio-device ownership during cleanup; reject malformed / duplicate ownership arguments and non-ASCII module IDs. Bound native control replies to 1 MiB combined output, enforce the child-I/O deadline and reap failed commands. Add 16 adversarial / authorization checks; record findings and validation limits in [AUDIT.md](AUDIT.md) and [SECURITY.md](SECURITY.md).

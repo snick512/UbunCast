@@ -29,7 +29,7 @@ class SettingsDialog(CenteredDialog):
         self.build()
         self.error = Message("Studio settings error")
         self.error.setWordWrap(True)
-        self.error.setStyleSheet("color: #ff596d")
+        self.error.setObjectName("errorMessage")
         layout.addWidget(self.error)
         buttons = W.QDialogButtonBox(W.QDialogButtonBox.StandardButton.Ok | W.QDialogButtonBox.StandardButton.Apply | W.QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(lambda: self.save(True))
@@ -74,7 +74,7 @@ class SettingsDialog(CenteredDialog):
         for binary in ("ffmpeg", "ffprobe", "ffplay"):
             f.add(form, f"encoder.{binary}", f"{binary} executable", "text")
 
-        form = f.page(tabs, "Audio cable", "Use your Main mix as a microphone in Discord, voice calls and other applications. Enable the cable, apply these settings, then choose UbunCast as the other application's input device. The cable works while the studio is open, including when streams and recordings are stopped.")
+        form = f.page(tabs, "Audio cable", "Use UbunCast as a microphone input in other applications where possible. Bring your finished Main mix into everyday calls and conversations. Enable the cable, apply these settings, then choose UbunCast as the other application's input device. The cable works while the studio is open, including when streams and recordings are stopped.")
         f.add(form, "audio_cable.enabled", "Enable UbunCast microphone", "bool")
         device = W.QLabel("UbunCast")
         form.addRow("Input device", device)

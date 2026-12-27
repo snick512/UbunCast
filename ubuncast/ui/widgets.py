@@ -65,12 +65,12 @@ class Meter(W.QLineEdit):
             font = painter.font()
             font.setPointSizeF(7)
             painter.setFont(font)
-            painter.setPen(QtGui.QColor("#8d8b9e"))
+            painter.setPen(self.palette().color(QtGui.QPalette.ColorRole.Text))
             for db in (-60, -36, -24, -12, 0):
                 x = int(width * fraction(db))
                 painter.drawText(max(0, min(width - 25, x - 9)), 28, str(db))
         if self.hasFocus():
-            painter.setPen(QtGui.QPen(self.palette().color(QtGui.QPalette.ColorRole.Highlight), 2))
+            painter.setPen(QtGui.QPen(self.palette().color(QtGui.QPalette.ColorRole.Text), 2))
             painter.drawRect(self.rect().adjusted(1, 1, -1, -1))
         painter.end()
 
@@ -136,8 +136,11 @@ class Preview(W.QWidget):
             painter.setPen(QtGui.QColor("#9693ac"))
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Your program preview")
         if self.hasFocus():
-            painter.setPen(QtGui.QPen(QtGui.QColor(palette(self.engine.config["appearance"])["accent"]), 2))
-            painter.drawRect(self.rect().adjusted(1, 1, -1, -1))
+            # A two-tone ring remains visible over both light and dark preview frames.
+            painter.setPen(QtGui.QPen(QtGui.QColor("#000000"), 4))
+            painter.drawRect(self.rect().adjusted(3, 3, -3, -3))
+            painter.setPen(QtGui.QPen(QtGui.QColor("#ffffff"), 2))
+            painter.drawRect(self.rect().adjusted(3, 3, -3, -3))
         painter.end()
 
     def mousePressEvent(self, event):

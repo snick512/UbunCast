@@ -13,7 +13,8 @@ function recordingControls(){
   $('desktop-record').disabled=unavailable||recordingRequested===true;
   $('desktop-record-stop').disabled=unavailable||recordingRequested===false;
   $('desktop-record').setAttribute('aria-pressed',String(recordingRequested===true));
-  $('desktop-record-detail').textContent=!recordingAvailable?'Desktop recording access is not enabled on Relay.':recordingRequested===true?'Recording requested; the paired desktop must be online and allow mobile control.':recordingRequested===false?'Stop requested for this mobile session.':'Automatic recording follows desktop settings. Relay recordings are separate.';
+  const recordingDetail=!recordingAvailable?'Desktop recording access is not enabled on Relay.':recordingRequested===true?'Recording requested; the paired desktop must be online and allow mobile control.':recordingRequested===false?'Stop requested for this mobile session.':'Automatic recording follows desktop settings. Relay recordings are separate.';
+  if ($('desktop-record-detail').textContent !== recordingDetail) $('desktop-record-detail').textContent = recordingDetail;
 }
 
 
@@ -312,10 +313,10 @@ function render(data) {
 }
 async function poll() {
   if(!csrf)return;
-  try{render(await api('state'));}catch(error){note(error.message,true);if(session)await stopLive();if(error.status===401){csrf='';generation++;closePreview();$('studio').hidden=true;$('login').hidden=false;}}
+  try{render(await api('state'));}catch(error){note(error.message,true);if(session)await stopLive();if(error.status===401){csrf='';generation++;closePreview();$('studio').hidden=true;$('login').hidden=false;$('password').focus();}}
 }
 async function enter(data) {
-  render(data);$('login').hidden=true;$('studio').hidden=false;controls();
+  render(data);$('login').hidden=true;$('studio').hidden=false;controls();$('show-title').focus();
   if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(poll,2500);
 }
 $('login-form').onsubmit=async event=>{event.preventDefault();try{const data=await api('login',{password:$('password').value});csrf=data.csrf;$('password').value='';note('',true);await enter(data);}catch(error){note(error.message,true);}};

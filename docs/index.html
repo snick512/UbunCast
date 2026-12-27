@@ -45,7 +45,7 @@
       </div>
     </div>
   </header>
-  <main id="main">
+  <main id="main" tabindex="-1">
     <section class="hero shell">
       <div class="hero-copy">
         <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Built for modern live broadcasting</p>
@@ -64,7 +64,7 @@
         <figcaption>Real UbunCast Studio · audio mixer, pad banks, recording and replay in one workspace</figcaption>
       </figure>
     </section>
-    <div class="shell capabilities" aria-label="Key capabilities">
+    <div class="shell capabilities" role="group" aria-label="Key capabilities">
       <div><strong>UbunCast mic</strong><span>Broadcast-ready audio in other apps</span></div>
       <div><strong>Mobile capture</strong><span>Independent phone &amp; studio recording</span></div>
       <div><strong>RTMP + Icecast</strong><span>Two destinations of each type</span></div>
@@ -195,7 +195,7 @@
           <p class="graphic-note">The remote is an operational console — detailed source settings, credentials, pad triggering, playlist transport, and gain faders are not offered in its current browser UI. Handle those from the desktop.</p>
         </div>
         <aside class="panel remote-start">
-          <div class="remote-graphic" aria-label="Private control connection from browser to desktop">
+          <div class="remote-graphic" role="group" aria-label="Private control connection from browser to desktop">
             <div class="remote-device"><span class="device-symbol" aria-hidden="true">▯</span><div><strong>Web browser / phone</strong><span>Private control connection</span></div></div>
             <div class="remote-line" aria-hidden="true"><b>↕</b></div>
             <div class="remote-device"><img src="ubuncast.svg" alt="" width="32" height="32"><div><strong>UbunCast desktop</strong><span>Authoritative studio state</span></div></div>
@@ -261,7 +261,7 @@
         <article class="panel relay-overview viewer-overview">
           <div class="surface-title"><p class="eyebrow">Public audience experience</p><h3>Live video on your domain.</h3><p class="surface-version">Exportable Video.js viewer</p></div>
           <p>A separate static web viewer comes with the relay. Export its ZIP, upload it to a static website on a domain you control, and let your audience tune in without depending on a third-party streaming platform.</p>
-          <div class="viewer-flow" aria-label="Public viewer loads HLS from the selected public media origin">
+          <div class="viewer-flow" role="group" aria-label="Public viewer loads HLS from the selected public media origin">
             <div class="viewer-origin"><span class="flow-label">MEDIA ORIGIN</span><strong>S3 / CDN or local relay</strong><span>HLS media + broadcast status</span></div>
             <span class="viewer-arrow" aria-hidden="true">↓</span>
             <div class="viewer-origin viewer-site"><span class="flow-label">YOUR PUBLIC WEBSITE</span><strong>Video.js viewer</strong><span>Plays media from configured public URLs</span></div>
@@ -331,7 +331,7 @@
       <div class="creative-grid">
         <article class="panel creative-card">
           <p class="eyebrow">Audio Pads</p><h3>Play the moment, not the schedule.</h3><p>Turn a bank of ten sounds into your creative toolkit. Hit an intro, drop a stinger, layer an ambient bed underneath your voice, or bring in an outro. Pause, resume, seek, stop, and loop individual sounds. Sounds can overlap so a jingle doesn't have to interrupt a talk bed.</p>
-          <div class="pad-graphic" aria-label="Illustrative ten-slot Audio Pad bank">
+          <div class="pad-graphic" role="group" aria-label="Illustrative ten-slot Audio Pad bank">
             <div class="cue-tile"><small>INTRO</small><strong>Neon Boot</strong></div><div class="cue-tile active-cue"><small>SEGUE</small><strong>Packet Shift</strong></div><div class="cue-tile"><small>OUTRO</small><strong>Orbit Offline</strong></div><div class="cue-tile"><small>THINKING BED</small><strong>Quantum Quiz</strong></div><div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Talk bed</strong></div>
             <div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Station ID</strong></div><div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Stinger</strong></div><div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Sound FX</strong></div><div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Applause</strong></div><div class="cue-tile custom-cue"><small>CUSTOM</small><strong>Your cue</strong></div>
           </div>
@@ -339,7 +339,7 @@
         </article>
         <article class="panel creative-card">
           <p class="eyebrow">Optional playlists</p><h3>Let the music carry the show.</h3><p>Prefer a planned music set? Import files or folders, search your collection, and play in order or use Real Shuffle. Choose a secondary playlist for station IDs, ads, or other breaks. Or leave playlists off entirely and cast in real time with your mic and pads.</p>
-          <div class="rotation-graphic" aria-label="Example of configurable playlist rotation">
+          <div class="rotation-graphic" role="group" aria-label="Example of configurable playlist rotation">
             <div class="rotation-block music"><span>PRIMARY</span><strong>Music</strong><small>30–45 min</small></div><div class="rotation-arrow" aria-hidden="true">→</div><div class="rotation-block break"><span>SECONDARY</span><strong>Break</strong><small>1–3 tracks</small></div><div class="rotation-arrow" aria-hidden="true">→</div><div class="rotation-block music"><span>PRIMARY</span><strong>Music</strong><small>Resumes</small></div>
           </div>
           <p class="graphic-note">Example uses default rotation ranges; interval and break length are configurable. Real Shuffle plays each available track before starting another cycle.</p><a class="text-link" href="https://github.com/snick512/UbunCast#playlists-and-real-shuffle">Explore optional playlists →</a>
