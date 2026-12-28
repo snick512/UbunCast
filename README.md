@@ -10,7 +10,7 @@ UbunCast brings internet radio, live podcasting, audio production, video broadca
 
 **Free and open source · MIT licensed · Linux · Version 0.0.2-alpha**
 
-[Explore UbunCast](https://tyclifford.com/UbunCast/) · [Get started](docs/desktop-guide.md) · [Performance results](https://tyclifford.com/UbunCast/performance/)
+[Explore UbunCast](https://tyclifford.com/UbunCast/) · [Get started](docs/desktop-guide.md) · [Wiki](https://tyclifford.com/UbunCastWiki/) · [Performance results](https://tyclifford.com/UbunCast/performance/)
 
 [Install](#install) · [Quick guide](#quick-guide) · [Feature walkthrough](#feature-walkthrough) · [Relay guide](ubuncast-relay/README.md) · [Technical glossary](#technical-glossary)
 
