@@ -6,7 +6,7 @@ GitHub Pages publishes https://ubuncast.org/ from the `main` branch's `/docs` di
 - `/wiki/`: a generated static mirror of the public [UbunCastWiki](https://github.com/snick512/UbunCastWiki) repository.
 - `/Tunes/`: a generated static mirror of the public [UbunTunes](https://github.com/snick512/UbunTunes) repository's `docs/` directory.
 
-The companion repositories remain independently editable. Refresh their generated mirrors whenever their public website content changes. GitHub's managed branch-based Pages deployment is used because custom Actions jobs are currently blocked by the account's billing issue. No shared token or Cloudflare Worker is required. Canonical URLs, social previews and cross-links use `ubuncast.org`. Do not edit the mirrored files directly or assign a competing custom domain to the companion repositories. DNS-only apex and www records allow GitHub Pages to issue HTTPS certificates.
+The companion repositories remain independently editable. Refresh their generated mirrors whenever their public website content changes. The project uses GitHub's managed branch-based Pages deployment, with manual refreshes of the generated mirrors. No shared token or Cloudflare Worker is required. Canonical URLs, social previews and cross-links use `ubuncast.org`. Do not edit the mirrored files directly or assign a competing custom domain to the companion repositories. DNS-only apex and www records allow GitHub Pages to issue HTTPS certificates.
 
 ### Refresh the companion sites
 
