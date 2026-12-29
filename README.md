@@ -10,7 +10,7 @@ UbunCast brings internet radio, live podcasting, audio production, video broadca
 
 **Free and open source · MIT licensed · Linux · Version 0.0.2-alpha**
 
-[Explore UbunCast](https://tyclifford.com/UbunCast/) · [Get started](docs/desktop-guide.md) · [Wiki](https://tyclifford.com/UbunCastWiki/) · [Performance results](https://tyclifford.com/UbunCast/performance/)
+[Explore UbunCast](https://ubuncast.org/) · [Get started](docs/desktop-guide.md) · [Wiki](https://ubuncast.org/wiki/) · [UbunTunes](https://ubuncast.org/Tunes/) · [Performance results](https://ubuncast.org/performance/)
 
 [Install](#install) · [Quick guide](#quick-guide) · [Feature walkthrough](#feature-walkthrough) · [Relay guide](ubuncast-relay/README.md) · [Technical glossary](#technical-glossary)
 
@@ -214,7 +214,7 @@ Continue broadcasting to established platforms if you want their reach, while de
 
 You don't have to abandon the platforms you use today to begin building something independent.
 
-[Explore UbunCast Relay](ubuncast-relay/README.md) · [Explore performance benchmarks](https://tyclifford.com/UbunCast/performance/)
+[Explore UbunCast Relay](ubuncast-relay/README.md) · [Explore performance benchmarks](https://ubuncast.org/performance/)
 
 ## Where does UbunCast fit?
 
@@ -262,7 +262,7 @@ Whether you're a broadcaster, musician, podcaster, educator, independent journal
 
 **Make something worth listening to.**
 
-[Get UbunCast](https://github.com/snick512/UbunCast) · [Visit the website](https://tyclifford.com/UbunCast/) · [Read the installation guide](docs/desktop-guide.md#install-and-launch)
+[Get UbunCast](https://github.com/snick512/UbunCast) · [Visit the website](https://ubuncast.org/) · [Read the installation guide](docs/desktop-guide.md#install-and-launch)
 
 *Your creativity deserves its own frequency.*
 
@@ -426,14 +426,14 @@ Settings use JSON; searchable studio data and local usage counters use SQLite by
 
 ## Performance and hardware
 
-[Performance overview](https://tyclifford.com/UbunCast/performance/) · [Desktop results](https://tyclifford.com/UbunCast/performance/#desktop-results) · [Relay results](https://tyclifford.com/UbunCast/performance/#relay-results) · [Hardware recommendations](https://tyclifford.com/UbunCast/performance/#hardware) · [Viewer capacity](https://tyclifford.com/UbunCast/performance/#capacity) · [Storage and bandwidth](https://tyclifford.com/UbunCast/performance/#storage)
+[Performance overview](https://ubuncast.org/performance/) · [Desktop results](https://ubuncast.org/performance/#desktop-results) · [Relay results](https://ubuncast.org/performance/#relay-results) · [Hardware recommendations](https://ubuncast.org/performance/#hardware) · [Viewer capacity](https://ubuncast.org/performance/#capacity) · [Storage and bandwidth](https://ubuncast.org/performance/#storage)
 
 <details>
 <summary>Benchmark evidence and methodology</summary>
 
 - [December 23, 2026 capacity assessment](docs/performance/UbunCast-Capacity-Assessment-2026-12-23.md)
 - [Raw benchmark results (JSON)](docs/performance/UbunCast-Benchmark-Results-2026-12-23.json)
-- [Test methodology](https://tyclifford.com/UbunCast/performance/#methodology)
+- [Test methodology](https://ubuncast.org/performance/#methodology)
 
 Measured desktop/Relay processing costs are distinct from theoretical bandwidth-based viewer estimates. The benchmarks used commit `270691d`; the newer Whisper server mode was not included. Actual capacity depends on hardware, bitrate, network, storage and delivery architecture.
 

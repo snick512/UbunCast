@@ -1,6 +1,12 @@
 # UbunCast promotional website
 
-GitHub Pages publishes the `main` branch from its `/docs` folder.
+GitHub Pages publishes https://ubuncast.org/ using the `Publish UbunCast websites` Actions workflow. The build assembles the three independent projects under one custom domain:
+
+- `/` and `/performance/`: this repository's `docs/` directory.
+- `/wiki/`: the public [UbunCastWiki](https://github.com/snick512/UbunCastWiki) repository (static HTML, Markdown, styles, scripts and screenshots).
+- `/Tunes/`: the public [UbunTunes](https://github.com/snick512/UbunTunes) repository's `docs/` directory.
+
+The workflow uses fresh default-branch checkouts and copies only the public website assets. It deploys after website changes in UbunCast, every six hours to pick up changes in the companion repositories, or manually through Actions → Publish UbunCast websites → Run workflow. No shared personal access token or Cloudflare Worker is required. Canonical URLs, social previews and cross-links use `ubuncast.org`; the source repositories remain independent. Do not assign a competing custom domain to the Wiki or Tunes repositories. The Cloudflare DNS records for the apex and www are DNS-only, allowing GitHub Pages to issue HTTPS certificates.
 
 - `index.html` — marketing-first product copy aligned with the README, screenshot walkthrough, installation, accessibility, comparison, technical glossary, and performance quick links.
 - `site.css` — desktop dark/light palette, six accents, layered parallax background and responsive layouts.
@@ -27,7 +33,7 @@ To serve a preview locally from the repository root:
 python3 -m http.server 8000 --directory docs
 ```
 
-Open http://localhost:8000/ in a browser and test both color modes, narrow viewport layout, keyboard focus, all six interactive faders and reset, screenshot lightbox navigation (including arrow keys, Escape and focus return), direct image links with JavaScript disabled, and the copy control. No build or dependencies are needed.
+Open http://localhost:8000/ in a browser and test both color modes, narrow viewport layout, keyboard focus, all six interactive faders and reset, screenshot lightbox navigation (including arrow keys, Escape and focus return), direct image links with JavaScript disabled, and the copy control. No build or dependencies are needed for the main product preview. To preview the combined site, clone the companion repositories beside UbunCast and run `python3 tools/build_pages.py --wiki ../UbunCastWiki --tunes ../UbunTunes --output _site`, then serve `_site` locally.
 
 The interactive mixer is a website-only audio playground, not an application feature or a studio connection. All six sliders change their own track gain in real time; the six equal-length stems share a single Web Audio clock and loop continuously until muted. The voice is offline synthesized nonsense; all other tracks are original synthesized effects. Recreate the media with `python tools/generate_mixer_demo.py` (NumPy, SciPy, FFmpeg with Flite and LAME). Muting pauses the shared timeline; reload returns to muted. Playback also mutes when a tutorial video starts or when the page is hidden. No microphone permission, recording or streaming is involved. Screenshot links (including the expandable gallery and production tone / appearance text links) open a shared native dialog with previous/next navigation and full-size previews; preserve the underlying image URLs for graceful fallback.
 
