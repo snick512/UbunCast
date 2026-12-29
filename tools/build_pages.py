@@ -12,14 +12,14 @@ RULES = (
     (re.compile(r"https?://(?:www\.)?(?:tyclifford\.com|snick512\.github\.io)/UbunCast(?=/|[#?\s\"'<>)]|$)/?", re.I), "https://ubuncast.org/"),
 )
 
-def copy_directory(source, target):
+def copy_directory(source, target, *, ignore_names=()):
     if not source.is_dir():
         raise SystemExit(f"Missing site directory: {source}")
     # Do not follow symlinks outside the public site.
     for item in source.rglob("*"):
         if item.is_symlink():
             raise SystemExit(f"Unexpected symlink in site: {item}")
-    shutil.copytree(source, target, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git", ".github", "__pycache__", "CNAME"))
+    shutil.copytree(source, target, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git", ".github", "__pycache__", "CNAME", *ignore_names))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -31,7 +31,7 @@ def main():
     # Refuse to overwrite any existing content. Use a fresh build directory.
     if out.exists():
         raise SystemExit(f"Output already exists: {out}; choose a new, empty destination.")
-    copy_directory(ROOT / "docs", out)
+    copy_directory(ROOT / "docs", out, ignore_names=("wiki", "Tunes"))
     wiki = out / "wiki"
     wiki.mkdir()
     for filename in ("index.html", "wiki.css", "wiki.js", "ubuncast.svg", "LICENSE.txt"):

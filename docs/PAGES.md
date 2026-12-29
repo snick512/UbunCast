@@ -1,12 +1,29 @@
 # UbunCast promotional website
 
-GitHub Pages publishes https://ubuncast.org/ using the `Publish UbunCast websites` Actions workflow. The build assembles the three independent projects under one custom domain:
+GitHub Pages publishes https://ubuncast.org/ from the `main` branch's `/docs` directory. The custom domain contains three sites:
 
-- `/` and `/performance/`: this repository's `docs/` directory.
-- `/wiki/`: the public [UbunCastWiki](https://github.com/snick512/UbunCastWiki) repository (static HTML, Markdown, styles, scripts and screenshots).
-- `/Tunes/`: the public [UbunTunes](https://github.com/snick512/UbunTunes) repository's `docs/` directory.
+- `/` and `/performance/`: the product and performance pages maintained here.
+- `/wiki/`: a generated static mirror of the public [UbunCastWiki](https://github.com/snick512/UbunCastWiki) repository.
+- `/Tunes/`: a generated static mirror of the public [UbunTunes](https://github.com/snick512/UbunTunes) repository's `docs/` directory.
 
-The workflow uses fresh default-branch checkouts and copies only the public website assets. It deploys after website changes in UbunCast, every six hours to pick up changes in the companion repositories, or manually through Actions → Publish UbunCast websites → Run workflow. No shared personal access token or Cloudflare Worker is required. Canonical URLs, social previews and cross-links use `ubuncast.org`; the source repositories remain independent. Do not assign a competing custom domain to the Wiki or Tunes repositories. The Cloudflare DNS records for the apex and www are DNS-only, allowing GitHub Pages to issue HTTPS certificates.
+The companion repositories remain independently editable. Refresh their generated mirrors whenever their public website content changes. GitHub's managed branch-based Pages deployment is used because custom Actions jobs are currently blocked by the account's billing issue. No shared token or Cloudflare Worker is required. Canonical URLs, social previews and cross-links use `ubuncast.org`. Do not edit the mirrored files directly or assign a competing custom domain to the companion repositories. DNS-only apex and www records allow GitHub Pages to issue HTTPS certificates.
+
+### Refresh the companion sites
+
+From a fresh UbunCast checkout, with the Wiki and Tunes repositories cloned alongside it, pull the latest `main` in all three repositories. Then run:
+
+```sh
+build="$(mktemp -d)/site"
+python3 tools/build_pages.py --wiki ../UbunCastWiki --tunes ../UbunTunes --output "$build"
+rsync -a --delete "$build/wiki/" docs/wiki/
+rsync -a --delete "$build/Tunes/" docs/Tunes/
+git diff --stat
+git add docs/wiki docs/Tunes
+git commit -m "Refresh Wiki and Tunes website mirrors"
+git push origin main
+```
+
+Review the changes before committing. The `--delete` option applies only to these generated mirror directories; it removes files that were removed in the source. Never run it against the rest of `docs/`. The root `docs/CNAME` belongs to UbunCast and must remain `ubuncast.org`.
 
 - `index.html` — marketing-first product copy aligned with the README, screenshot walkthrough, installation, accessibility, comparison, technical glossary, and performance quick links.
 - `site.css` — desktop dark/light palette, six accents, layered parallax background and responsive layouts.
