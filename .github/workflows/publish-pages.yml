@@ -1,0 +1,54 @@
+name: Publish UbunCast websites
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'tools/build_pages.py'
+      - '.github/workflows/publish-pages.yml'
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out UbunCast
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Get public companion site sources
+        run: |
+          git clone --depth 1 --branch main https://github.com/snick512/UbunCastWiki.git "$RUNNER_TEMP/UbunCastWiki"
+          git clone --depth 1 --branch main https://github.com/snick512/UbunTunes.git "$RUNNER_TEMP/UbunTunes"
+      - name: Assemble websites
+        run: python3 tools/build_pages.py --wiki "$RUNNER_TEMP/UbunCastWiki" --tunes "$RUNNER_TEMP/UbunTunes" --output "$RUNNER_TEMP/ubuncast-site"
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload static website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/ubuncast-site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
