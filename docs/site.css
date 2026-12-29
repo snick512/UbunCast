@@ -356,3 +356,15 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
 .benchmark-links ul{display:flex;flex-wrap:wrap;list-style:none;gap:12px 24px;margin:18px 0;padding:0}
 .benchmark-links h3{font-size:1.25rem}
 @media(max-width:760px){.positioning{grid-template-columns:1fr}.voice-controls>div{grid-template-columns:1fr;gap:3px}.glossary dl{grid-template-columns:1fr}.comparison-table th,.comparison-table td{padding:10px 6px}.hero h1{font-size:clamp(2.4rem,9vw,3.6rem)}}
+
+
+/* Pair the actual desktop and phone previews without shrinking the mobile reading area. */
+.hero-visuals{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.34fr);gap:clamp(10px,1.25vw,18px);align-items:center;min-width:0}
+.hero-mobile-preview{border-radius:18px;max-width:240px;margin-inline:auto;width:100%;align-self:center}
+.hero-mobile-preview .hero-image{width:100%;height:auto;aspect-ratio:420/920;object-fit:cover}
+.hero-mobile-preview figcaption{padding:9px 11px;line-height:1.4;display:flex;flex-direction:column;gap:5px}
+.hero-mobile-preview figcaption strong{color:var(--text)}
+.hero-mobile-preview figcaption a{font-weight:650;text-decoration:underline;text-underline-offset:3px}
+@media(min-width:981px){.hero{grid-template-columns:minmax(0,.73fr) minmax(0,1.27fr);gap:clamp(24px,3vw,46px)}}
+@media(max-width:980px){.hero-visuals{max-width:840px}}
+@media(max-width:520px){.hero-visuals{grid-template-columns:minmax(0,1fr);gap:18px}.hero-mobile-preview{max-width:245px}.hero-mobile-preview figcaption{font-size:.86rem}}

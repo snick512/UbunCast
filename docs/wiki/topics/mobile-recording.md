@@ -12,6 +12,10 @@ You may want the footage from your phone and the complete studio show as two sep
 
 Optional: allow a signed-in phone broadcaster to request start/stop for its own session. The phone shows a **requested** state, not confirmation that a file exists. Verify Desktop's actual recording progress. Desktop must remain running and connected. The Relay's independent MP4 recorder is unaffected.
 
+## Request recording from your phone
+
+See the [mobile broadcasting walkthrough](mobile.md#walkthrough-2-go-live-and-return-to-studio). Once you are on air and Relay and Desktop are paired, scroll to **Desktop recording** and tap **Request desktop recording** (if permitted). Confirm progress on the Desktop Mobile recording card. To request a stop, tap **Stop desktop recording**; this does not stop your mobile broadcast. **Stop broadcast** ends the mobile session. The phone controls are requests only, not proof of a saved file.
+
 ## Choose your files and captions
 
 Mobile files are source-specific H.264/AAC remuxed into numbered MKV (recommended) or MP4 parts, starting at a usable keyframe/audio packet. Completed parts appear in Recordings after the attempt ends. Reconnects create separate attempts; missed data is not recoverable from this live feed. Parts are not automatically merged.
@@ -21,3 +25,4 @@ Choose captions Off, Selectable track, Burn into video, or SRT file. Speech reco
 **Tip:** Run a short two-recording rehearsal, stop both, and open both files. You can also record at Relay as a separate safety copy. Do not post recording keys in logs or public pages; keep HTTPS proxy authorization/stream handling configured according to the deployment guide.
 
 [Mobile desktop pairing and recovery](https://github.com/snick512/UbunCast/blob/main/docs/mobile-recording.md) · [Live captions](captions.md) · [Relay recording](relay-recording.md)
+

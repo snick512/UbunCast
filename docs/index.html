@@ -25,7 +25,7 @@
   <link rel="canonical" href="https://ubuncast.org/">
   <title>UbunCast — Cast your creativity. Free and open source.</title>
   <link rel="icon" href="ubuncast.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="site.css?v=marketing-20261227">
+  <link rel="stylesheet" href="site.css?v=mobile-20261229">
   <script src="site.js?v=performance-20261223" defer></script>
   <script src="mixer.js?v=mixer-20261218" defer></script>
 </head>
@@ -58,11 +58,17 @@
         </div>
         <p class="meta"><a href="https://github.com/snick512/UbunCast/blob/main/CHANGELOG.md#desktop-002-alpha--2026-12-27">0.0.2-alpha · What’s new</a> &nbsp;·&nbsp; MIT licensed &nbsp;·&nbsp; Linux</p>
       </div>
+      <div class="hero-visuals" role="group" aria-label="Desktop Studio and mobile broadcaster previews">
       <figure class="hero-preview">
         <div class="window-bar"><span class="window-title"><img src="ubuncast.svg" alt="" width="20" height="20"> UbunCast Studio</span><span class="window-label">Audio-first production</span></div>
         <a href="screenshots/studio.png" data-lightbox><img class="hero-image" src="screenshots/studio.png" width="1780" height="1120" alt="UbunCast Studio in dark mode with a live mixer, Night Shift demo artwork, audio pads, recording controls, and output destinations." fetchpriority="high"></a>
         <figcaption>Real UbunCast Studio · audio mixer, pad banks, recording and replay in one workspace</figcaption>
       </figure>
+      <figure class="hero-preview hero-mobile-preview">
+        <a href="wiki/screenshots/mobile-broadcaster.png" data-lightbox><img class="hero-image" src="wiki/screenshots/mobile-broadcaster.png" width="420" height="920" alt="Actual UbunCast Mobile broadcaster in portrait preview, with a simulated studio camera feed, Expand viewfinder and Go live controls." fetchpriority="high"></a>
+        <figcaption><strong>UbunCast Mobile</strong><span>Real interface · demo camera</span><a href="#mobile-demo-preview">Watch the walkthrough</a></figcaption>
+      </figure>
+      </div>
     </section>
     <div class="shell capabilities" role="group" aria-label="Key capabilities">
       <div><strong>UbunCast mic</strong><span>Broadcast-ready audio in other apps</span></div>
@@ -185,6 +191,7 @@
             <li>Open <code>https://YOUR-RELAY/broadcast/</code> on your phone, sign in, allow camera / microphone access, preview, and select <strong>Go live</strong>.</li>
           </ol>
           <p class="mobile-setup-note">The broadcaster runs on your relay. This GitHub Pages website introduces the feature and links to its setup guide.</p>
+          <p><a class="text-link" href="#mobile-demo-preview">Watch the phone walkthroughs →</a> · <a class="text-link" href="wiki/#mobile">Read the illustrated Wiki guide →</a></p>
           <div class="actions"><a class="button primary" href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/relay/broadcaster/README.md">Set up mobile broadcasting ↗</a></div>
           <details class="mobile-proxy-help"><summary>HTTPS and proxy setup</summary><p>The secure media connection needs WebSocket upgrades at <code>/api/mobile/socket</code>. Caddy forwards these automatically; the guide includes Apache and Nginx configuration examples.</p><a href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/relay/broadcaster/README.md#if-the-secure-media-connection-fails">Connection troubleshooting →</a></details>
         </aside>
@@ -388,7 +395,7 @@
       </div>
     </section>
     <section id="watch" class="section shell">
-      <div class="section-head"><p class="eyebrow">In the studio</p><h2>See UbunCast in action.</h2><p>Follow real desktop controls and a separate relay dashboard. These guided demonstrations use an isolated profile, original demo media and an actual local setup; no external broadcast account is needed.</p></div>
+      <div class="section-head"><p class="eyebrow">In the studio</p><h2>See UbunCast in action.</h2><p>Follow real desktop controls, a separate relay dashboard and the phone broadcaster. These guided demonstrations use isolated profiles and demo media; no external broadcast account is needed. The phone demonstrations use simulated media and local Relay responses.</p></div>
       <div class="video-grid walkthrough-grid">
         <article class="panel video-card">
           <video controls playsinline preload="none" poster="media/add-source.jpg" width="1280" height="720" aria-label="Real UbunCast walkthrough: adding an audio file source">
@@ -413,6 +420,22 @@
             <a href="media/relay-setup.mp4">Play or download the relay setup walkthrough</a>
           </video>
           <div class="video-copy"><p class="eyebrow">Self-host the experience</p><h3>From RTMP to your own web player.</h3><p>Configure a relay, set its HLS output, see the S3-compatible delivery fields and export the actual Video.js viewer for a separate static host.</p><details><summary>Setup steps and commands</summary><ol><li>On Linux, install Python and FFmpeg. From <code>ubuncast-relay/</code>, run <code>./install.sh</code> and <code>./run.sh serve</code>.</li><li>In RTMP input, reveal the server URL and private key; enter both in the desktop’s RTMP destination.</li><li>Configure video + audio transcoding. For S3 delivery, set your endpoint, bucket, private credentials, prefix and public HTTPS URL. Save and test the connection; independently configure public reads and GET/HEAD CORS from the viewer domain.</li><li>In Public viewer, set branding, public relay URL and viewer origin. Save and download the ZIP.</li><li>Extract the whole ZIP to your static web host. Start RTMP in Studio; confirm HLS playback. Start the separate Icecast audio output directly from the desktop if desired.</li></ol><p>The tutorial uses a disposable local relay; S3 values are examples, not a provisioned cloud bucket. Never publish your private key.</p></details><a class="text-link" href="https://github.com/snick512/UbunCast/blob/main/ubuncast-relay/README.md">Read the complete setup guide →</a></div>
+        </article>
+        <article id="mobile-demo-preview" class="panel video-card">
+          <video controls playsinline preload="none" poster="media/mobile-preview.jpg" width="1280" height="720" aria-label="Prepare your phone. — UbunCast Mobile demo">
+            <source src="media/mobile-preview.mp4" type="video/mp4">
+            <track kind="captions" src="media/mobile-preview.vtt" srclang="en" label="English">
+            <a href="media/mobile-preview.mp4">Play or download this mobile walkthrough</a>
+          </video>
+          <div class="video-copy"><h3>Prepare your phone.</h3><p>Sign in to your own Relay, choose the orientation and quality, preview the camera and check your microphone.</p><details><summary>Walkthrough steps</summary><ol><li>Open your Relay over HTTPS at <code>/broadcast/</code> and enter its separate mobile publishing password.</li><li>Choose camera &amp; microphone or microphone only.</li><li>Choose landscape or portrait and a quality preset. Data saver is useful on an uncertain connection.</li><li>Tap Preview camera, grant browser permissions, and check framing. Expand the viewfinder if desired.</li><li>Check your microphone level, front/rear camera and mute state before going live.</li></ol><p>Captured from the real mobile broadcaster interface with an isolated loopback server, simulated camera and silent test audio. No real camera, microphone, desktop recording or public stream was contacted. The video has on-screen instructions and optional English captions.</p></details><a class="text-link" href="wiki/#mobile">Read the Wiki guide →</a></div>
+        </article>
+        <article id="mobile-demo-go-live" class="panel video-card">
+          <video controls playsinline preload="none" poster="media/mobile-go-live.jpg" width="1280" height="720" aria-label="Go live and return to Studio. — UbunCast Mobile demo">
+            <source src="media/mobile-go-live.mp4" type="video/mp4">
+            <track kind="captions" src="media/mobile-go-live.vtt" srclang="en" label="English">
+            <a href="media/mobile-go-live.mp4">Play or download this mobile walkthrough</a>
+          </video>
+          <div class="video-copy"><h3>Go live and return to Studio.</h3><p>See the mobile-priority handoff, optional desktop recording requests, and how to stop your phone broadcast.</p><details><summary>Walkthrough steps</summary><ol><li>Tap Go live. Wait until the status reports On air · mobile priority; a connected desktop is in standby.</li><li>Check picture and sound in your actual viewer from another device. Keep the broadcasting browser visible and phone unlocked.</li><li>If paired and permitted, request desktop recording. Check the desktop Mobile recording card, because a request is not proof of a recording.</li><li>Request Stop desktop recording when desired, then Stop broadcast. A connected desktop resumes after the Relay switches back.</li></ol><p>Captured from the real mobile broadcaster interface with an isolated loopback server, simulated camera and silent test audio. No real camera, microphone, desktop recording or public stream was contacted. The video has on-screen instructions and optional English captions.</p></details><a class="text-link" href="wiki/#mobile--walkthrough-2-go-live-and-return-to-studio">Read the Wiki guide →</a></div>
         </article>
       </div>
     </section>

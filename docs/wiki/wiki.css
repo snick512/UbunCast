@@ -180,3 +180,8 @@ th:first-child,td:first-child { width:36%; }
 .topic .welcome-paths li { margin:0; padding:17px 19px; border:1px solid var(--line); border-top:3px solid var(--accent); border-radius:10px; background:var(--surface); font-size:.94rem; }
 .topic .welcome-paths li strong { display:block; margin-bottom:6px; font-size:1.08rem; }
 @media(max-width:520px){.topic .welcome-paths{grid-template-columns:1fr}}
+
+
+/* Mobile walkthrough videos retain native controls and never autoplay. */
+.topic .wiki-demo-video{display:block;max-width:100%;width:100%;height:auto;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:10px;margin-block:20px 12px}
+.topic .wiki-demo-video:focus-visible{outline:3px solid var(--accent);outline-offset:3px}

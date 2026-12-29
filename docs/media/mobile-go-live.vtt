@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.000
+Start your broadcast. Tap Go live when you are happy with your preview. Keep the browser visible and the phone unlocked. This is a loopback rehearsal, not a public broadcast.
+
+00:00:07.000 --> 00:00:14.000
+Check who is on air. Wait for On air · mobile priority. With mobile priority enabled, the desktop waits in standby. Check actual picture and sound in your public viewer on another device.
+
+00:00:14.000 --> 00:00:21.000
+Optional: request recording. If the Relay and desktop are paired and mobile requests are permitted, tap Request desktop recording. Relay recording is a separate feature.
+
+00:00:21.000 --> 00:00:28.000
+Verify the request. A recording-requested message is not proof of a saved file. Check the desktop Mobile recording card. Use Stop desktop recording to request a stop for this session.
+
+00:00:28.000 --> 00:00:35.000
+Return to Studio. Tap Stop broadcast. The phone goes off air, and a connected desktop resumes when the Relay switches back. Allow normal HLS playback delay. Confirm the viewer and any recorded file.
