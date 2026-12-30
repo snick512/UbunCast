@@ -368,3 +368,13 @@ summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
 @media(min-width:981px){.hero{grid-template-columns:minmax(0,.73fr) minmax(0,1.27fr);gap:clamp(24px,3vw,46px)}}
 @media(max-width:980px){.hero-visuals{max-width:840px}}
 @media(max-width:520px){.hero-visuals{grid-template-columns:minmax(0,1fr);gap:18px}.hero-mobile-preview{max-width:245px}.hero-mobile-preview figcaption{font-size:.86rem}}
+
+/* Compact real-world UbunCast broadcast, separate from the recorded walkthroughs. */
+.ty-live{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);align-items:center;gap:clamp(16px,3vw,32px);padding:clamp(16px,3vw,26px);margin-bottom:24px}
+.ty-live-copy{min-width:0;display:grid;gap:10px;justify-items:start}
+.ty-live-copy h3{font-size:clamp(1.35rem,2.4vw,1.85rem);color:var(--text)}
+.ty-live-copy p{color:var(--muted);max-width:52ch;line-height:1.5}
+.ty-live-copy .ty-live-note{font-size:.85rem}
+.ty-live-player{display:block;width:100%;max-width:400px;min-width:0;height:auto;min-height:188px;aspect-ratio:8/5;border:1px solid var(--border);border-radius:12px;background:var(--bg);justify-self:end}
+.ty-live-player:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+@media(max-width:760px){.ty-live{grid-template-columns:minmax(0,1fr)}.ty-live-player{justify-self:start}}
