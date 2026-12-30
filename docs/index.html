@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="UbunCast is the open-source, audio-first Linux studio for internet radio, podcasts, live production, YouTube, Twitch and compatible RTMP destinations, a virtual microphone, local recordings and independent broadcasting.">
+  <meta name="description" content="Shape the voice you want with the microphone you already have. UbunCast is a free, open-source Linux studio for voice isolation, tone, consistent audio levels, virtual microphone, broadcasting and recording.">
   <meta name="theme-color" content="#000000">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="UbunCast">
   <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="UbunCast — Cast your creativity. Free and open source.">
-  <meta property="og:description" content="Cast your creativity. Free and open source. Create locally, stream to YouTube, Twitch or other RTMP services, and bring your broadcast-ready mix into compatible applications.">
+  <meta property="og:title" content="UbunCast — Your voice. A grand sound.">
+  <meta property="og:description" content="Your voice. A grand sound. Shape clearer, fuller, more consistent speech with local audio processing, then bring it into compatible apps, recordings and broadcasts. Free and open source.">
   <meta property="og:url" content="https://ubuncast.org/">
   <meta property="og:image" content="https://ubuncast.org/screenshots/studio.png">
   <meta property="og:image:secure_url" content="https://ubuncast.org/screenshots/studio.png">
@@ -18,16 +18,40 @@
   <meta property="og:image:height" content="1120">
   <meta property="og:image:alt" content="UbunCast’s dark-themed broadcast studio with an audio mixer, sound pads, and live output controls.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="UbunCast — Cast your creativity. Free and open source.">
-  <meta name="twitter:description" content="Cast your creativity. Free and open source. Create locally, stream to YouTube, Twitch or other RTMP services, and bring your broadcast-ready mix into compatible applications.">
+  <meta name="twitter:title" content="UbunCast — Your voice. A grand sound.">
+  <meta name="twitter:description" content="Your voice. A grand sound. Shape clearer, fuller, more consistent speech with local audio processing, then bring it into compatible apps, recordings and broadcasts. Free and open source.">
   <meta name="twitter:image" content="https://ubuncast.org/screenshots/studio.png">
   <meta name="twitter:image:alt" content="UbunCast’s dark-themed broadcast studio with an audio mixer, sound pads, and live output controls.">
   <link rel="canonical" href="https://ubuncast.org/">
-  <title>UbunCast — Cast your creativity. Free and open source.</title>
+  <title>UbunCast — Your voice. A grand sound.</title>
   <link rel="icon" href="ubuncast.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site.css?v=high-contrast-20261230">
   <script src="site.js?v=performance-20261223" defer></script>
   <script src="mixer.js?v=mixer-20261218" defer></script>
+
+  <style>
+    /* Voice-first marketing layout. Keeps the existing accent and theme tokens. */
+    .voice-section{padding-top:clamp(48px,6vw,78px)}
+    .voice-spotlight{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 42%,var(--border))}
+    .voice-spotlight-copy{padding:clamp(22px,3.5vw,44px);min-width:0}
+    .voice-spotlight-copy>p{color:var(--muted);margin-top:14px}
+    .voice-spotlight-copy .voice-controls{margin-block:20px}
+    .voice-spotlight-copy .voice-controls>div{grid-template-columns:minmax(105px,.55fr) minmax(0,1fr)}
+    .voice-gallery{padding:clamp(16px,2.7vw,30px);background:color-mix(in srgb,var(--bg) 75%,var(--surface));border-left:1px solid var(--border);display:grid;gap:16px;align-content:center;min-width:0}
+    .voice-gallery figure{border:1px solid var(--border);border-radius:10px;background:var(--surface);overflow:hidden}
+    .voice-gallery a{display:block}
+    .voice-gallery img{width:100%;height:auto;max-height:330px;object-fit:contain;background:var(--bg)}
+    .voice-gallery figcaption{font-size:.85rem;color:var(--muted);padding:10px 14px;line-height:1.4}
+    .voice-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0 0;padding:0;list-style:none;counter-reset:voice-step}
+    .voice-steps li{counter-increment:voice-step;padding:22px}
+    .voice-steps li strong{font-size:1.1rem;color:var(--text)}
+    .voice-steps li strong::before{content:counter(voice-step) " · ";color:var(--accent)}
+    .voice-steps li p{margin-bottom:0}
+    #features .feature-grid>.feature:last-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr)}
+    #features .feature-grid>.feature:last-child .feature-media{border-top:0;border-left:1px solid var(--border);aspect-ratio:auto}
+    @media(max-width:840px){.voice-spotlight{grid-template-columns:1fr}.voice-gallery{grid-template-columns:repeat(2,minmax(0,1fr));border-left:0;border-top:1px solid var(--border)}.voice-steps{grid-template-columns:1fr}#features .feature-grid>.feature:last-child{display:flex}#features .feature-grid>.feature:last-child .feature-media{border-left:0;border-top:1px solid var(--border)}}
+    @media(max-width:540px){.voice-gallery{grid-template-columns:1fr}.voice-spotlight-copy .voice-controls>div{grid-template-columns:1fr;gap:5px}}
+  </style>
 </head>
 <body>
   <div class="site-backdrop" aria-hidden="true"><div class="studio-background"></div></div>
@@ -36,7 +60,7 @@
     <div class="shell header-inner">
       <a class="brand" href="./"><img src="ubuncast.svg" width="36" height="36" alt=""><span>UbunCast</span></a>
       <nav id="main-navigation" aria-label="Main navigation">
-        <a href="#features">Studio</a><a href="#audio-cable">Microphone</a><a href="#mobile">Mobile</a><a href="#relay">Relay</a><a href="performance/">Performance</a><a href="#install">Install</a><a href="#docs">Guides</a><a href="https://ubuncast.org/wiki/">Wiki</a><a class="mobile-github" href="https://github.com/snick512/UbunCast">GitHub ↗</a>
+        <a href="#voice">Voice clarity</a><a href="#audio-cable">Microphone</a><a href="#mobile">Mobile</a><a href="#relay">Relay</a><a href="performance/">Performance</a><a href="#install">Install</a><a href="#docs">Guides</a><a href="https://ubuncast.org/wiki/">Wiki</a><a class="mobile-github" href="https://github.com/snick512/UbunCast">GitHub ↗</a>
       </nav>
       <div class="header-actions">
         <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="main-navigation" aria-expanded="false"><span aria-hidden="true">☰</span> Menu</button>
@@ -48,21 +72,22 @@
   <main id="main" tabindex="-1">
     <section class="hero shell">
       <div class="hero-copy">
-        <p class="eyebrow">Open-source · Audio-first · Linux</p>
-        <h1>Cast your creativity. <br><span class="accent">Free and open source.</span></h1>
-        <p class="hero-promise">The open-source, audio-first production studio for a decentralized world.</p><p class="lead">Create the sound you want. Broadcast to YouTube, Twitch, other compatible RTMP services, or your own website. Record it, share it, and bring your broadcast-ready sound into everyday conversations. UbunCast brings internet radio, live podcasting, audio production, video broadcasting, and your everyday microphone into one Linux desktop application.</p>
+        <p class="eyebrow">Voice-first audio production · Free and open source · Linux</p>
+        <h1>Your voice.<br><span class="accent">A grand sound.</span></h1>
+        <p class="hero-promise">Use your microphone. Make every word count.</p>
+        <p class="lead">Bring clarity, warmth and consistency to your voice with UbunCast. Reduce distracting background noise, shape your tone, and manage your levels using the microphone you already have. Bring that sound into conversations, recordings, internet radio, live video and your own website — all from one open-source Linux studio.</p>
         <div class="actions">
           <a class="button primary" href="#install">Get UbunCast <span aria-hidden="true">↓</span></a>
-          <a class="button" href="#features">Explore the studio <span aria-hidden="true">→</span></a>
+          <a class="button" href="#voice">Explore voice clarity <span aria-hidden="true">→</span></a>
           <a class="button" href="performance/">Performance results <span aria-hidden="true">→</span></a>
         </div>
         <p class="meta"><a href="https://github.com/snick512/UbunCast/blob/main/CHANGELOG.md#desktop-002-alpha--2026-12-27">0.0.2-alpha · What’s new</a> &nbsp;·&nbsp; MIT licensed &nbsp;·&nbsp; Linux</p>
       </div>
       <div class="hero-visuals" role="group" aria-label="Desktop Studio and mobile broadcaster previews">
       <figure class="hero-preview">
-        <div class="window-bar"><span class="window-title"><img src="ubuncast.svg" alt="" width="20" height="20"> UbunCast Studio</span><span class="window-label">Audio-first production</span></div>
+        <div class="window-bar"><span class="window-title"><img src="ubuncast.svg" alt="" width="20" height="20"> UbunCast Studio</span><span class="window-label">Your microphone, your mix</span></div>
         <a href="screenshots/studio.png" data-lightbox><img class="hero-image" src="screenshots/studio.png" width="1780" height="1120" alt="UbunCast Studio in dark mode with a live mixer, Night Shift demo artwork, audio pads, recording controls, and output destinations." fetchpriority="high"></a>
-        <figcaption>Real UbunCast Studio · audio mixer, pad banks, recording and replay in one workspace</figcaption>
+        <figcaption>Actual UbunCast Studio · shape your microphone, monitor your mix, and build your production</figcaption>
       </figure>
       <figure class="hero-preview hero-mobile-preview">
         <a href="wiki/screenshots/mobile-broadcaster.png" data-lightbox><img class="hero-image" src="wiki/screenshots/mobile-broadcaster.png" width="420" height="920" alt="Actual UbunCast Mobile broadcaster in portrait preview, with a simulated studio camera feed, Expand viewfinder and Go live controls." fetchpriority="high"></a>
@@ -71,54 +96,42 @@
       </div>
     </section>
     <div class="shell capabilities" role="group" aria-label="Key capabilities">
-      <div><strong>UbunCast mic</strong><span>Broadcast-ready audio in other apps</span></div>
-      <div><strong>Mobile capture</strong><span>Independent phone &amp; studio recording</span></div>
-      <div><strong>RTMP + Icecast</strong><span>YouTube, Twitch &amp; internet radio</span></div>
-      <div><strong>HLS + S3</strong><span>Optional self-hosted viewer</span></div>
+      <div><strong>Clarity</strong><span>Local voice isolation</span></div>
+      <div><strong>Presence</strong><span>Adjust speech clarity and tone</span></div>
+      <div><strong>Balance</strong><span>Compression and peak limiting</span></div>
+      <div><strong>One voice</strong><span>Broadcast, record or use in other apps</span></div>
     </div>
-    <section id="audience" class="section shell" aria-labelledby="audience-title">
-      <div class="panel positioning">
-        <h2>Stop building your studio around a platform. Build it around yourself.</h2>
-        <div><p>Your creativity shouldn't depend on where you broadcast, which application you use to communicate, or whether a platform changes its rules tomorrow.</p><p>Stream to YouTube, Twitch and other compatible RTMP platforms. Operate an internet radio station. Host a live show on your own website. Record a podcast without going live at all.</p><p><strong>The studio is yours. The destination is your decision.</strong></p></div>
-      </div>
-      <div class="section-head audience-heading"><h2 id="audience-title">Meet your audience wherever they are.</h2><p>Some people want to watch. Others simply want to listen. Some want to join the conversation themselves. UbunCast lets you manage these experiences from the same studio, with independently controlled audio, video, and recording outputs.</p></div>
-      <dl class="audience-grid">
-        <div class="detail"><dt>Watching on your website</dt><dd>Live video and program audio through <a href="#relay">UbunCast Relay</a>.</dd></div>
-        <div class="detail"><dt>Listening to internet radio</dt><dd>An independently mixed <a href="#destinations">Icecast audio stream</a>.</dd></div>
-        <div class="detail"><dt>Watching on social platforms</dt><dd><a href="#destinations">RTMP broadcasts</a> to YouTube, Twitch and other compatible services.</dd></div>
-        <div class="detail"><dt>Catching up afterward</dt><dd><a href="#recording">Recorded audio, video, and exported replay clips</a>.</dd></div>
-        <div class="detail"><dt>Speaking with you directly</dt><dd>Your processed <a href="#audio-cable">UbunCast microphone</a> in compatible applications.</dd></div>
-      </dl>
-      <p class="audience-close"><strong>One studio. Multiple ways to connect.</strong></p>
-    </section>
-    <section id="features" class="section shell">
-      <div class="section-head"><p class="eyebrow">The audio-first studio</p><h2>Give your voice the production it deserves.</h2><p>Sound like yourself, only better. Shape your voice, create a show around your music, and preserve the material that matters.</p></div>
-      <div class="feature-grid">
-        <article id="voice" class="feature"><div class="feature-text"><p class="eyebrow">Radio Ready Production</p><h3>Find your sound.</h3><p>Reduce distracting background noise, improve speech clarity, and control uneven volume. Choose Economy, Balanced (local RNNoise) or Increased voice isolation, then shape the sound with production tone.</p><dl class="voice-controls"><div><dt>Voice isolation</dt><dd>Adjust background-noise suppression.</dd></div><div><dt>Presence</dt><dd>Bring speech clarity forward.</dd></div><div><dt>Body</dt><dd>Shape warmth and fullness.</dd></div><div><dt>Compression</dt><dd>Manage uneven vocal intensity.</dd></div><div><dt>Limiting</dt><dd>Control peaks; prevent clipping by setting input gain carefully.</dd></div></dl><p>The processing happens on your computer, without an external voice-processing subscription.</p><p><a href="screenshots/production-tone.png" data-lightbox data-caption="Production tone controls with adjustable EQ, Presence, Body, and compression.">View the production tone settings</a></p><a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#radio-ready-production">Voice processing guide →</a></div><a class="feature-media" href="screenshots/voice-isolation.png" data-lightbox><img src="screenshots/voice-isolation.png" width="1080" height="860" alt="Voice isolation settings with processing power and noise suppression controls." loading="lazy"></a></article>
-        <article id="playlists" class="feature"><div class="feature-text"><p class="eyebrow">Introducing Real Shuffle</p><h3>Your music. Not an algorithm’s idea of your music.</h3><p>Rediscover the songs you already love. Real Shuffle plays every available track before starting another cycle and remembers playback history. Create music rotations, station IDs, promotional announcements and commercial breaks. Music keeps playing while you work in Studio.</p><a href="https://github.com/snick512/UbunCast#playlists-and-real-shuffle">Explore playlists →</a></div><a class="feature-media" href="screenshots/playlists.png" data-lightbox><img src="screenshots/playlists.png" width="1780" height="1120" alt="Playlists workspace with searchable tracks, playback controls and configurable rotation." loading="lazy"></a></article>
-        <article id="recording" class="feature"><div class="feature-text"><p class="eyebrow">Six-track mixing &amp; recording</p><h3>Record today. Create tomorrow.</h3><p>Assign voice, music, sound effects, and other sources to Main and five additional stereo recording tracks. Save the complete show, capture recent moments with replay, or make a normalized publishing copy.</p><a href="https://github.com/snick512/UbunCast#six-track-mixing">Explore six-track mixing →</a></div><a class="feature-media" href="screenshots/mixing.png" data-lightbox><img src="screenshots/mixing.png" width="1080" height="860" alt="Six recording track assignments and audio level meters." loading="lazy"></a></article>
-        <article id="destinations" class="feature"><div class="feature-text"><p class="eyebrow">Multi-destination broadcasting</p><h3>Go live where your audience is.</h3><p>Broadcast directly to YouTube, Twitch, other compatible RTMP services, or your own Relay. Enter the platform’s RTMP server URL and private stream key in one of two independent RTMP profiles. You can run both profiles at once when your computer, connection and platform rules allow. Keep your separate radio mix going to two Icecast servers, with independently controlled outputs and live Icecast titles from playback or manual entry.</p><p>RTMP video uses the Main program mix; audio-only RTMP is available where the receiving service supports it. Configurable connection timeouts and bounded buffers help handle brief stalls, with explicit errors if overload persists.</p><a href="wiki/#destinations--connect-to-youtube-twitch-or-another-rtmp-service">Connect to YouTube, Twitch and other RTMP services →</a></div><a class="feature-media" href="wiki/screenshots/rtmp-servers.png" data-lightbox><img src="wiki/screenshots/rtmp-servers.png" width="1052" height="430" alt="Actual UbunCast Broadcast destinations, with separate YouTube and Twitch example RTMP profiles and Start and Configure controls." loading="lazy"></a></article>
-      </div>
-      <div class="detail-grid">
-        <article class="detail"><h3>Control from your phone.</h3><p>Manage configured broadcast outputs, scenes, mute, local recording and replay from the separate trusted-LAN web console.</p><a href="#control">See remote controls →</a></article>
-        <article class="detail"><h3>Optional visuals.</h3><p>Audio is the focus. Bring in artwork, titles, live captions, now-playing overlays, camera or screen sharing, or cue a clip with the Video Pad when the show needs a picture.</p><a href="https://github.com/snick512/UbunCast#audio-pad-and-video-pad">Video Pad →</a></article>
-        <article class="detail"><h3>Your studio, your style.</h3><p>Choose light or dark mode, neon accents, custom fonts, visible modules, and shortcuts. Accessible labels and keyboard navigation keep controls usable.</p><a href="screenshots/appearance.png" data-lightbox data-caption="UbunCast appearance settings.">Appearance settings →</a></article>
-      </div>
-      <details class="panel screenshot-tour" id="screenshot-tour">
-        <summary>More application screenshots</summary>
-        <p>Actual UbunCast captures from an isolated demo profile. Select any image to inspect it at full size.</p>
-        <div class="screenshot-grid">
-          <figure><a href="screenshots/video-pad.png" data-lightbox><img src="screenshots/video-pad.png" width="1780" height="1120" alt="Video Pad playing a Station Break clip with the audio mixer and recording controls." loading="lazy"></a><figcaption>Video Pad</figcaption></figure>
-          <figure><a href="screenshots/recording-settings.png" data-lightbox><img src="screenshots/recording-settings.png" width="1080" height="860" alt="Recording and replay settings with six-track audio and time and disk limits." loading="lazy"></a><figcaption>Recording &amp; replay</figcaption></figure>
-          <figure><a href="screenshots/production-copy.png" data-lightbox><img src="screenshots/production-copy.png" width="1080" height="860" alt="Radio Ready Production dialog with two-pass loudness normalization and true peak settings." loading="lazy"></a><figcaption>Publishing copy</figcaption></figure>
-          <figure><a href="screenshots/metadata.png" data-lightbox><img src="screenshots/metadata.png" width="1052" height="610" alt="Icecast metadata settings following playlist and pad playback." loading="lazy"></a><figcaption>Icecast metadata</figcaption></figure>
-          <figure><a href="screenshots/appearance.png" data-lightbox><img src="screenshots/appearance.png" width="1080" height="860" alt="Appearance settings with dark/light modes, colors and font controls." loading="lazy"></a><figcaption>Appearance</figcaption></figure>
-          <figure><a href="screenshots/studio-light.png" data-lightbox><img src="screenshots/studio-light.png" width="1780" height="1120" alt="UbunCast Studio in light mode with mixer and pad playback." loading="lazy"></a><figcaption>Light mode</figcaption></figure>
+
+    <section id="voice" class="section shell voice-section" aria-labelledby="voice-title">
+      <div class="section-head"><p class="eyebrow">Radio Ready Production</p><h2 id="voice-title">The microphone is yours. Make the sound yours, too.</h2><p>Set up a real-time production chain built for the spoken word. Start with a familiar microphone, listen to the result, and adjust what matters to you. You do not need to start a broadcast to use the audio tools.</p></div>
+      <div class="panel voice-spotlight">
+        <div class="voice-spotlight-copy">
+          <h3>Clarity without losing your character.</h3>
+          <p>Choose Economy, Balanced (local RNNoise) or Increased voice isolation. Then shape your production tone with individually adjustable controls. Processing happens on your computer, without a required external voice-processing subscription.</p>
+          <dl class="voice-controls">
+            <div><dt>Voice isolation</dt><dd>Reduce distracting background noise so speech can come forward. Choose a processing level that fits your environment and computer.</dd></div>
+            <div><dt>Filtering &amp; gate</dt><dd>Help reduce low-frequency rumble and quiet noise between phrases. Adjust gently so quiet syllables are not cut off.</dd></div>
+            <div><dt>Presence</dt><dd>Bring intelligibility and articulation forward; make speech easier to follow without over-brightening it.</dd></div>
+            <div><dt>Body</dt><dd>Shape warmth and fullness. Keep the character of your natural voice while balancing the low and mid frequencies.</dd></div>
+            <div><dt>Compression</dt><dd>Manage the difference between quiet and loud speech, so your level feels more consistent.</dd></div>
+            <div><dt>Limiting</dt><dd>Control peaks. Leave headroom at the input so audio does not clip before it reaches the processing chain.</dd></div>
+          </dl>
+          <p class="graphic-note">Start with the defaults, then adjust by ear. Results depend on your microphone, gain, room, noise and hardware; processing cannot restore audio that was already clipped.</p>
+          <div class="actions"><a class="button primary" href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#radio-ready-production">Learn to shape your voice</a><a class="button" href="#audio-cable">Use it in other apps →</a></div>
         </div>
-      </details>
+        <div class="voice-gallery" aria-label="Actual UbunCast voice processing settings">
+          <figure><a href="screenshots/voice-isolation.png" data-lightbox><img src="screenshots/voice-isolation.png" width="1080" height="860" alt="UbunCast voice isolation settings with processing power and noise suppression controls." loading="lazy"></a><figcaption>Adjust voice isolation and processing power.</figcaption></figure>
+          <figure><a href="screenshots/production-tone.png" data-lightbox data-caption="Production tone controls with adjustable EQ, Presence, Body, and compression."><img src="screenshots/production-tone.png" alt="Actual UbunCast production tone settings with adjustable EQ, Presence, Body and compression." loading="lazy"></a><figcaption>Shape your production tone and dynamic range.</figcaption></figure>
+        </div>
+      </div>
+      <ol class="voice-steps" aria-label="A starting approach to a clearer microphone">
+        <li class="detail"><strong>Set your input.</strong><p>Choose your microphone, speak naturally and give the meter room for louder words.</p></li>
+        <li class="detail"><strong>Listen and shape.</strong><p>Start with the production preset. Tune isolation, Body, Presence and compression for your voice and room.</p></li>
+        <li class="detail"><strong>Take the sound with you.</strong><p>Monitor locally, record a test, broadcast, or enable the UbunCast microphone for a compatible app.</p></li>
+      </ol>
     </section>
     <section id="audio-cable" class="section shell" aria-labelledby="audio-cable-title">
-      <div class="section-head"><p class="eyebrow">New in 0.0.2-alpha · Audio cable</p><h2 id="audio-cable-title">Your best microphone is no longer just for broadcasting.</h2><p>The sound you shape for your RTMP broadcasts and Icecast streams can travel beyond the airwaves. Bring that same voice processing, music and carefully balanced audio into conversations with peers, friends and family, video meetings, or recordings. Enable the optional audio cable to use <strong>UbunCast</strong> as an input in other applications where possible.</p></div>
+      <div class="section-head"><p class="eyebrow">New in 0.0.2-alpha · Audio cable</p><h2 id="audio-cable-title">One microphone. One production sound. More places to use it.</h2><p>The same microphone sound you prepare for RTMP broadcasts and Icecast streams can travel beyond the airwaves. Bring your processed voice, music and carefully balanced mix into conversations with peers, friends and family, video meetings, or recordings. Enable the optional audio cable to use <strong>UbunCast</strong> as an input in other applications where possible.</p></div>
       <div class="remote-layout">
         <article class="panel remote-features">
           <h3>Sound like yourself, only better.</h3>
@@ -138,10 +151,51 @@
         </aside>
       </div>
     </section>
+    <section id="audience" class="section shell" aria-labelledby="audience-title">
+      <div class="panel positioning">
+        <h2>A clear voice deserves an audience. You choose where.</h2>
+        <div><p>Your voice should remain yours, whatever service you use to communicate. Build the sound locally first, and decide where you want to send it.</p><p>Stream to YouTube, Twitch and other compatible RTMP platforms. Operate an internet radio station. Host a live show on your own website. Record a podcast without going live at all.</p><p><strong>Your sound. Your studio. Your choice of destination.</strong></p></div>
+      </div>
+      <div class="section-head audience-heading"><h2 id="audience-title">Let your sound reach people wherever they are.</h2><p>Some people want to watch, some want to listen, and others want to speak with you. Build the sound in Studio and control your audio, video and recording outputs independently.</p></div>
+      <dl class="audience-grid">
+        <div class="detail"><dt>Watching on your website</dt><dd>Live video and program audio through <a href="#relay">UbunCast Relay</a>.</dd></div>
+        <div class="detail"><dt>Listening to internet radio</dt><dd>An independently mixed <a href="#destinations">Icecast audio stream</a>.</dd></div>
+        <div class="detail"><dt>Watching on social platforms</dt><dd><a href="#destinations">RTMP broadcasts</a> to YouTube, Twitch and other compatible services.</dd></div>
+        <div class="detail"><dt>Catching up afterward</dt><dd><a href="#recording">Recorded audio, video, and exported replay clips</a>.</dd></div>
+        <div class="detail"><dt>Speaking with you directly</dt><dd>Your processed <a href="#audio-cable">UbunCast microphone</a> in compatible applications.</dd></div>
+      </dl>
+      <p class="audience-close"><strong>One studio. Multiple ways to connect. <a href="#features">Explore the studio tools →</a></strong></p>
+    </section>
+    <section id="features" class="section shell">
+      <div class="section-head"><p class="eyebrow">The audio-first studio</p><h2>Build a production around your voice.</h2><p>Keep the microphone at the heart of your workflow. Add music, cues and optional video; record your finished work and choose how to broadcast it.</p></div>
+      <div class="feature-grid">
+
+        <article id="playlists" class="feature"><div class="feature-text"><p class="eyebrow">Introducing Real Shuffle</p><h3>Let your music complement your voice.</h3><p>Rediscover the songs you already love. Real Shuffle plays every available track before starting another cycle and remembers playback history. Create music rotations, station IDs, promotional announcements and commercial breaks. Music keeps playing while you work in Studio.</p><a href="https://github.com/snick512/UbunCast#playlists-and-real-shuffle">Explore playlists →</a></div><a class="feature-media" href="screenshots/playlists.png" data-lightbox><img src="screenshots/playlists.png" width="1780" height="1120" alt="Playlists workspace with searchable tracks, playback controls and configurable rotation." loading="lazy"></a></article>
+        <article id="recording" class="feature"><div class="feature-text"><p class="eyebrow">Six-track mixing &amp; recording</p><h3>Preserve the sound you shaped.</h3><p>Assign voice, music, sound effects, and other sources to Main and five additional stereo recording tracks. Save the complete show, capture recent moments with replay, or make a normalized publishing copy.</p><a href="https://github.com/snick512/UbunCast#six-track-mixing">Explore six-track mixing →</a></div><a class="feature-media" href="screenshots/mixing.png" data-lightbox><img src="screenshots/mixing.png" width="1080" height="860" alt="Six recording track assignments and audio level meters." loading="lazy"></a></article>
+        <article id="destinations" class="feature"><div class="feature-text"><p class="eyebrow">Multi-destination broadcasting</p><h3>Bring your sound to your audience.</h3><p>Broadcast directly to YouTube, Twitch, other compatible RTMP services, or your own Relay. Enter the platform’s RTMP server URL and private stream key in one of two independent RTMP profiles. You can run both profiles at once when your computer, connection and platform rules allow. Keep your separate radio mix going to two Icecast servers, with independently controlled outputs and live Icecast titles from playback or manual entry.</p><p>RTMP video uses the Main program mix; audio-only RTMP is available where the receiving service supports it. Configurable connection timeouts and bounded buffers help handle brief stalls, with explicit errors if overload persists.</p><a href="wiki/#destinations--connect-to-youtube-twitch-or-another-rtmp-service">Connect to YouTube, Twitch and other RTMP services →</a></div><a class="feature-media" href="wiki/screenshots/rtmp-servers.png" data-lightbox><img src="wiki/screenshots/rtmp-servers.png" width="1052" height="430" alt="Actual UbunCast Broadcast destinations, with separate YouTube and Twitch example RTMP profiles and Start and Configure controls." loading="lazy"></a></article>
+      </div>
+      <div class="detail-grid">
+        <article class="detail"><h3>Control from your phone.</h3><p>Manage configured broadcast outputs, scenes, mute, local recording and replay from the separate trusted-LAN web console.</p><a href="#control">See remote controls →</a></article>
+        <article class="detail"><h3>Optional visuals.</h3><p>Audio is the focus. Bring in artwork, titles, live captions, now-playing overlays, camera or screen sharing, or cue a clip with the Video Pad when the show needs a picture.</p><a href="https://github.com/snick512/UbunCast#audio-pad-and-video-pad">Video Pad →</a></article>
+        <article class="detail"><h3>Your studio, your style.</h3><p>Choose light or dark mode, neon accents, custom fonts, visible modules, and shortcuts. Accessible labels and keyboard navigation keep controls usable.</p><a href="screenshots/appearance.png" data-lightbox data-caption="UbunCast appearance settings.">Appearance settings →</a></article>
+      </div>
+      <details class="panel screenshot-tour" id="screenshot-tour">
+        <summary>More application screenshots</summary>
+        <p>Actual UbunCast captures from an isolated demo profile. Select any image to inspect it at full size.</p>
+        <div class="screenshot-grid">
+          <figure><a href="screenshots/video-pad.png" data-lightbox><img src="screenshots/video-pad.png" width="1780" height="1120" alt="Video Pad playing a Station Break clip with the audio mixer and recording controls." loading="lazy"></a><figcaption>Video Pad</figcaption></figure>
+          <figure><a href="screenshots/recording-settings.png" data-lightbox><img src="screenshots/recording-settings.png" width="1080" height="860" alt="Recording and replay settings with six-track audio and time and disk limits." loading="lazy"></a><figcaption>Recording &amp; replay</figcaption></figure>
+          <figure><a href="screenshots/production-copy.png" data-lightbox><img src="screenshots/production-copy.png" width="1080" height="860" alt="Radio Ready Production dialog with two-pass loudness normalization and true peak settings." loading="lazy"></a><figcaption>Publishing copy</figcaption></figure>
+          <figure><a href="screenshots/metadata.png" data-lightbox><img src="screenshots/metadata.png" width="1052" height="610" alt="Icecast metadata settings following playlist and pad playback." loading="lazy"></a><figcaption>Icecast metadata</figcaption></figure>
+          <figure><a href="screenshots/appearance.png" data-lightbox><img src="screenshots/appearance.png" width="1080" height="860" alt="Appearance settings with dark/light modes, colors and font controls." loading="lazy"></a><figcaption>Appearance</figcaption></figure>
+          <figure><a href="screenshots/studio-light.png" data-lightbox><img src="screenshots/studio-light.png" width="1780" height="1120" alt="UbunCast Studio in light mode with mixer and pad playback." loading="lazy"></a><figcaption>Light mode</figcaption></figure>
+        </div>
+      </details>
+    </section>
     <section id="overlays" class="section shell" aria-labelledby="overlays-title">
       <div class="section-head">
         <h2 id="overlays-title">Make every word more accessible.</h2>
-        <p>Turn live speech and music into on-screen text with two visual sources. Arrange them above your camera, artwork or other sources, and give each overlay its own look.</p>
+        <p>Help people follow the words they hear. Add live speech captions and identify the music you play using two independently styled visual sources.</p>
       </div>
       <div class="feature-grid">
         <article id="captions" class="feature">
@@ -168,7 +222,7 @@
       <p class="meta">Both overlays are composed into the program preview, RTMP video, local video recordings and replay. Captions are burned into the picture, not a viewer-switchable subtitle track; audio-only outputs do not carry visual overlays.</p>
     </section>
     <section id="mobile" class="section shell" aria-labelledby="mobile-title">
-      <div class="section-head"><p class="eyebrow">Your phone becomes the live camera</p><h2 id="mobile-title">Go live wherever life happens.</h2><p>Go live from Safari on iPhone or Chrome on Android. Send your camera and microphone, or just your voice, straight to your own UbunCast Relay from the separate mobile broadcaster.</p></div>
+      <div class="section-head"><p class="eyebrow">Your phone becomes the live camera</p><h2 id="mobile-title">Let your voice travel with you.</h2><p>Go live from Safari on iPhone or Chrome on Android. Send your camera and microphone, or just your voice, straight to your own UbunCast Relay from the separate mobile broadcaster.</p></div>
       <div class="remote-layout mobile-layout">
         <article class="panel remote-features mobile-features">
           <div class="graphic-heading"><h3>From preview to on air.</h3><span class="mobile-badge">iPhone · Android</span></div>
@@ -207,7 +261,7 @@
       </div>
     </section>
     <section id="mobile-recording" class="section shell" aria-labelledby="mobile-recording-title">
-      <div class="section-head"><p class="eyebrow">New in 0.0.2-alpha · Mobile recording</p><h2 id="mobile-recording-title">Keep both perspectives.</h2><p>Record the original mobile broadcast on your Linux desktop while the studio records its own production. Each has a separate recording card, destination and lifecycle.</p></div>
+      <div class="section-head"><p class="eyebrow">New in 0.0.2-alpha · Mobile recording</p><h2 id="mobile-recording-title">Keep the voices and moments that matter.</h2><p>Record the original mobile broadcast on your Linux desktop while the studio records its own production. Each has a separate recording card, destination and lifecycle.</p></div>
       <div class="remote-layout">
         <article class="panel remote-features">
           <h3>Capture from wherever you go live.</h3>
@@ -228,7 +282,7 @@
       </div>
     </section>
     <section id="control" class="section shell">
-      <div class="section-head"><p class="eyebrow">Desktop remote control</p><h2>Control the show from your phone.</h2><p>Open the UbunCast mobile web console in your smartphone or computer browser while connected to the same trusted network. Your desktop remains the studio; the console follows its actual state. The separate <a href="#mobile">mobile broadcaster</a> sends the phone’s own camera and microphone to the relay.</p></div>
+      <div class="section-head"><p class="eyebrow">Desktop remote control</p><h2>Keep your sound under control from your phone.</h2><p>Open the UbunCast mobile web console in your smartphone or computer browser while connected to the same trusted network. Your desktop remains the studio; the console follows its actual state. The separate <a href="#mobile">mobile broadcaster</a> sends the phone’s own camera and microphone to the relay.</p></div>
       <div class="remote-layout">
         <div class="panel remote-features">
           <div class="graphic-heading"><h3>Available in the web console today</h3><a href="https://github.com/snick512/UbunCast/blob/main/ubuncast/web/console.js">Console source ↗</a></div>
@@ -260,7 +314,7 @@
       </div>
     </section>
     <section id="relay" class="section shell">
-      <div class="section-head"><p class="eyebrow">Independent broadcasting</p><h2>Decentralize your broadcast.</h2><p>Send your video and program audio to your own website through UbunCast Relay, while the independent radio mix goes straight to Icecast. Broadcast directly to Twitch, YouTube or another compatible RTMP service if you prefer, or use both a public platform and your own Relay. Public platforms are optional, never required.</p></div>
+      <div class="section-head"><p class="eyebrow">Independent broadcasting</p><h2>Put your sound on the web — your way.</h2><p>Send your video and program audio to your own website through UbunCast Relay, while the independent radio mix goes straight to Icecast. Broadcast directly to Twitch, YouTube or another compatible RTMP service if you prefer, or use both a public platform and your own Relay. Public platforms are optional, never required.</p></div>
       <figure class="panel dual-broadcast">
         <div class="graphic-heading"><h3>How your broadcast reaches the world</h3><p>Example self-hosted architecture</p></div>
         <div class="control-path">
@@ -335,9 +389,9 @@
       </div>
     </section>
     <section id="flow" class="section shell">
-      <div class="section-head"><p class="eyebrow">Your show, your way</p><h2>Turn moments into productions.</h2><p>Go from an improvised conversation to a full radio production without forcing your show into a playlist. Keep the tools you want close; leave the ones you don't need out of the way.</p></div>
+      <div class="section-head"><p class="eyebrow">Your show, your way</p><h2>Build the whole show around your microphone.</h2><p>Go from an improvised conversation to a full radio production without forcing your show into a playlist. Keep the tools you want close; leave the ones you don't need out of the way.</p></div>
       <figure class="flow-graphic panel">
-        <div class="graphic-heading"><h3>From idea to air</h3><p>An audio-first signal flow</p></div>
+        <div class="graphic-heading"><h3>From microphone to audience</h3><p>An audio-first signal flow</p></div>
         <div class="flow-diagram">
           <div class="flow-column source-column">
             <div class="flow-node"><span class="flow-label">Voice</span><strong>Microphone</strong><span>Radio Ready Production</span></div>
@@ -395,7 +449,7 @@
       </div>
     </section>
     <section id="watch" class="section shell">
-      <div class="section-head"><p class="eyebrow">In the studio</p><h2>See UbunCast in action.</h2><p>Follow real desktop controls, a separate relay dashboard and the phone broadcaster. These guided demonstrations use isolated profiles and demo media; no external broadcast account is needed. The phone demonstrations use simulated media and local Relay responses.</p></div>
+      <div class="section-head"><p class="eyebrow">In the studio</p><h2>See how a voice-first studio works.</h2><p>Follow real desktop controls, a separate relay dashboard and the phone broadcaster. These guided demonstrations use isolated profiles and demo media; no external broadcast account is needed. The phone demonstrations use simulated media and local Relay responses.</p></div>
       <aside class="panel ty-live" aria-labelledby="ty-live-title">
         <div class="ty-live-copy">
           <h3 id="ty-live-title">Watch Ty live.</h3>
@@ -449,10 +503,10 @@
       </div>
     </section>
     <section id="comparison" class="section shell" aria-labelledby="comparison-title">
-      <div class="section-head"><h2 id="comparison-title">Where does UbunCast fit?</h2><p>UbunCast isn't trying to replace every production application. It's designed around a particular philosophy: <strong>audio comes first, creativity comes second to nothing, and distribution remains your choice.</strong></p></div>
+      <div class="section-head"><h2 id="comparison-title">Your microphone is the starting point.</h2><p>UbunCast isn't trying to replace every production application. Its philosophy is simple: <strong>make your voice easier to hear, shape the sound you want, and choose where it goes.</strong></p></div>
       <div class="panel comparison-panel">
         <table class="comparison-table"><thead><tr><th scope="col">Traditional workflow</th><th scope="col">UbunCast approach</th></tr></thead><tbody>
-          <tr><th scope="row">Video-first streaming software</th><td>Audio-first production with optional video</td></tr>
+          <tr><th scope="row">Basic microphone input</th><td>Local voice isolation, tone shaping, compression and limiting with adjustable controls</td></tr><tr><th scope="row">Video-first streaming software</th><td>Audio-first production with optional video</td></tr>
           <tr><th scope="row">Dedicated internet radio automation</th><td>Music management combined with live production</td></tr>
           <tr><th scope="row">Separate virtual microphone utilities</th><td>A virtual microphone connected to your finished studio mix</td></tr>
           <tr><th scope="row">Standalone recording applications</th><td>Local recording and replay integrated into broadcasting</td></tr>
@@ -474,7 +528,7 @@
       </div>
     </section>
     <section id="install" class="section shell install">
-      <div><p class="eyebrow">Get started</p><h2>Start creating.</h2><p>Install UbunCast from source on Ubuntu or Debian. You'll need Python 3.11+, FFmpeg/ffprobe, and Qt 6. The installer sets up the Python environment.</p><div class="actions"><a class="button primary" href="https://github.com/snick512/UbunCast/archive/refs/heads/main.zip">Download source (.zip)</a><a class="button" href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#install-and-launch">Installation guide ↗</a></div><p class="meta">Alpha software: verify your physical devices and live services before a show.</p><p><strong>Make something worth listening to.</strong></p></div>
+      <div><p class="eyebrow">Get started</p><h2>Give your microphone a grand sound.</h2><p>Install UbunCast from source on Ubuntu or Debian. You'll need Python 3.11+, FFmpeg/ffprobe, and Qt 6. The installer sets up the Python environment.</p><div class="actions"><a class="button primary" href="https://github.com/snick512/UbunCast/archive/refs/heads/main.zip">Download source (.zip)</a><a class="button" href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#install-and-launch">Installation guide ↗</a></div><p class="meta">Alpha software: verify your physical devices and live services before a show.</p><p><strong>Make every word worth listening to.</strong></p></div>
       <div class="terminal panel">
         <div class="terminal-head"><strong>Ubuntu / Debian</strong><button type="button" id="copy-install">Copy commands</button></div>
         <pre><code id="install-code">sudo apt install git python3 python3-venv ffmpeg libegl1 libopengl0 libxcb-cursor0 libxkbcommon-x11-0
@@ -488,8 +542,9 @@ cd UbunCast
       </div>
     </section>
     <section id="docs" class="section shell docs">
-      <div class="section-head"><h2>Go deeper.</h2><p>Feature walkthroughs, technical guides, and the open-source project.</p></div>
+      <div class="section-head"><h2>Learn to make your voice heard.</h2><p>Voice processing, microphone setup, feature walkthroughs and the open-source project.</p></div>
       <div class="docs-grid">
+        <a href="https://github.com/snick512/UbunCast/blob/main/docs/desktop-guide.md#radio-ready-production"><strong>Radio Ready Production</strong><span>Set up voice isolation, Presence, Body, compression and limiting</span></a>
         <a href="https://ubuncast.org/Tunes/"><strong>UbunTunes</strong><span>Explore your music library, Real Shuffle and self-hosted remote playback</span></a>
         <a href="https://ubuncast.org/wiki/"><strong>UbunCast Wiki</strong><span>27 plain-English tutorials, production tips and self-hosting guides</span></a>
         <a href="wiki/#destinations--connect-to-youtube-twitch-or-another-rtmp-service"><strong>YouTube, Twitch &amp; RTMP</strong><span>Connect an encoder with your server URL and private stream key</span></a>
@@ -531,7 +586,7 @@ cd UbunCast
     </section>
   </main>
   <footer class="shell footer">
-    <div><a class="brand" href="./"><img src="ubuncast.svg" alt="" width="32" height="32"><span>UbunCast</span></a><p>Directed by Ty Clifford, built with AI. · © 2026 Tyeme Clifford · <a href="https://github.com/snick512/UbunCast/blob/main/LICENSE.txt">MIT License</a></p><p>Your creativity deserves its own frequency. <a href="https://ubuncast.org/wiki/">Wiki</a> · <a href="https://ubuncast.org/Tunes/">UbunTunes</a></p></div>
+    <div><a class="brand" href="./"><img src="ubuncast.svg" alt="" width="32" height="32"><span>UbunCast</span></a><p>Directed by Ty Clifford, built with AI. · © 2026 Tyeme Clifford · <a href="https://github.com/snick512/UbunCast/blob/main/LICENSE.txt">MIT License</a></p><p>Your voice deserves to be heard. <a href="https://ubuncast.org/wiki/">Wiki</a> · <a href="https://ubuncast.org/Tunes/">UbunTunes</a></p></div>
     <fieldset class="palette"><legend>Accent color</legend><div class="swatches">
       <button type="button" data-color="pink" aria-label="Pink accent" aria-pressed="true"></button>
       <button type="button" data-color="green" aria-label="Green accent" aria-pressed="false"></button>
