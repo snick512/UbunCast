@@ -1586,11 +1586,12 @@ cable setup and troubleshooting</a></p>
 behind the default processing and how to adjust your voice for
 conversations as well as broadcasts.</p>
 <footer class="article-footer"><a class="source-link" href="topics/audio-cable.md">Markdown source</a><div class="previous-next"><a href="#quality-settings">← Choose audio and video settings that fit your show</a><a href="#destinations">Broadcast to RTMP and Icecast →</a></div></footer></article>
-<article class="topic" id="destinations" data-topic="destinations" data-group="Share and record" data-description="Choose and configure RTMP and Icecast destinations on your terms." data-keywords="stream broadcasting destination server stream key icecast rtmp network" tabindex="-1"><p class="eyebrow">Share and record</p><h2 id="destinations--broadcast-to-rtmp-and-icecast">Broadcast to RTMP
+<article class="topic" id="destinations" data-topic="destinations" data-group="Share and record" data-description="Connect YouTube, Twitch or other RTMP services using a server URL and stream key; configure Icecast, too." data-keywords="stream broadcasting destination server stream key icecast rtmp rtmps network youtube twitch encoder ingest multi streaming simulcast virtual microphone" tabindex="-1"><p class="eyebrow">Share and record</p><h2 id="destinations--broadcast-to-rtmp-and-icecast">Broadcast to RTMP
 and Icecast</h2>
-<p>A destination is a service that receives your show. You can use your
-own server, a compatible public platform, or both. UbunCast does not
-create accounts or automatically configure external services.</p>
+<p>A destination is a service that receives your show. You can broadcast
+to YouTube, Twitch, another compatible RTMP service, your own server, or
+a combination of these. UbunCast does not create accounts or
+automatically configure external services.</p>
 <h3 id="destinations--which-destination-should-i-choose">Which
 destination should I choose?</h3>
 <table>
@@ -1602,7 +1603,8 @@ destination should I choose?</h3>
 </thead>
 <tbody>
 <tr class="odd">
-<td>Live audio with a picture on a compatible video platform</td>
+<td>Live video and audio on YouTube, Twitch or another compatible video
+platform</td>
 <td>RTMP (Main / Program mix)</td>
 </tr>
 <tr class="even">
@@ -1640,8 +1642,10 @@ corresponding Studio settings page.</li>
 key. For Icecast, enter server host, port, mount, source credentials,
 codec and bitrate from your server administrator.</li>
 <li>Give the profile a recognizable name and test its intended settings.
-Use <strong>Send audio only</strong> for an audio-only RTMP profile.
-Enable TLS where the receiving service supports secure transport.</li>
+Use <strong>Send audio only</strong> for an audio-only RTMP profile. For
+RTMP, use the provider's <code>rtmps://</code> server URL when
+supported. For Icecast, enable <strong>Use TLS</strong> if the server
+supports it.</li>
 <li>Select the server to include it in group Start, or use that server's
 own <strong>Start</strong> button.</li>
 <li>Wait for actual output progress, then check the receiving player
@@ -1651,6 +1655,106 @@ from a different device. Stop the destination after your test.</li>
 routed there. Changing a selected checkbox does not start or stop an
 already-running connection. The group Stop stops all connections of that
 type.</p>
+<h3
+id="destinations--connect-to-youtube-twitch-or-another-rtmp-service">Connect
+to YouTube, Twitch or another RTMP service</h3>
+<p>RTMP is a way to send your live picture and sound to a streaming
+server. The <strong>server URL</strong> tells UbunCast where to send the
+show; the <strong>stream key</strong> authorizes it to publish to your
+destination. These are separate fields. You do not need to install
+another encoder or connect your platform account inside UbunCast.</p>
+<h4 id="destinations--1-get-your-server-url-and-key">1. Get your server
+URL and key</h4>
+<ul>
+<li><strong>YouTube:</strong> Sign in to <a
+href="https://studio.youtube.com/">YouTube Studio</a>. Choose Create →
+Go live, then Stream in the Live Control Room. Enable live streaming
+first if requested; account eligibility and activation requirements
+apply. Set a title and choose private or unlisted for a rehearsal. Copy
+the stream URL (prefer RTMPS if offered) and the stream key. See <a
+href="https://support.google.com/youtube/answer/2907883">YouTube's
+encoder guide</a>.</li>
+<li><strong>Twitch:</strong> Open the <a
+href="https://dashboard.twitch.tv/">Creator Dashboard</a>, then Settings
+→ Stream and copy your Primary Stream Key. Use a recommended <a
+href="https://help.twitch.tv/s/twitch-ingest-recommendation">Twitch
+ingest endpoint</a>, for example <code>rtmp://live.twitch.tv/app</code>
+if appropriate. Do not include the key in the URL. See <a
+href="https://help.twitch.tv/s/article/twitch-stream-key-faq">Twitch's
+stream key guide</a> and <a
+href="https://dev.twitch.tv/docs/video-broadcast">broadcast URL
+reference</a>.</li>
+<li><strong>Other RTMP services or your own Relay:</strong> Look for
+live streaming, external encoder, custom RTMP or streaming setup in the
+service's dashboard. Copy its provided ingest/server URL and private
+key. Confirm that the service accepts H.264 video and AAC audio at the
+resolution, frame rate and bitrate you choose. A web player URL is not
+an ingest URL.</li>
+</ul>
+<p class="tip"><strong>Tip:</strong> A stream key is like a password. Never share
+it, paste it into a public URL, or show it in a screenshot, video or
+support message. Reset it in the provider dashboard if exposed.</p>
+<h4 id="destinations--2-enter-them-in-ubuncast">2. Enter them in
+UbunCast</h4>
+<figure><img src="screenshots/rtmp-settings.png" alt="Actual Studio settings RTMP Server 1 tab with Destination name, Server URL, masked Stream key, Send audio only unchecked, Connection timeout, Stream buffer and Apply. The values are fictitious." width="770" height="690" loading="lazy"><figcaption>Actual Studio settings — RTMP server URL and masked dummy key</figcaption></figure>
+<ol type="1">
+<li>From Studio, open <strong>Broadcast destinations → RTMP servers →
+Configure…</strong> on the server you want to use. Or open
+<strong>Studio settings → RTMP → Server 1</strong> (or Server 2).</li>
+<li>Enter a friendly <strong>Destination name</strong>, such as YouTube
+or Twitch.</li>
+<li>Paste the service's server address into <strong>Server URL</strong>,
+including the full <code>rtmp://</code> or <code>rtmps://</code> prefix
+and application path. Paste only the private key in <strong>Stream
+key</strong>. Do not append the key, credentials or query parameters to
+the server URL.</li>
+<li>Leave <strong>Send audio only</strong> unchecked for ordinary
+YouTube and Twitch video streams. Add a camera, screen capture or
+artwork and check the program preview. Use <strong>Mixing… →
+Main</strong> to select the audio the audience should hear.</li>
+<li>In <strong>Studio settings → Video &amp; audio</strong>, choose
+settings within the destination's published limits. A modest 720p/30 fps
+video setup can be a sensible starting point; use the service's current
+bitrate, codec and keyframe guidance. Apply your changes, then close
+settings.</li>
+</ol>
+<p>The screenshots use real UbunCast controls with nonfunctional example
+values and a masked dummy key. Replace them with your own values; no
+account or live destination was connected for these captures.</p>
+<h4 id="destinations--3-start-check-and-stop-your-broadcast">3. Start,
+check and stop your broadcast</h4>
+<figure><img src="screenshots/rtmp-servers.png" alt="Actual RTMP servers page showing separate YouTube and Twitch example profiles, Use checkboxes, Start and Configure controls." width="1052" height="430" loading="lazy"><figcaption>Actual Broadcast destinations — two independently controlled RTMP profiles (demo values)</figcaption></figure>
+<ol type="1">
+<li>Return to <strong>Broadcast destinations → RTMP servers</strong>.
+Click the profile's own <strong>Start</strong>, or select its
+<strong>Use</strong> checkbox and start the selected RTMP destinations
+from Studio.</li>
+<li>Check the platform's preview or status. In YouTube's Live Control
+Room, finish <strong>Go live</strong> when required; auto-start may
+publish immediately. Twitch may become public as soon as it receives
+your stream, so only Start when ready. Check the actual picture and
+audio from a different device using headphones.</li>
+<li>To finish, stop the appropriate destination in UbunCast and end the
+broadcast on the platform if required. Confirm that it is no longer
+live. A separate local recording can continue if you choose.</li>
+</ol>
+<p>You can configure YouTube in Server 1 and Twitch, your own Relay, or
+another compatible RTMP service in Server 2. Start one or both as your
+computer, upload bandwidth, and the platforms' current rules permit.
+Each encoder adds load. Icecast remains separate; see <a
+href="#quality-settings--desktop-output-encoding">quality
+settings</a>.</p>
+<h3
+id="destinations--bring-your-broadcast-ready-sound-into-other-applications">Bring
+your broadcast-ready sound into other applications</h3>
+<p>You can keep your UbunCast sound even when you are not on air. Enable
+<strong>Studio settings → Audio cable → Enable UbunCast
+microphone</strong>, Apply, and choose <strong>UbunCast</strong> as the
+microphone in any application that supports it. This carries the
+processed Main mix, not a platform stream; if your Icecast Radio mix is
+different, route the desired sources to Main too. Keep Studio open and
+avoid feeding call playback back into Main. See <a
+href="#audio-cable">Use UbunCast as a microphone</a>.</p>
 <h3 id="destinations--what-if-a-connection-fails">What if a connection
 fails?</h3>
 <p>Check the error under the affected destination. Confirm the server
