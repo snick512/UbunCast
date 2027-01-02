@@ -1,5 +1,65 @@
 # Security policy and audit
 
+## January 2, 2027 — ducking branch and repository follow-up
+
+Reviewed `feature/ducking` at base `5a9e77e541342b2efc0e3c3517aa762b348ca920`,
+including the working-tree changes documented in [AUDIT.md](AUDIT.md).
+Current results and source fingerprints are in
+[the dated evidence](docs/security-audit-2027-01-02.json); older dated reviews
+below retain their original scope and results.
+
+- Permanently retire console session stores before closing/reconfiguring their
+  listeners. Reject old tokens and logins against retired stores. Recheck queued
+  HTTP control authorization on the GUI thread immediately before execution;
+  logout, expiry and listener retirement block pending actions.
+- Parse Icecast and S3 XML through DTD-rejecting, bounded builders in both
+  packages, including UTF-16 input. Keep finite response limits and reject
+  oversized/truncated S3 responses rather than accepting partial data.
+- Bound native probe stdout/stderr before retaining it, preserve deadlines and
+  cleanup, and omit oversized desktop diagnostic lines before redaction. The byte/I/O limits do not
+  replace OS resource limits or patching native codecs.
+- Make the external audit fail closed on scanner errors, missing coverage,
+  malformed JSON, unknown editable dependencies or incomplete advisories. Use
+  Bandit 1.9.4 and a dedicated JSON report; audit all installed third-party
+  distributions with fresh strict lookup. First-party application source is
+  reviewed separately rather than looked up on PyPI.
+- Bootstrap hash-pinned pip 26.3.1 before installing other packages in both
+  installers and the existing Gitea gate. Upgrade existing profiles with the
+  bootstrap command below; source synchronization alone does not update their
+  Python tooling. `.aws` and `.ssh` state are excluded from repository content.
+- Limit wheel discovery to each exact application package and its regular
+  subpackages; include only declared assets. Verify distributions exclude
+  sibling projects, tests, namespace children and stale build sources.
+
+Verification: the combined gate passed, and runtime supplements plus final
+focused rechecks bring current distinct coverage to **476 passing tests**
+(315 desktop, 161 Relay). Bandit covered **93/93** expected Python source files
+without errors or selected medium-or-higher/high-confidence findings; fresh
+advisories covered **56/56** installed third-party distributions with no findings.
+Both wheels passed package-scope/source-byte checks; syntax, policy and bundled
+asset-integrity checks passed. See [AUDIT.md](AUDIT.md#verification) for the
+primary-run skips, supplemental recovery, repeated checks and exact limits.
+
+The XML guards have two local `B314` annotations at their mirrored constructors,
+with explicit DTD, encoding, byte, depth and element-count checks and regression
+coverage. These do not disable a global rule. No vulnerability ID or functional
+check is suppressed. No new GitHub security workflows were restored.
+
+The desktop console is a privileged local/LAN control surface. Use it only on a
+trusted network or behind a correctly configured authenticated HTTPS boundary.
+Loopback binding does not isolate other local users; configure a password on
+shared hosts and protect the desktop account and its profile.
+Revocation blocks future/pending commands, not operations already executing.
+Ducking is off by default and adds no public endpoint or extra input device.
+
+A successful code/policy/test/advisory gate is not production deployment
+approval. Keep the earlier trust boundaries: protect profiles and recording
+roots, use verified TLS and explicit trusted proxies, keep native dependencies
+patched, and verify physical devices, real browser/phone permissions, models
+and optional MySQL on the target system. The installed-inventory audit does not
+certify every native/JavaScript dependency or historical Git object.
+
+
 ## December 27, 2026 — audio cable branch security audit (unreleased)
 
 Reviewed `feature/audio-cable` at base commit
@@ -353,13 +413,18 @@ reviewing changed assets, upstream provenance, and license notices.
 Install the development tools on a machine with package-index/advisory access:
 
 ```bash
+.venv/bin/python -m pip install --upgrade --no-deps --only-binary=:all: --require-hashes -r requirements-bootstrap.txt
 .venv/bin/python -m pip install -r requirements-security.txt
 make security-full
 ```
 
 `security-full` runs the offline gate, both test suites, Bandit at medium-or-higher
-severity/high confidence, and `pip-audit` against the installed environment,
-skipping editable project packages and requiring successful dependency collection.
+severity/high confidence, and a fresh strict `pip-audit` lookup against a pinned
+inventory of every installed third-party distribution. Only the first-party
+UbunCast and Relay distributions are excluded from PyPI lookup; their source is
+audited in the checkout. Unknown editable dependencies, missing advisory results,
+Bandit parser/plugin errors and incomplete file coverage fail the gate. Bandit
+evidence comes from its JSON report rather than its exit status or progress text.
 Install optional MySQL dependencies before this check when shipping that option.
 Neither tool is a runtime dependency. Network failure, missing tools, test failure,
 or reported findings produce a nonzero exit; there are no blanket ignore lists or

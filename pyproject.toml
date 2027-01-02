@@ -19,6 +19,9 @@ captions = ["faster-whisper>=1.1,<2"]
 [project.scripts]
 ubuncast = "ubuncast.app:main"
 
+[tool.setuptools]
+include-package-data = false
+
 [tool.setuptools.package-data]
 ubuncast = ["web/*.html", "web/*.css", "web/*.js", "assets/*.svg", "assets/models/*.rnnn", "assets/models/*.md", "assets/audio/*.flac", "assets/audio/*.json", "assets/audio/*.md"]
 
@@ -26,4 +29,5 @@ ubuncast = ["web/*.html", "web/*.css", "web/*.js", "assets/*.svg", "assets/model
 version = {attr = "ubuncast.__version__"}
 
 [tool.setuptools.packages.find]
-include = ["ubuncast*"]
+include = ["ubuncast", "ubuncast.*"]
+namespaces = false

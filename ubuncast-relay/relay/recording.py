@@ -15,6 +15,8 @@ import threading
 import time
 import uuid
 
+from .process import run_bounded
+
 
 MIB = 1024 * 1024
 PART = re.compile(r"part_[0-9]{6}\.mp4")
@@ -342,8 +344,8 @@ class Recordings:
             usable = []
             for path in parts:
                 # A crash may leave an empty trailing part after complete parts.
-                result = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                    "-of", "json", str(path)], capture_output=True, timeout=30)
+                result = run_bounded(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                    "-of", "json", str(path)], timeout=30)
                 try:
                     duration = float(json.loads(result.stdout).get("format", {}).get("duration", 0))
                 except (ValueError, TypeError):

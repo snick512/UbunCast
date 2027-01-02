@@ -11,6 +11,7 @@ import time
 import numpy as np
 
 from .dsp import radio_filter
+from ..process import bounded_lines
 
 
 def exact_read(handle, size, *, partial=False):
@@ -111,7 +112,7 @@ class Decoder:
         return self
 
     def _errors(self):
-        for line in iter(self.process.stderr.readline, b""):
+        for line in bounded_lines(self.process.stderr):
             self.errors.append(line.decode(errors="replace").strip())
 
     def _read(self):

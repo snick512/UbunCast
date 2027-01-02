@@ -5,6 +5,7 @@ from .forms import CenteredDialog, Form
 from .help_text import FIELD_HELP
 from .accessibility import label_tabs, Message
 from .playlists import playlist_settings
+from .ducking import DuckingPanel
 
 
 class SettingsDialog(CenteredDialog):
@@ -73,6 +74,9 @@ class SettingsDialog(CenteredDialog):
         f.add(form, "audio.monitor_gain_db", "Headphone gain", "float", -60, 6, suffix=" dB")
         for binary in ("ffmpeg", "ffprobe", "ffplay"):
             f.add(form, f"encoder.{binary}", f"{binary} executable", "text")
+
+        self.ducking = DuckingPanel(self.controller, self)
+        tabs.addTab(self.ducking, "Ducking")
 
         form = f.page(tabs, "Audio cable", "Use UbunCast as a microphone input in other applications where possible. Bring your finished Main mix into everyday calls and conversations. Enable the cable, apply these settings, then choose UbunCast as the other application's input device. The cable works while the studio is open, including when streams and recordings are stopped.")
         f.add(form, "audio_cable.enabled", "Enable UbunCast microphone", "bool")
@@ -219,6 +223,7 @@ class SettingsDialog(CenteredDialog):
 
     def read(self):
         values = self.form.read()
+        values["ducking"] = self.ducking.read()
         for key in NETWORK_OUTPUTS:
             values[key]["selected"] = self.controller.config.values[key]["selected"]
         if self.remove_password.isChecked():

@@ -6,13 +6,14 @@ import subprocess
 
 import numpy as np
 
+from ..process import run_bounded
 from .sources import Decoder, audio_command
 
 
 def probe_pad_media(path, config, *, video=False):
-    result = subprocess.run([config["encoder"]["ffprobe"], "-v", "error", "-show_entries",
+    result = run_bounded([config["encoder"]["ffprobe"], "-v", "error", "-show_entries",
                              "stream=codec_type,duration:stream_tags=title,artist:format=duration:format_tags=title,artist", "-of", "json", str(path)],
-                            capture_output=True, timeout=5, check=False)
+                         timeout=5)
     if result.returncode:
         raise ValueError("Cannot read this media. Check the file and its codecs.")
     data = json.loads(result.stdout)

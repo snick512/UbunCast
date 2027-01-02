@@ -180,7 +180,9 @@ class PlaylistActionTests(LibraryFixture, unittest.TestCase):
         values["encoder"]["ffprobe"] = "ffprobe"
         self.controller.apply_settings(values)
         self.choose("Add files", [source])
-        self.wait(lambda: not self.engine.playlist_importer.status()["active"])
+        # Worker completion and the queued GUI refresh are separate events.
+        self.wait(lambda: not self.engine.playlist_importer.status()["active"]
+                  and self.page.tracks.topLevelItemCount() == 1)
         self.assertEqual(self.page.tracks.topLevelItemCount(), 1)
 
     def test_file_picker_keeps_its_target_and_duplicate_import_needs_no_probe(self):

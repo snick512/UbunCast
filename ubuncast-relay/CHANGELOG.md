@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — 2027-01-02
+
+- Reject encoded DTD/entity declarations and excessive XML structures in S3 error responses; reject oversized success bodies.
+- Bound FFprobe response capture during recording assembly, retaining timeouts and child cleanup.
+- Bootstrap a hash-pinned pip before application installation, and disable implicit redirects/proxies for the fixed HTTPS player download URLs.
+- Limit wheel discovery to the Relay package, regular subpackages and declared browser assets; exclude prefix siblings, namespace children and stale build sources.
+- Identify the unchanged RFC WebSocket accept digest as a non-authentication operation. Add XML/response regressions; see the root AUDIT.md and SECURITY.md for the complete branch review.
+
+
 ## Companion changes for Desktop 0.0.2-alpha — 2026-12-27
 
 These source updates accompany the desktop audio-cable / mobile-recording

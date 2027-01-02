@@ -11,6 +11,7 @@ from urllib import error, parse, request
 from xml.etree import ElementTree as ET
 
 from .media_files import MAX_MEDIA_BYTES, MAX_PLAYLIST_BYTES, MAX_SUBTITLE_BYTES, read_media_file
+from .xml_security import parse_xml
 
 def media_cache_control(retention_seconds):
     # Local deletion does not recall copies from browsers or CDNs. Keep
@@ -75,11 +76,14 @@ class S3:
         req = request.Request(url, data=body if method == "PUT" else None, headers=signed, method=method)
         try:
             with self.opener.open(req, timeout=5) as response:
-                return response.read(1024 * 1024)
+                result = response.read(1024 * 1024 + 1)
+                if len(result) > 1024 * 1024:
+                    raise S3Error("S3 response exceeded its byte limit.")
+                return result
         except error.HTTPError as exc:
             code = "RequestFailed"
             try:
-                root = ET.fromstring(exc.read(8192))
+                root = parse_xml(exc.read(8193), max_bytes=8192)
                 candidate = root.findtext("Code") or code
                 if re.fullmatch(r"[A-Za-z0-9_-]{1,80}", candidate):
                     code = candidate

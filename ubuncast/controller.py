@@ -8,6 +8,7 @@ from pathlib import Path
 import queue
 import threading
 import time
+from typing import Callable
 
 from .config import AUDIO_KINDS, PAD_KINDS, PLAYLIST_SOURCE_ID, has_audio, source_tracks, validate_tracks, validate, NETWORK_OUTPUTS, destination_ready
 from .security import redact
@@ -24,6 +25,7 @@ class Request:
     event: threading.Event = field(default_factory=threading.Event)
     result: object = None
     error: Exception | None = None
+    authorization: Callable[[], bool] | None = None
 
 
 class Controller:
@@ -87,9 +89,9 @@ class Controller:
             self.store.save_source(source)
             self.engine.update_mix(source)
 
-    def request(self, action, args=None, timeout=5):
+    def request(self, action, args=None, timeout=5, *, authorization=None):
         """Called by HTTP threads. Only the GUI thread performs commands."""
-        request = Request(action, args or {}, time.monotonic() + timeout)
+        request = Request(action, args or {}, time.monotonic() + timeout, authorization=authorization)
         try:
             self.requests.put_nowait(request)
         except queue.Full:
@@ -124,7 +126,10 @@ class Controller:
                 request.error = TimeoutError("Command expired before execution.")
             else:
                 try:
-                    request.result = self.perform(request.action, request.args, remote=True)
+                    if request.authorization is not None and not request.authorization():
+                        request.error = PermissionError("Session expired. Please connect again.")
+                    else:
+                        request.result = self.perform(request.action, request.args, remote=True)
                 except Exception as exc:
                     request.error = ValueError(redact(exc, self.config.values))
             request.event.set()
@@ -324,6 +329,7 @@ class Controller:
             measured = copy.deepcopy(self.engine.source_levels)
             master = dict(self.engine.master_levels)
             track_levels = copy.deepcopy(self.engine.track_levels)
+            ducking_levels = copy.deepcopy(self.engine.ducking_levels)
             sessions = {key: {**actual[key], "session": id(self.engine.outputs[key]) if key in self.engine.outputs else None}
                         for key in ("icecast", "icecast_2")}
         destinations = [{"id": key, "kind": kind, "name": self.config.values[key]["label"],
@@ -354,6 +360,7 @@ class Controller:
         state = {"outputs": output_states, "destinations": destinations, "scene_id": self.scene_id, "scenes": self.store.scenes(),
                  "sample_pads": pads, "metadata": metadata, "playlist": playlist,
                  "captions": self.engine.captions.status(), "audio_cable": self.engine.audio_cable.status(),
+                 "ducking": {"enabled": self.config.values["ducking"]["enabled"], "rules": ducking_levels},
                  "sources": sources, "master": master,
                  "recording_tracks": [{"number": number, **level} for number, level in track_levels.items()],
                  "replay": self.engine.replay.status() if self.engine.replay else {"seconds": 0, "megabytes": 0, "segments": 0},

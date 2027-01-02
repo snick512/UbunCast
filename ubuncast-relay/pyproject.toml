@@ -19,8 +19,12 @@ captions = ["faster-whisper>=1.1,<2", "numpy>=1.24,<3"]
 [project.scripts]
 ubuncast-relay = "relay.__main__:main"
 
+[tool.setuptools]
+include-package-data = false
+
 [tool.setuptools.packages.find]
-include = ["relay*"]
+include = ["relay", "relay.*"]
+namespaces = false
 
 [tool.setuptools.package-data]
 relay = ["web/*", "viewer/*", "viewer/vendor/*", "broadcaster/*"]

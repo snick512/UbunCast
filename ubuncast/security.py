@@ -44,9 +44,12 @@ class Sessions:
         self.password_hash, self.lifetime = password_hash, hours * 3600
         self.sessions, self.attempts = {}, {}
         self.lock = threading.RLock()
+        self.closed = False
 
     def login(self, password, address):
         with self.lock:
+            if self.closed:
+                raise ValueError("The console has stopped. Reconnect to the studio.")
             now = time.monotonic()
             self.attempts = {k: v for k, v in self.attempts.items() if now - v[1] < 60}
             tries, _ = self.attempts.get(address, (0, now))
@@ -65,6 +68,8 @@ class Sessions:
 
     def get(self, token):
         with self.lock:
+            if self.closed:
+                return None
             session = self.sessions.get(token)
             if session and session[1] > time.monotonic():
                 return session[0]
@@ -74,3 +79,10 @@ class Sessions:
     def logout(self, token):
         with self.lock:
             self.sessions.pop(token, None)
+
+    def close(self):
+        """Permanently retire this listener's sessions, including queued logins."""
+        with self.lock:
+            self.closed = True
+            self.sessions.clear()
+            self.attempts.clear()

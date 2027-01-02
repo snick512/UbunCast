@@ -38,7 +38,8 @@ def handshake(headers):
     except (ValueError, TypeError):
         raise ValueError("Invalid WebSocket key.") from None
     # This digest is the standardized WebSocket upgrade token, not authentication.
-    return base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+    return base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode(),
+                                       usedforsecurity=False).digest()).decode()
 
 
 class WebSocket:

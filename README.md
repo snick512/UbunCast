@@ -12,7 +12,7 @@ UbunCast brings internet radio, live podcasting, audio production, video broadca
 
 [Explore UbunCast](https://ubuncast.org/) · [Get started](docs/desktop-guide.md) · [Wiki](https://ubuncast.org/wiki/) · [UbunTunes](https://ubuncast.org/Tunes/) · [Performance results](https://ubuncast.org/performance/)
 
-[Install](#install) · [Quick guide](#quick-guide) · [Feature walkthrough](#feature-walkthrough) · [Relay guide](ubuncast-relay/README.md) · [Technical glossary](#technical-glossary)
+[Install](#install) · [Quick guide](#quick-guide) · [Feature walkthrough](#feature-walkthrough) · [Ducking](#radio-ducking) · [Relay guide](ubuncast-relay/README.md) · [Technical glossary](#technical-glossary)
 
 ![UbunCast Studio running the Night Shift demo with a looping Audio Pad, live mixer meters, six-track recording, and an active replay buffer](docs/screenshots/studio.png)
 
@@ -318,6 +318,14 @@ Add **Now playing (Playlist)** and position it in the nine-point placement grid.
 
 Assign each source to Main and/or Tracks 2–6 using **Mixing…**. Main feeds the live program by default; separate Radio and Monitor routes remain available. Enable six stereo recording tracks to preserve independently assigned mixes for future editing. [Track assignment guide](docs/desktop-guide.md#six-track-recording-and-mixing-selections)
 
+### Radio ducking
+
+Keep your voice clear over music and jingles. Open **Ducking…** beside the program meters, **Mixing → Ducking…**, or **Studio settings → Ducking**. Enable automatic ducking, choose the microphone or channel that triggers it, and select Audio Pads, Video Pad soundtracks, the Playlist player or another input to lower.
+
+Choose **All routes / recording channels** to lower that input everywhere it plays, even when the microphone is assigned to a different channel. Or lower it only in Main, Radio, headphones, local pad playback or one recording track. Set the change in dB: **−18 dB** plays 18 dB below its normal fader level while speech is detected.
+
+The radio defaults use a **15 ms attack, 300 ms hold and 700 ms volume recovery**, with adjustable speech threshold and release margin. Stereo-linked, smooth gain changes keep both channels balanced; overlapping rules use the deepest reduction. Apply changes live and watch the trigger and reduction meters. Ducking starts disabled. [Setup and channel examples](docs/ducking.md)
+
 ### Recording and replay
 
 Record audio to FLAC, WAV or MP3, six-track lossless audio to MKA, or H.264 video to MKV/MP4 with one or six AAC tracks. Set recording/replay options and disk/time limits; **F9** saves completed recent replay segments. From Recordings, create a separate two-pass loudness-normalized publishing copy. [Recording formats and replay](docs/desktop-guide.md#recording-and-replay)
@@ -385,7 +393,7 @@ Python 3.11+, FFmpeg/ffprobe and Qt 6 are required; Python dependencies are inst
 
 1. Add a USB/system microphone in Studio; use Radio Ready Production and check levels.
 2. Import music in Playlists (Alt+2), add pads and return to Studio (Alt+1).
-3. Set faders, Program/Radio/Monitor routing and optional six-track assignments.
+3. Set faders, Program/Radio/Monitor routing and optional six-track assignments. Use **Ducking…** to lower pads or music automatically while you speak.
 4. Configure RTMP and/or Icecast destinations and start the desired outputs.
 5. Record locally, enable replay and save recent material with F9.
 

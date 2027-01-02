@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 
 from ..config import PLAYLIST_SOURCE_ID, has_audio
 from ..security import redact
+from ..xml_security import parse_xml
 from .pad_timing import clean_tag
 
 
@@ -84,10 +85,8 @@ def send_title(profile, title):
         raise MetadataError(f"Icecast returned HTTP {exc.code} for the title update.") from None
     except (URLError, OSError, TimeoutError):
         raise MetadataError("Could not reach Icecast for the title update; retrying while the stream is active.") from None
-    if len(body) > 32768 or b"<!DOCTYPE" in body.upper() or b"<!ENTITY" in body.upper():
-        raise MetadataError("Icecast returned an invalid title-update response.")
     try:
-        result = ET.fromstring(body)
+        result = parse_xml(body)
     except ET.ParseError:
         raise MetadataError("Icecast did not return a valid title-update confirmation.") from None
     if result.findtext(".//return") != "1":
