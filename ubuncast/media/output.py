@@ -16,6 +16,7 @@ from .sources import base_command, stop_process
 from .frame_buffer import FrameBuffer
 from ..security import redact
 from ..config import RECORDING_TRACKS
+from ..process import bounded_lines
 
 
 def input_arguments(config, audio_fd, video_fd=None, *, multitrack=False):
@@ -211,11 +212,11 @@ class Output:
             os.close(fd)
 
     def _diagnostics(self):
-        for line in iter(self.process.stderr.readline, b""):
+        for line in bounded_lines(self.process.stderr):
             self.errors.append(redact(line.decode(errors="replace").strip(), self.config))
 
     def _progress(self):
-        for raw in iter(self.process.stdout.readline, b""):
+        for raw in bounded_lines(self.process.stdout):
             key, _, value = raw.decode(errors="replace").strip().partition("=")
             if key == "out_time_us":
                 try:

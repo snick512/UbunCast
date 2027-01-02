@@ -22,6 +22,7 @@ if ! command -v python3 >/dev/null || ! command -v ffmpeg >/dev/null || ! comman
 fi
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3,11) else "Python 3.11 or newer is required.")'
 if [[ ! -x .venv/bin/python ]]; then python3 -m venv .venv; fi
+.venv/bin/python -m pip install --upgrade --no-deps --only-binary=:all: --require-hashes -r requirements-bootstrap.txt </dev/null
 task_package='.'
 if "$task_mysql" && "$task_captions"; then task_package='.[mysql,captions]'
 elif "$task_mysql"; then task_package='.[mysql]'

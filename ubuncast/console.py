@@ -103,6 +103,9 @@ class Console:
 
     def stop(self):
         if self.server:
+            # Threaded handlers can outlive the listening socket. Retire their
+            # session store before shutdown so none can create a new session.
+            self.server.sessions.close()
             self.server.shutdown()
             self.server.server_close()
             self.server = None
@@ -198,8 +201,9 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 token, csrf = self.server.sessions.login(data.get("password", ""), self.client_address[0])
                 try:
-                    self.server.controller.request("console.visit", timeout=1)
-                except (ValueError, RuntimeError, TimeoutError):
+                    self.server.controller.request("console.visit", timeout=1,
+                        authorization=lambda: self.server.sessions.get(token) == csrf)
+                except (ValueError, RuntimeError, TimeoutError, PermissionError):
                     pass
                 return self.reply(200, {"csrf": csrf}, cookie=f"ubuncast_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={self.server.sessions.lifetime}")
             except PermissionError as exc:
@@ -222,8 +226,11 @@ class Handler(BaseHTTPRequestHandler):
             action, args = data.get("action"), data.get("args", {})
             if not isinstance(action, str) or not isinstance(args, dict):
                 raise ValueError("Invalid command.")
-            result = self.server.controller.request(action, args)
+            result = self.server.controller.request(action, args,
+                authorization=lambda: self.server.sessions.get(token) == csrf)
             self.reply(200, result)
+        except PermissionError:
+            self.reply(401, {"error": "Session expired. Please connect again."})
         except (ValueError, RuntimeError, TimeoutError) as exc:
             self.reply(400, {"error": str(exc)})
         except Exception:

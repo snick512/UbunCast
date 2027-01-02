@@ -8,6 +8,7 @@ from pathlib import Path
 import queue
 import threading
 import time
+from typing import Callable
 
 from .config import AUDIO_KINDS, PAD_KINDS, PLAYLIST_SOURCE_ID, has_audio, source_tracks, validate_tracks, validate, NETWORK_OUTPUTS, destination_ready
 from .security import redact
@@ -24,6 +25,7 @@ class Request:
     event: threading.Event = field(default_factory=threading.Event)
     result: object = None
     error: Exception | None = None
+    authorization: Callable[[], bool] | None = None
 
 
 class Controller:
@@ -87,9 +89,9 @@ class Controller:
             self.store.save_source(source)
             self.engine.update_mix(source)
 
-    def request(self, action, args=None, timeout=5):
+    def request(self, action, args=None, timeout=5, *, authorization=None):
         """Called by HTTP threads. Only the GUI thread performs commands."""
-        request = Request(action, args or {}, time.monotonic() + timeout)
+        request = Request(action, args or {}, time.monotonic() + timeout, authorization=authorization)
         try:
             self.requests.put_nowait(request)
         except queue.Full:
@@ -124,7 +126,10 @@ class Controller:
                 request.error = TimeoutError("Command expired before execution.")
             else:
                 try:
-                    request.result = self.perform(request.action, request.args, remote=True)
+                    if request.authorization is not None and not request.authorization():
+                        request.error = PermissionError("Session expired. Please connect again.")
+                    else:
+                        request.result = self.perform(request.action, request.args, remote=True)
                 except Exception as exc:
                     request.error = ValueError(redact(exc, self.config.values))
             request.event.set()

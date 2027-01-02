@@ -10,6 +10,8 @@ import queue
 import subprocess
 import threading
 from pathlib import Path
+
+from ..process import run_bounded
 import re
 import shutil
 import tempfile
@@ -209,10 +211,10 @@ class RecordingCaptions:
                    "-max_alloc", "67108864", "-protocol_whitelist", "file", "-threads", "2",
                    "-max_pixels", "8388608", "-f", demuxer, "-i", file.name]
             if r["captions"] == "burn":
-                probe = subprocess.run([self.config["encoder"]["ffprobe"], "-v", "error",
+                probe = run_bounded([self.config["encoder"]["ffprobe"], "-v", "error",
                                         "-protocol_whitelist", "file", "-f", demuxer, "-select_streams", "v:0",
                                         "-show_entries", "stream=codec_type", "-of", "csv=p=0", file.name],
-                                       cwd=file.parent, capture_output=True, timeout=10, check=True)
+                                    cwd=file.parent, timeout=10, check=True)
                 burn = b"video" in probe.stdout
             else:
                 burn = False

@@ -20,6 +20,7 @@ python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "Python 3
 if [[ ! -x .venv/bin/python ]]; then
     python3 -m venv .venv
 fi
+.venv/bin/python -m pip install --upgrade --no-deps --only-binary=:all: --require-hashes -r requirements-bootstrap.txt
 task_package='.'
 if "$task_mysql"; then task_package='.[mysql]'; fi
 if "$task_captions"; then

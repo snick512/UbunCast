@@ -11,6 +11,7 @@ import threading
 import time
 
 from ..config import RADIO_READY, validate, validate_source
+from ..process import run_bounded
 from .dsp import radio_filter
 from .isolation import isolation_plan
 from .sources import stop_process
@@ -69,8 +70,8 @@ def master_file(input_path, output_path, config, processing=None, cancel=None, p
         raise ValueError("Use MP4 / MKV for video, MKA for multitrack audio, or FLAC / WAV / MP3 / M4A for Main-only audio.")
     if cancel.is_set():
         raise ProductionCancelled("Production export cancelled.")
-    probe = subprocess.run([config["encoder"]["ffprobe"], "-v", "error", "-show_streams", "-of", "json", str(source)],
-                           capture_output=True, text=True, timeout=20, check=True)
+    probe = run_bounded([config["encoder"]["ffprobe"], "-v", "error", "-show_streams", "-of", "json", str(source)],
+                        text=True, timeout=20, check=True)
     streams = json.loads(probe.stdout).get("streams", [])
     audio_tracks = [stream for stream in streams if stream.get("codec_type") == "audio"]
     multitrack = len(audio_tracks) > 1

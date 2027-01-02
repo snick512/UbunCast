@@ -13,6 +13,8 @@ import threading
 import time
 import uuid
 
+from ..process import run_bounded
+
 
 SINK_NAME = "ubuncast_main"
 SOURCE_NAME = "ubuncast"
@@ -23,44 +25,7 @@ CONTROL_OUTPUT_LIMIT = 1024 * 1024  # Combined stdout / stderr for one pactl cal
 
 def _run_control(command, *, timeout=3, env=None, output_limit=CONTROL_OUTPUT_LIMIT):
     """Read a native control response with both a time and a byte budget."""
-    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, env=env, bufsize=0)
-    output = {process.stdout.fileno(): bytearray(), process.stderr.fileno(): bytearray()}
-    readers = list(output)
-    deadline, size = time.monotonic() + timeout, 0
-    try:
-        while readers:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise subprocess.TimeoutExpired(command, timeout)
-            ready, _, _ = select.select(readers, [], [], min(.1, remaining))
-            for descriptor in ready:
-                chunk = os.read(descriptor, min(65536, output_limit - size + 1))
-                if not chunk:
-                    readers.remove(descriptor)
-                    continue
-                size += len(chunk)
-                if size > output_limit:
-                    raise RuntimeError("Audio cable control output exceeded its safety limit.")
-                output[descriptor].extend(chunk)
-        remaining = deadline - time.monotonic()
-        if remaining <= 0 and process.poll() is None:
-            raise subprocess.TimeoutExpired(command, timeout)
-        result = process.wait(timeout=max(.01, remaining))
-        return subprocess.CompletedProcess(command, result,
-            output[process.stdout.fileno()].decode("utf-8", errors="replace"),
-            output[process.stderr.fileno()].decode("utf-8", errors="replace"))
-    finally:
-        try:
-            if process.poll() is None:
-                try:
-                    process.kill()
-                except ProcessLookupError:
-                    pass
-                process.wait(timeout=1)
-        finally:
-            process.stdout.close()
-            process.stderr.close()
+    return run_bounded(command, timeout=timeout, output_limit=output_limit, env=env, text=True)
 
 
 class _Cancelled(Exception):

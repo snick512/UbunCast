@@ -6,7 +6,7 @@ distribution (run the Relay vendor-player command). A disposable demo profile an
 a synthetic RTMP feed are used. No S3 credentials are entered or cloud services contacted.
 """
 from pathlib import Path
-import argparse, io, json, os, secrets, shutil, subprocess, sys, tempfile, time, urllib.request, zipfile
+import argparse, http.client, io, json, os, secrets, shutil, subprocess, sys, tempfile, time, urllib.parse, zipfile
 from PIL import Image, ImageDraw, ImageFont
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
@@ -60,10 +60,16 @@ class Recorder:
             ms=round(t*1000);return f"{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02}.{ms%1000:03}"
         self.output.with_suffix(".vtt").write_text("WEBVTT\n\n"+"\n\n".join(f"{stamp(a)} --> {stamp(b)}\n{c}" for a,b,c in self.cues)+"\n")
 def wait_http(url):
+    target=urllib.parse.urlsplit(url)
+    if target.scheme!='http' or target.hostname!='127.0.0.1' or target.username or target.password:
+        raise ValueError('Demo probes must use direct loopback HTTP.')
     for _ in range(60):
+        connection=http.client.HTTPConnection('127.0.0.1',target.port,timeout=.5)
         try:
-            with urllib.request.urlopen(url,timeout=.5):return
+            connection.request('GET',target.path or '/')
+            if connection.getresponse().status==200:return
         except Exception:time.sleep(.1)
+        finally:connection.close()
     raise RuntimeError("Local server did not answer")
 def wait_until(check,timeout=20):
     end=time.monotonic()+timeout

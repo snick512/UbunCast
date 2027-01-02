@@ -243,6 +243,7 @@ Or install manually:
 
 ```bash
 python3 -m venv .venv
+.venv/bin/python -m pip install --upgrade --no-deps --only-binary=:all: --require-hashes -r requirements-bootstrap.txt
 .venv/bin/python -m pip install -e .
 .venv/bin/ubuncast
 ```

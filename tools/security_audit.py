@@ -19,11 +19,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOTS = ("ubuncast/", "ubuncast-relay/relay/", "tools/")
-PRIVATE_PARTS = {".venv", ".env", "data", "recordings", "replay-cache", "__pycache__"}
+PRIVATE_PARTS = {".venv", ".env", ".aws", ".ssh", "data", "recordings", "replay-cache", "__pycache__"}
 LICENSES = ("LICENSE.txt", "ubuncast-relay/LICENSE.txt", "ubuncast/assets/models/NOTICE.md",
             "ubuncast/assets/audio/NOTICE.md")
 REQUIRED_ASSETS = {"ubuncast/assets/models/bd.rnnn", "ubuncast/assets/audio/catalog.json",
@@ -167,6 +168,96 @@ def command_check(name, command, *, cwd=ROOT, timeout=600):
         return {"name": name, "status": "fail", "detail": "Check could not run or exceeded its time limit."}
 
 
+def bandit_check():
+    """A zero exit code is insufficient: Bandit can skip every file on errors."""
+    name = "bandit"
+    folders = ("ubuncast", "ubuncast-relay/relay", "tools")
+    expected = {path.resolve() for folder in folders for path in (ROOT / folder).rglob("*.py")}
+    try:
+        # Some Bandit versions print a progress bar to stdout even for JSON.
+        # Read a dedicated report instead of stripping untrusted output prefixes.
+        with tempfile.TemporaryDirectory(prefix="ubuncast-bandit-audit-") as directory:
+            report = Path(directory) / "report.json"
+            result = subprocess.run([sys.executable, "-m", "bandit", "-r", *folders,
+                "--severity-level", "medium", "--confidence-level", "high", "--format", "json", "--output", str(report)],
+                cwd=ROOT, capture_output=True, text=True, timeout=300)
+            data = json.loads(report.read_text())
+        metrics, issues, errors = data["metrics"], data["results"], data["errors"]
+        if not isinstance(metrics, dict) or not isinstance(issues, list) or not isinstance(errors, list):
+            raise ValueError("Malformed scanner evidence")
+        scanned = {(ROOT / path).resolve() for path in metrics if path != "_totals"}
+        complete = bool(expected) and expected <= scanned and not errors
+        internal_error = re.search(r"(?m)^\[[^\]\r\n]+\]\s+(?:ERROR|CRITICAL)\b", result.stderr)
+        passed = result.returncode == 0 and complete and not issues and not internal_error
+        return {"name": name, "status": "pass" if passed else "fail", "exit_code": result.returncode,
+                "files_expected": len(expected), "files_analyzed": len(expected & scanned),
+                "scan_errors": len(errors), "findings": len(issues),
+                "internal_error": bool(internal_error),
+                "detail": "Complete medium-severity / high-confidence scan." if passed else
+                    "Bandit findings, incomplete coverage or scanner errors require review; a zero exit code alone is not a pass."}
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        return {"name": name, "status": "fail", "detail": "Bandit did not return complete, valid JSON evidence."}
+
+
+def installed_requirements():
+    """Audit third-party distributions; the two first-party apps are code-reviewed."""
+    packages, application_projects = {}, set()
+    for dist in importlib.metadata.distributions():
+        name, version = dist.metadata["Name"], dist.version
+        if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name)
+                or not isinstance(version, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.!+_-]*", version)):
+            raise ValueError("Invalid installed distribution metadata")
+        normalized = re.sub(r"[-_.]+", "-", name).lower()
+        if normalized in {"ubuncast", "ubuncast-relay"}:
+            # An editable dist-info and a source-tree egg-info may coexist. Both
+            # describe this application, not a third-party PyPI dependency.
+            application_projects.add(normalized)
+            continue
+        direct = json.loads(dist.read_text("direct_url.json") or "{}")
+        if direct.get("dir_info", {}).get("editable"):
+            raise ValueError("An unreviewed editable dependency needs manual auditing")
+        if normalized in packages:
+            raise ValueError("Duplicate installed distribution metadata")
+        packages[normalized] = version
+    if not packages:
+        raise ValueError("No installed dependencies were found")
+    return packages, sorted(application_projects)
+
+
+def dependency_check():
+    name = "python-dependency-advisories"
+    try:
+        packages, application_projects = installed_requirements()
+        with tempfile.TemporaryDirectory(prefix="ubuncast-advisory-audit-") as directory:
+            requirements = Path(directory) / "installed.txt"
+            requirements.write_text("".join(f"{package}=={version}\n" for package, version in sorted(packages.items())))
+            result = subprocess.run([sys.executable, "-m", "pip_audit", "--requirement", str(requirements),
+                "--disable-pip", "--no-deps", "--strict", "--progress-spinner", "off", "--timeout", "15",
+                "--cache-dir", str(Path(directory) / "fresh-cache"), "--format", "json"],
+                cwd=ROOT, capture_output=True, text=True, timeout=300)
+        data = json.loads(result.stdout)
+        dependencies = data["dependencies"]
+        if not isinstance(dependencies, list):
+            raise ValueError("Invalid advisory evidence")
+        audited, vulnerabilities = {}, []
+        for item in dependencies:
+            package = re.sub(r"[-_.]+", "-", item["name"]).lower()
+            if item.get("skip_reason") or package in audited or not isinstance(item["vulns"], list):
+                raise ValueError("Incomplete advisory evidence")
+            audited[package] = item["version"]
+            vulnerabilities.extend({"package": package, "version": item["version"], "id": issue["id"],
+                                    "fix_versions": issue.get("fix_versions", [])} for issue in item["vulns"])
+        passed = result.returncode == 0 and audited == packages and not vulnerabilities
+        return {"name": name, "status": "pass" if passed else "fail", "exit_code": result.returncode,
+                "packages_expected": len(packages), "packages_audited": len(audited), "findings": len(vulnerabilities),
+                "excluded_application_projects": application_projects, "vulnerabilities": vulnerabilities,
+                "detail": "Fresh advisories covered every installed third-party distribution." if passed else
+                    "Advisory findings, missing packages or audit failures require review."}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+        return {"name": name, "status": "fail",
+                "detail": "Dependency collection or fresh advisory lookup failed; no advisory clearance is claimed."}
+
+
 def external_checks():
     results = []
     required = ("PySide6", "numpy")
@@ -183,14 +274,14 @@ def external_checks():
                             "detail": "Checks native TLS option availability only; a real certificate handshake still needs validation."})
         except (OSError, subprocess.TimeoutExpired):
             results.append({"name": "release-prerequisites", "status": "fail", "detail": "FFmpeg TLS capabilities could not be checked."})
-    for name, module, arguments in (
-        ("bandit", "bandit", ["-r", "ubuncast", "ubuncast-relay/relay", "--severity-level", "medium", "--confidence-level", "high"]),
-        ("python-dependency-advisories", "pip_audit", ["--local", "--skip-editable", "--strict", "--progress-spinner", "off", "--timeout", "15"]),
+    for name, module, checker in (
+        ("bandit", "bandit", bandit_check),
+        ("python-dependency-advisories", "pip_audit", dependency_check),
     ):
         if importlib.util.find_spec(module) is None:
             results.append({"name": name, "status": "fail", "detail": "Required audit tool is not installed. See requirements-security.txt."})
         else:
-            results.append(command_check(name, [sys.executable, "-m", module, *arguments], timeout=300))
+            results.append(checker())
     return results
 
 

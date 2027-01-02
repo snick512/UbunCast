@@ -2,6 +2,18 @@
 
 ## Unreleased — 2027-01-01
 
+### Security follow-up — 2027-01-02
+
+- Retire old console sessions on stop/reconfiguration and recheck authorization before queued control commands execute.
+- Reject DTDs and excessive XML responses regardless of encoding, bound native media-probe output and diagnostic lines, and retain process deadlines/cleanup.
+- Make the security gate reject incomplete Bandit scans and missing advisory coverage. Update the Bandit pin and add a verified, hash-pinned pip bootstrap to both installers and existing audit automation.
+- Restrict both wheel builds to their intended application packages and declared assets; exclude sibling projects, tests and stale build sources.
+- Add repository-state exclusions, adversarial security regressions and a tested GitHub-to-local ducking sync helper. Preserve all assertions while synchronizing the playlist retry test with its rendered GUI update.
+- Record scope, findings, validation and deployment limits in [AUDIT.md](AUDIT.md), [SECURITY.md](SECURITY.md) and dated JSON evidence. No application version or production deployment changes.
+
+
+### Radio ducking
+
 - Add optional radio ducking with multiple rules. Any microphone, a selected input, Main or recording tracks 2–6 can trigger Audio Pads, Video Pad soundtracks, playlists or other inputs to play at a configurable lower dB level.
 - Apply each rule across all routes and recording channels, or only Main, Radio, headphone monitoring, local playback or a selected recording track. Microphone triggers are independent of their channel assignments; channel sidechains exclude target inputs to prevent self-triggering.
 - Add stereo-linked gain ramps, adjustable speech threshold, hysteresis, attack, hold and recovery. Multiple rules use the deepest reduction; disabling, deleting or moving a rule releases its previous reduction smoothly. Source faders and decoders remain unchanged.

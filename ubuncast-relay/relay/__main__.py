@@ -17,6 +17,7 @@ from .config import Config, atomic_write
 from .http import ROOT, WebServer, viewer_archive
 from .runtime import Relay
 from .security import hash_password
+from .whisper_api import NoRedirects
 
 
 def vendor_player():
@@ -25,8 +26,11 @@ def vendor_player():
                "LICENSE.txt": "https://cdn.jsdelivr.net/npm/video.js@8.24.2/LICENSE"}
     target = ROOT / "viewer" / "vendor"
     files = {}
+    # Only the pinned HTTPS distribution URLs above are requested. Do not
+    # follow redirects or route an install-time fetch through an implicit proxy.
+    opener = request.build_opener(request.ProxyHandler({}), NoRedirects())
     for filename, url in sources.items():
-        with request.urlopen(url, timeout=25) as response:
+        with opener.open(url, timeout=25) as response:
             body = response.read(4 * 1024 * 1024 + 1)
             if not body or len(body) > 4 * 1024 * 1024 or body.lstrip().startswith(b"<!DOCTYPE"):
                 raise ValueError("The Video.js download was not a valid distribution file.")

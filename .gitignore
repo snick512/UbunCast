@@ -9,6 +9,8 @@ dist/
 .pytest_cache/
 .env
 .env.*
+.aws/
+.ssh/
 config.json
 *.sqlite*
 *.db
