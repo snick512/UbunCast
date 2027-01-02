@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — 2027-01-01
+
+- Add optional radio ducking with multiple rules. Any microphone, a selected input, Main or recording tracks 2–6 can trigger Audio Pads, Video Pad soundtracks, playlists or other inputs to play at a configurable lower dB level.
+- Apply each rule across all routes and recording channels, or only Main, Radio, headphone monitoring, local playback or a selected recording track. Microphone triggers are independent of their channel assignments; channel sidechains exclude target inputs to prevent self-triggering.
+- Add stereo-linked gain ramps, adjustable speech threshold, hysteresis, attack, hold and recovery. Multiple rules use the deepest reduction; disabling, deleting or moving a rule releases its previous reduction smoothly. Source faders and decoders remain unchanged.
+- Add live ducking controls beside the program meters and in Mixing, plus a shared Studio settings tab with accessible explanations, rule management, saved preferences and trigger / gain-reduction feedback. Existing profiles start with ducking bypassed.
+
 ## Desktop 0.0.2-alpha — 2026-12-27
 
 The next alpha milestone brings the finished Main mix to other applications as

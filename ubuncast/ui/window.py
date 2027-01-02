@@ -332,6 +332,7 @@ class Window(W.QMainWindow):
         layout.addWidget(self.right_meter)
         self.mixing_button = button("Mixing…", self.mixing, accessible_name="Mixing selections", description="Choose Main and recording tracks 2–6 for each input, view all six meters, and configure six-track recording.")
         layout.addWidget(self.mixing_button)
+        layout.addWidget(button("Ducking…", self.ducking, accessible_name="Radio ducking settings", description="Lower Audio Pads, playlists or selected inputs when a microphone or channel is active. Choose all routes or one channel and adjust reduction in dB and smooth radio timing."))
         self.audio_cable = AudioCablePanel(self.command)
         layout.addWidget(self.audio_cable)
         self.monitor = W.QCheckBox("Headphone monitor")
@@ -368,6 +369,10 @@ class Window(W.QMainWindow):
 
     def mixing(self, source_id=None):
         MixingDialog(self.controller, source_id if isinstance(source_id, str) else None, self).exec()
+
+    def ducking(self):
+        from .ducking import DuckingDialog
+        DuckingDialog(self.controller, self).exec()
 
     def production(self):
         from .production import ProductionDialog

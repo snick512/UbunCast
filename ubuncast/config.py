@@ -44,6 +44,15 @@ NOW_PLAYING_DEFAULTS = {
     "max_chars": 64, "max_lines": 2,
 }
 ANCHORED_KINDS = {"captions", "now_playing"}
+DUCKING_RULE_DEFAULTS = {
+    "id": "microphone_audio_pads", "enabled": True,
+    "trigger": "microphones", "target": "audio_pads", "scope": "all",
+    "reduction_db": -18.0, "threshold_db": -36.0, "hysteresis_db": 6.0,
+    "attack_ms": 15.0, "hold_ms": 300.0, "release_ms": 700.0,
+}
+DUCKING_SCOPES = {"all", "program", "radio", "monitor", "local"} | {
+    f"track:{n}" for n in range(2, 7)}
+DUCKING_DEFAULTS = {"enabled": False, "rules": [DUCKING_RULE_DEFAULTS]}
 
 DEFAULTS = {
     "version": 1,
@@ -56,6 +65,7 @@ DEFAULTS = {
     "audio": {"sample_rate": 48000, "block_ms": 20, "master_gain_db": 0.0,
               "limiter_db": -1.0, "monitor": False, "monitor_gain_db": -12.0},
     "audio_cable": {"enabled": False},
+    "ducking": copy.deepcopy(DUCKING_DEFAULTS),
     "encoder": {"ffmpeg": "ffmpeg", "ffprobe": "ffprobe", "ffplay": "ffplay",
                 "preset": "veryfast", "video_kbps": 4500, "audio_kbps": 192,
                 "crf": 20, "keyframe_seconds": 2},
@@ -209,10 +219,14 @@ def validate(config: dict) -> dict:
                     raise ValueError(f"{label} must be true or false.")
             elif isinstance(value, str):
                 single_line(current, label)
+            elif isinstance(value, list):
+                if not isinstance(current, list):
+                    raise ValueError(f"{label} must be a list.")
             else:
                 number(current, -1e9, 1e9, label, isinstance(value, int))
     types(DEFAULTS, c)
     validate_whisper(c["whisper"])
+    validate_ducking(c["ducking"])
     def choice(section, field, options):
         if c[section][field] not in options:
             raise ValueError(f"Invalid {section} {field}.")
@@ -322,6 +336,38 @@ def validate(config: dict) -> dict:
     number(c["replay"]["megabytes"], 8, 8192, "Replay MB", True)
     number(c["replay"]["segment_seconds"], 1, 4, "Replay segment length", True)
     return c
+
+
+def validate_ducking(settings):
+    if len(settings["rules"]) > 32:
+        raise ValueError("Use at most 32 ducking rules.")
+    identifiers, rules = set(), []
+    for value in settings["rules"]:
+        if not isinstance(value, dict):
+            raise ValueError("Each ducking rule must be an object.")
+        rule = merged(DUCKING_RULE_DEFAULTS, value)
+        for key in ("id", "trigger", "target", "scope"):
+            single_line(rule[key], "Ducking " + key, 80)
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", rule["id"]) or rule["id"] in identifiers:
+            raise ValueError("Ducking rule identifiers must be unique.")
+        identifiers.add(rule["id"])
+        if type(rule["enabled"]) is not bool:
+            raise ValueError("Ducking rule enabled must be true or false.")
+        source_pattern = r"source:[a-zA-Z0-9_-]{1,64}"
+        if rule["trigger"] != "microphones" and not re.fullmatch(source_pattern + r"|track:[1-6]", rule["trigger"]):
+            raise ValueError("Choose microphones, an input or a recording channel to trigger ducking.")
+        if rule["target"] not in {"audio_pads", "video_pads", "playlist", "others"} and not re.fullmatch(source_pattern, rule["target"]):
+            raise ValueError("Choose an audio input or group to lower with ducking.")
+        if rule["trigger"].startswith("source:") and rule["trigger"] == rule["target"]:
+            raise ValueError("A ducking input cannot lower itself.")
+        if rule["scope"] not in DUCKING_SCOPES:
+            raise ValueError("Choose all routes or a specific ducking output channel.")
+        for key, low, high in (("reduction_db", -60, 0), ("threshold_db", -80, 0),
+                               ("hysteresis_db", 0, 18), ("attack_ms", 1, 500),
+                               ("hold_ms", 0, 5000), ("release_ms", 20, 5000)):
+            number(rule[key], low, high, "Ducking " + key)
+        rules.append(rule)
+    settings["rules"] = rules
 
 
 def source_defaults(kind: str) -> dict:

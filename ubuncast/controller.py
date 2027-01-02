@@ -324,6 +324,7 @@ class Controller:
             measured = copy.deepcopy(self.engine.source_levels)
             master = dict(self.engine.master_levels)
             track_levels = copy.deepcopy(self.engine.track_levels)
+            ducking_levels = copy.deepcopy(self.engine.ducking_levels)
             sessions = {key: {**actual[key], "session": id(self.engine.outputs[key]) if key in self.engine.outputs else None}
                         for key in ("icecast", "icecast_2")}
         destinations = [{"id": key, "kind": kind, "name": self.config.values[key]["label"],
@@ -354,6 +355,7 @@ class Controller:
         state = {"outputs": output_states, "destinations": destinations, "scene_id": self.scene_id, "scenes": self.store.scenes(),
                  "sample_pads": pads, "metadata": metadata, "playlist": playlist,
                  "captions": self.engine.captions.status(), "audio_cable": self.engine.audio_cable.status(),
+                 "ducking": {"enabled": self.config.values["ducking"]["enabled"], "rules": ducking_levels},
                  "sources": sources, "master": master,
                  "recording_tracks": [{"number": number, **level} for number, level in track_levels.items()],
                  "replay": self.engine.replay.status() if self.engine.replay else {"seconds": 0, "megabytes": 0, "segments": 0},

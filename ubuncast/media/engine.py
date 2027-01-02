@@ -19,6 +19,7 @@ from ..config import AUDIO_KINDS, PAD_KINDS, RECORDING_TRACKS, PLAYLIST_SOURCE_I
 from ..qt import Qt, QtCore, QtGui
 from ..storage import now
 from .dsp import amplitude, ceiling, levels
+from .ducking import Ducking, ducked
 from .captions import CaptionManager
 from .caption_render import draw_caption
 from .text_overlay import draw_overlay
@@ -59,6 +60,8 @@ class Engine:
         self.stop_event = threading.Event()
         self.master_levels = {"peak": -90.0, "rms": -90.0, "left": -90.0, "right": -90.0}
         self.source_levels, self.source_errors = {}, {}
+        self.ducking = Ducking()
+        self.ducking_levels = []
         self.track_levels = {number: {"peak": -90.0, "rms": -90.0} for number in RECORDING_TRACKS}
         self.preview = None
         self.frames, self.late_frames, self.audio_underruns = 0, 0, 0
@@ -229,12 +232,13 @@ class Engine:
             with self.lock:
                 sources, decoders, outputs = list(self.sources), dict(self.decoders), list(self.outputs.values())
                 settings = dict(self.config["audio"])
+                ducking_settings = self.config["ducking"]
                 if self.playlist and self.config["modules"]["playlists"] and self.config["playlists"]["primary"]:
                     sources.append(playlist_source(self.config))
                     decoders[PLAYLIST_SOURCE_ID] = self.playlist
             buses = {key: np.zeros((960, 2), dtype="<f4") for key in ("program", "radio", "monitor", "local")}
             tracks = {number: np.zeros((960, 2), dtype="<f4") for number in range(2, 7)}
-            measured = {}
+            measured, blocks = {}, {}
             caption_sources = self.captions.snapshot()
             caption_audio = {identifier: np.zeros((960, 2), dtype="<f4") for identifier in caption_sources}
             local_enabled = False
@@ -255,7 +259,16 @@ class Engine:
                 measured[source["id"]] = levels(samples)
                 if source["muted"]:
                     continue
-                samples = samples * amplitude(source["gain_db"])
+                blocks[source["id"]] = samples * amplitude(source["gain_db"])
+            # Pull every source once before measuring sidechains, so source
+            # order and recording assignments never change trigger timing.
+            gains = self.ducking.process(sources, blocks, ducking_settings)
+            for source in sources:
+                identifier = source["id"]
+                if identifier not in blocks:
+                    continue
+                samples = blocks[identifier]
+                direct = (source["kind"] in PAD_KINDS or identifier == PLAYLIST_SOURCE_ID) and source["settings"].get("local_output", False)
                 for identifier, runtime in caption_sources.items():
                     selected = runtime.settings["input"]
                     if ((selected == "microphones" and source["kind"] == "microphone" and source["settings"].get("program", True))
@@ -263,16 +276,16 @@ class Engine:
                         caption_audio[identifier] += samples
                 for key in ("program", "radio"):
                     if source["settings"].get(key, True):
-                        buses[key] += samples
+                        buses[key] += ducked(samples, gains, source["id"], key)
                 # Union the two local routes: a pad is never heard twice when
                 # both its regular output and headphone monitoring are enabled.
                 if direct:
-                    buses["local"] += samples
+                    buses["local"] += ducked(samples, gains, source["id"], "local")
                 elif settings["monitor"] and source["settings"].get("monitor", True):
-                    buses["monitor"] += samples
+                    buses["monitor"] += ducked(samples, gains, source["id"], "monitor")
                 for number in tracks:
                     if source["settings"].get("recording_tracks", {}).get(str(number), False):
-                        tracks[number] += samples
+                        tracks[number] += ducked(samples, gains, source["id"], f"track:{number}")
             for key in buses:
                 buses[key] = ceiling(buses[key] * amplitude(settings["master_gain_db"]), settings["limiter_db"])
             for number in tracks:
@@ -304,6 +317,7 @@ class Engine:
             master.update(left=levels(buses["program"][:, 0])["peak"], right=levels(buses["program"][:, 1])["peak"])
             with self.lock:
                 self.master_levels, self.source_levels, self.track_levels = master, measured, track_levels
+                self.ducking_levels = self.ducking.status
             deadline += 0.020
             self.stop_event.wait(max(0, deadline - time.monotonic()))
 

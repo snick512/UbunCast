@@ -68,6 +68,10 @@ class MixingDialog(CenteredDialog):
         identify(reset, "Reset inputs to Main", "Select Main only for every input in this scene. Apply to save. Radio and monitor settings are unchanged.")
         reset.clicked.connect(self.reset_main)
         row.addWidget(reset)
+        ducking = W.QPushButton("Ducking…")
+        identify(ducking, "Radio ducking settings", "Choose a microphone or channel to lower pads or other inputs on all routes or a specific channel. Ducking changes apply independently of this dialog's track assignments.")
+        ducking.clicked.connect(self.open_ducking)
+        row.addWidget(ducking)
         row.addStretch()
         self.multitrack = W.QCheckBox("Record six stereo tracks")
         self.multitrack.setChecked(controller.config.values["recording"]["multitrack"])
@@ -109,6 +113,10 @@ class MixingDialog(CenteredDialog):
         for controls in self.assignments.values():
             for number, control in controls.items():
                 control.setChecked(number == 1)
+
+    def open_ducking(self):
+        from .ducking import DuckingDialog
+        DuckingDialog(self.controller, self).exec()
 
     def poll(self):
         for level in self.controller.status().get("recording_tracks", []):
